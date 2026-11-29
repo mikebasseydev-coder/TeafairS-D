@@ -22,6 +22,33 @@ export const AUTH_COPY: Record<AuthFailureKind, string> = {
 
 const fail = (kind: AuthFailureKind): AuthResult => ({ ok: false, failure: { kind, message: AUTH_COPY[kind] } });
 
+/**
+ * A refusal Auth explains is an expected outcome, logged at info. Only an
+ * unclassified one is a warning (in development a warning raises React
+ * Native's on-screen log bar, which is not app UI).
+ */
+function refused(event: string, error: Pick<AuthError, "status" | "code">, step: "request" | "verify"): AuthResult {
+  const kind = classifyAuthError(error, step);
+  (kind === "unknown" ? log.warn : log.info)(event, { status: error.status, code: error.code, kind });
+  return fail(kind);
+}
+
+/**
+ * Something thrown, not a refusal: a failed fetch is no connection; anything
+ * else (a missing EXPO_PUBLIC_SUPABASE_URL, a bug) is an error, never
+ * reported to the person as their network.
+ */
+export function classifyThrown(e: unknown): AuthFailureKind {
+  const msg = e instanceof Error ? e.message : "";
+  return e instanceof TypeError && /network request failed|failed to fetch|load failed/i.test(msg) ? "network" : "unknown";
+}
+
+function threw(event: string, e: unknown): AuthResult {
+  const kind = classifyThrown(e);
+  if (kind === "unknown") log.error(event, { name: e instanceof Error ? e.name : typeof e, message: e instanceof Error ? e.message : String(e) });
+  return fail(kind);
+}
+
 /** Classifies a Supabase Auth error. The hook refuses an unknown person with 403. */
 export function classifyAuthError(error: Pick<AuthError, "status" | "code"> | null, step: "request" | "verify"): AuthFailureKind {
   if (!error) return "unknown";
@@ -41,10 +68,9 @@ export async function requestCode(email: string): Promise<AuthResult> {
   try {
     const { error } = await supabase().auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
     if (!error) return { ok: true };
-    log.warn("auth.request_code_refused", { status: error.status, code: error.code });
-    return fail(classifyAuthError(error, "request"));
-  } catch {
-    return fail("network");
+    return refused("auth.request_code_refused", error, "request");
+  } catch (e) {
+    return threw("auth.request_code_threw", e);
   }
 }
 
@@ -52,10 +78,9 @@ export async function verifyCode(email: string, token: string): Promise<AuthResu
   try {
     const { error } = await supabase().auth.verifyOtp({ email, token, type: "email" });
     if (!error) return { ok: true };
-    log.warn("auth.verify_code_refused", { status: error.status, code: error.code });
-    return fail(classifyAuthError(error, "verify"));
-  } catch {
-    return fail("network");
+    return refused("auth.verify_code_refused", error, "verify");
+  } catch (e) {
+    return threw("auth.verify_code_threw", e);
   }
 }
 

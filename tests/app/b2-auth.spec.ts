@@ -90,6 +90,22 @@ test("a decline leaves No access yet", async ({ page }) => {
   await expect(page.getByTestId("access-no-access")).toContainText("No access yet");
 });
 
+test("the sign-in emblem is the 112 dp hero, centred above Sign in", async ({ page }) => {
+  await page.goto("/");
+  // the Emblem box: 112 dp plus its clear space, one eighth (14 dp) a side
+  const emblem = page.getByTestId("sign-in-emblem").getByTestId("emblem");
+  const title = page.getByText("Sign in", { exact: true });
+  await expect(emblem).toBeVisible();
+  const e = (await emblem.boundingBox())!;
+  const t = (await title.boundingBox())!;
+  const column = (await page.getByTestId("sign-in-email").boundingBox())!;
+  expect(Math.round(e.width)).toBe(140);
+  expect(Math.round(e.height)).toBe(140);
+  // centred on the form column (within a pixel), and above the title
+  expect(Math.abs(e.x + e.width / 2 - (column.x + column.width / 2))).toBeLessThanOrEqual(1);
+  expect(e.y + e.height).toBeLessThan(t.y);
+});
+
 test("an unknown email sees the access message", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Email").fill(`nobody-${Date.now()}@rtm.local`);

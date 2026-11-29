@@ -328,14 +328,19 @@ built from those primitives and exported through the feature's `index.ts`.
   orders, shops, holds, ledgers), where many rows animate at once on
   mid-range Android. List skeletons render 4–6 placeholder rows, never a
   full screen of them.
-- **`shimmer`** uses `moti` (`moti/skeleton`, already a dependency; it runs
-  on `react-native-reanimated`, pinned with the Expo SDK at B1). It is used
+- **`shimmer`** is `shared/ui/Shimmer.tsx`: a highlight band swept across
+  the block by `react-native-reanimated` and `expo-linear-gradient`. It
+  replaced `moti/skeleton` on 2026-11-29, after the Redmi 14C device check
+  showed moti writing shared values during render (Reanimated's strict-mode
+  warning). It is used
   only for one-off hero, header and detail surfaces: a financing's header,
   a dashboard's hero tile, a shop's profile. **At most one shimmer region
   per screen.**
 - **Both** use the semantic skeleton tokens (`bg-skeleton`,
   `bg-skeleton-highlight`, per theme). Both stop animating when the OS
-  reduce-motion setting is on, and are hidden from screen readers. The
+  reduce-motion setting is on, followed live through `AccessibilityInfo`
+  (`shared/ui/use-reduced-motion.ts`; Reanimated's own hook reads it only
+  at start-up), and are hidden from screen readers. The
   region announces "Loading" once.
 
 **When a skeleton shows** is decided by explicit fetch state, never by
@@ -402,10 +407,10 @@ in-app size.
 
 **Open, but not blocking B1:**
 
-- **The PNG has a dark fringe.** A few edge pixels keep the old black
-  background, most visibly at the top centre of the seal. A clean
-  re-export fixes it. Until then the gallery shows the fleck on `standard`
-  and `daylight`, and the B1 visual review notes it, not fails it.
+- **The PNG's dark fringe is cleaned (2026-11-28).** The edge pixels
+  that kept the old black background, including the fleck at the top
+  centre of the seal, now carry the ring green at their original
+  transparency (FIGMA.md §0). The gallery baselines still pass.
 - **The SVG needs vector cleanup before it becomes the master.** It is an
   auto-trace, now recoloured to the emblem colours (FIGMA.md §0 lists each
   change), with the inner ring added, a `viewBox`, and a transparent
@@ -1234,7 +1239,7 @@ before it closes.
 - **The focus indicator is `border-focus` at the theme's ring width**, not
   `ring-focus`, because React Native has no ring.
 - **Screenshots run under reduced motion,** so skeletons are static. A
-  separate check proves the pulse animates when motion is allowed. The moti
+  separate check proves the pulse animates when motion is allowed. The
   shimmer's motion is seen only on a device.
 - **`record_order_return` is left out of `APP_RPCS`** until Spec C decides
   the LM's return screen. Its row in §6.2 is Web.
@@ -1317,8 +1322,8 @@ The test process makes its own people with the Admin API and SQL
 - **A B1 bug fixed:** `mmkv.ts` passed an encryption key on web, and MMKV
   refuses one there. Web (the test target only) now opens unencrypted
   instances; native keeps the Tier 1 key.
-- **Jest stand-ins** for `react-native-mmkv`, `react-native-reanimated`
-  and `moti/skeleton` (`jest/`), so a unit test can import a feature
+- **Jest stand-ins** for `react-native-mmkv` and `react-native-reanimated`
+  (`jest/`), so a unit test can import a feature
   barrel.
 - **Sign-out keeps the MMKV key** (only the session leaves Tier 1), so a
   person's theme choice returns at their next sign-in. A different user's

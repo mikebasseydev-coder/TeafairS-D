@@ -1,8 +1,10 @@
 import { __setSupabaseForTest } from "@/shared/network/supabase";
 import { __clearResetsForTest, registerReset } from "@/shared/storage/reset-registry";
-import { AUTH_COPY, classifyAuthError, requestCode, signOut, verifyCode } from "./auth-service";
+import { setLogSink, type LogLevel } from "@/shared/observability/log";
+import { AUTH_COPY, classifyAuthError, classifyThrown, requestCode, signOut, verifyCode } from "./auth-service";
 
 afterEach(() => {
+  setLogSink(() => {});
   __setSupabaseForTest(null);
   __clearResetsForTest();
 });
@@ -40,8 +42,39 @@ describe("the email-first calls", () => {
     expect(verifyOtp).toHaveBeenCalledWith({ email: "a@b.co", token: "123456", type: "email" });
   });
   it("a thrown fetch is a network failure", async () => {
-    __setSupabaseForTest({ auth: { signInWithOtp: jest.fn().mockRejectedValue(new Error("offline")) } } as never);
+    __setSupabaseForTest({ auth: { signInWithOtp: jest.fn().mockRejectedValue(new TypeError("Network request failed")) } } as never);
     expect(await requestCode("a@b.co")).toEqual({ ok: false, failure: { kind: "network", message: AUTH_COPY.network } });
+  });
+  it("a missing configuration is never reported as the person's network", async () => {
+    // no client injected and no EXPO_PUBLIC_SUPABASE_URL: supabase() throws
+    const lines: [LogLevel, string][] = [];
+    setLogSink((level, message) => void lines.push([level, message]));
+    const res = await requestCode("a@b.co");
+    expect(res).toEqual({ ok: false, failure: { kind: "unknown", message: AUTH_COPY.unknown } });
+    expect(lines).toEqual([["error", "auth.request_code_threw"]]);
+  });
+  it("only thrown fetch failures are network", () => {
+    expect(classifyThrown(new TypeError("Failed to fetch"))).toBe("network");
+    expect(classifyThrown(new Error("EXPO_PUBLIC_SUPABASE_URL and … must be set"))).toBe("unknown");
+    expect(classifyThrown("x")).toBe("unknown");
+  });
+});
+
+describe("logging (expected refusals raise no development warning)", () => {
+  it("a classified refusal logs at info, an unclassified one at warn", async () => {
+    const lines: [LogLevel, string][] = [];
+    setLogSink((level, message) => void lines.push([level, message]));
+    const signInWithOtp = jest
+      .fn()
+      .mockResolvedValueOnce({ error: { status: 422, code: "otp_disabled" } })
+      .mockResolvedValueOnce({ error: { status: 500, code: "unexpected_failure" } });
+    __setSupabaseForTest({ auth: { signInWithOtp } } as never);
+    await requestCode("a@b.co");
+    await requestCode("a@b.co");
+    expect(lines).toEqual([
+      ["info", "auth.request_code_refused"],
+      ["warn", "auth.request_code_refused"],
+    ]);
   });
 });
 

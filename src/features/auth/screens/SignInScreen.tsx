@@ -10,7 +10,9 @@ export function SignInScreen() {
   return (
     <Screen testID="sign-in">
       <View style={{ gap: 24, width: "100%", maxWidth: 440, alignSelf: "center", paddingTop: 32 }}>
-        <Emblem size={64} />
+        <View className="items-center" testID="sign-in-emblem">
+          <Emblem size={112} />
+        </View>
         {s.step === "email" ? (
           <EmailStep
             email={s.email}

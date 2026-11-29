@@ -1,12 +1,12 @@
 // Skeleton primitives (Spec B §4.3). `pulse` (default) is a NativeWind opacity
-// pulse on a plain block, for dense lists. `shimmer` is moti's skeleton, for
+// pulse on a plain block, for dense lists. `shimmer` (Shimmer.tsx) is a sweeping highlight, for
 // one hero, header or detail surface per screen. Both use the theme's skeleton
-// tokens, stop when the OS asks for reduced motion, and are hidden from screen
+// tokens, stop when the OS asks for reduced motion (followed live), and are hidden from screen
 // readers; the region around them announces "Loading" once.
 import type { ReactNode } from "react";
 import { View, type DimensionValue } from "react-native";
-import { useReducedMotion } from "react-native-reanimated";
-import { Skeleton as MotiSkeleton } from "moti/skeleton";
+import { Shimmer } from "./Shimmer";
+import { useReducedMotion } from "./use-reduced-motion";
 import { BENTO_ROW_HEIGHT, LIST_ROW_HEIGHT, skeletonRowCount } from "./sizes";
 import { useTheme } from "./theme";
 
@@ -22,13 +22,8 @@ export function Skeleton({ variant = "pulse", width = "100%", height, radius = 6
   const t = useTheme();
   if (variant === "shimmer" && !reduced) {
     return (
-      <View {...hidden} testID="skeleton-block" style={{ width, height }}>
-        <MotiSkeleton
-          colors={[t.colors.skeleton, t.colors["skeleton-highlight"], t.colors.skeleton]}
-          width="100%"
-          height={height}
-          radius={radius}
-        />
+      <View {...hidden} testID="skeleton-block">
+        <Shimmer width={width} height={height} radius={radius} base={t.colors.skeleton} highlight={t.colors["skeleton-highlight"]} />
       </View>
     );
   }

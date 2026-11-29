@@ -69,9 +69,11 @@ artwork.
 - **The PNG is transparent now.** The opaque black corners and scallop gaps
   are gone, so the emblem sits on white, canvas, botanical or ink. Two
   limits remain:
-  - **A dark fringe:** a few edge pixels keep the old black background,
-    most visibly at the top centre of the seal (about 100 px). They show as
-    a faint dark fleck on white and canvas. A clean re-export removes them.
+  - **The dark fringe is cleaned (2026-11-28).** Edge pixels that kept the
+    old black background, worst as a fleck at the top centre of the seal,
+    now carry the ring green (`#52821C`) at their original transparency.
+    The outline, size and every other pixel are unchanged. A clean
+    re-export from the source art is still the better master.
   - **Its size:** at 381 px it is sharp up to about 125 dp at 3× density.
     That covers every in-app size, but not the splash or the 1024 px app
     icon.

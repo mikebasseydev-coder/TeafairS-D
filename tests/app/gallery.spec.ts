@@ -130,6 +130,22 @@ test.describe("with motion allowed", () => {
     const anim = await page.getByTestId("list-skeleton").getByTestId("skeleton-block").first().evaluate((e) => getComputedStyle(e).animationName);
     expect(anim).toBe("pulse");
   });
+
+  // Device check (Redmi 14C, 2026-11-29): turning reduced motion on while the
+  // app ran left the shimmer going. It must follow the setting live.
+  test("skeletons follow reduced motion live, without a reload", async ({ page }) => {
+    await openGallery(page, "theme=standard");
+    const hero = page.getByTestId("shimmer-hero");
+    const gradients = () =>
+      hero.evaluate((el) => [...el.querySelectorAll("*")].filter((n) => getComputedStyle(n).backgroundImage.includes("gradient")).length);
+    const pulse = () => page.getByTestId("list-skeleton").getByTestId("skeleton-block").first().evaluate((e) => getComputedStyle(e).animationName);
+    await expect.poll(gradients).toBeGreaterThan(0);
+    expect(await pulse()).toBe("pulse");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect.poll(gradients).toBe(0);
+    await expect.poll(pulse).toBe("none");
+  });
 });
 
 test("the safe areas are respected", async ({ page }) => {
