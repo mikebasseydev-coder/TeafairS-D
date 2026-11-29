@@ -6,5 +6,6 @@ export default function PinChangeRoute() {
   const { ready, route } = useAccess();
   const unlocked = usePinUnlocked();
   if (ready && (route !== "pin" || !unlocked)) return <Redirect href="/" />;
-  return <PinChangeScreen onDone={() => router.replace("/home")} />;
+  // pushed over the shell: done returns to the tab it came from
+  return <PinChangeScreen onDone={() => (router.canGoBack() ? router.back() : router.replace("/"))} />;
 }

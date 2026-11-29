@@ -3,6 +3,7 @@ export type { AccessRoute, Invitation, Membership } from "./types";
 export { ROLE_LABEL } from "./components/role-label";
 export { pinPolicyRefusal } from "./services/pin-policy";
 export { decideAccess } from "./services/access";
+export { switchRefusal } from "./services/switch-policy";
 export { useTenantBinding } from "./hooks/use-tenant-binding";
 export { useAccess } from "./hooks/use-access";
 export { useSwitchTenant } from "./hooks/use-switch-tenant";

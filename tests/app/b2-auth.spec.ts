@@ -3,32 +3,12 @@
 // `supabase start`, `pnpm functions:serve:app` (the hooks, with Resend pointed
 // at the fake this config starts) and `pnpm export:web:local`. Each test makes
 // its own person, so the projects never share one.
-import { expect, test, type Page } from "@playwright/test";
-import { createPerson, invite, latestCode } from "./support/stack";
+import { expect, test } from "@playwright/test";
+import { signIn, submitPin } from "./support/flows";
+import { createPerson, invite } from "./support/stack";
 
 // the local hooks share one edge runtime: one person at a time per project
 test.describe.configure({ mode: "serial" });
-
-async function signIn(page: Page, email: string) {
-  await page.goto("/");
-  await expect(page.getByTestId("sign-in-email")).toBeVisible();
-  await page.getByLabel("Email").fill(email);
-  const sentAfter = Date.now() - 1000;
-  await page.getByTestId("sign-in-send").click();
-  await expect(page.getByTestId("sign-in-code")).toBeVisible();
-  await page.getByLabel("Sign-in code").fill(await latestCode(email, sentAfter));
-  await page.getByTestId("sign-in-verify").click();
-}
-
-async function typePin(page: Page, pin: string) {
-  const pad = page.getByTestId("pin-pad");
-  for (const d of pin) await pad.getByRole("button", { name: d, exact: true }).click();
-}
-
-async function submitPin(page: Page, pin: string) {
-  await typePin(page, pin);
-  await page.getByTestId("pin-submit").click();
-}
 
 test("an invited person signs in with a code, accepts, and lands on the PIN gate", async ({ page }) => {
   const person = await createPerson("accept");
@@ -61,12 +41,14 @@ test("an invited person signs in with a code, accepts, and lands on the PIN gate
   await submitPin(page, "2580");
   await expect(page.getByTestId("pin-confirm")).toBeVisible();
   await submitPin(page, "2580");
-  await expect(page.getByTestId("home")).toBeVisible();
-  await expect(page.getByTestId("home-role")).toHaveText("Brand administrator");
+  // B3: a brand administrator lands on the read-only shell
+  await expect(page.getByTestId("shell-read-only")).toBeVisible();
+  await expect(page.getByTestId("shell-role")).toHaveText("Brand administrator");
   expect(pinWrites).toEqual(["set_tenant_pin"]);
 
   // a wrong current PIN is an answer with the attempts left, not an error
-  await page.getByTestId("home-change-pin").click();
+  await page.getByTestId("shell-account").click();
+  await page.getByTestId("account-change-pin").click();
   await submitPin(page, "1357");
   await submitPin(page, "4826");
   await submitPin(page, "4826");

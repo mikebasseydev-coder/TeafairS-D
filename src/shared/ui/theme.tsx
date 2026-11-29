@@ -1,6 +1,6 @@
 // The theme root: sets the semantic CSS variables for one theme (NativeWind
 // `vars`), and gives components that cannot take a class (SVG strokes, the
-// moti shimmer, ActivityIndicator) the same resolved colours.
+// shimmer, ActivityIndicator) the same resolved colours.
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { View, type ViewProps } from "react-native";
 import { vars } from "nativewind";
@@ -26,5 +26,21 @@ export function ThemeProvider({ theme, children, ...rest }: { theme: ThemeName; 
         {children}
       </View>
     </ThemeContext.Provider>
+  );
+}
+
+/**
+ * Re-applies the current theme's variables. Needed wherever React Native
+ * renders outside the root view: on web a Modal is a portal to <body>, where
+ * the root's CSS variables do not reach, so a Sheet's classes resolved to
+ * nothing (transparent sheet, no scrim; found in B3).
+ */
+export function ThemeScope({ children, ...rest }: { children: ReactNode } & ViewProps) {
+  const { name } = useTheme();
+  const style = useMemo(() => vars(themeVariables(name)), [name]);
+  return (
+    <View {...rest} style={[style, { flex: 1 }, rest.style]}>
+      {children}
+    </View>
   );
 }

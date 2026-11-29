@@ -8,7 +8,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 8099;
 const FAKE_RESEND_PORT = 8097;
-const AUTH_SPECS = /b2-auth\.spec\.ts/;
+// the specs that run against the local stack and its Auth hooks (B2, B3)
+const AUTH_SPECS = /b[23]-[a-z-]+\.spec\.ts/;
 const PHONE = { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, isMobile: false };
 const TABLET = { ...devices["Desktop Chrome"], viewport: { width: 768, height: 1024 }, isMobile: false };
 
@@ -36,8 +37,10 @@ export default defineConfig({
     // The sign-in specs run against the local Auth hooks, which share one edge
     // runtime: Auth waits 5 s for a hook, and two projects booting workers at
     // once overran it on a busy machine. So the tablet run follows the phone run.
-    { name: "phone-auth", testMatch: AUTH_SPECS, use: PHONE },
-    { name: "tablet-auth", testMatch: AUTH_SPECS, use: TABLET, dependencies: ["phone-auth"] },
+    // B3 added a second stack spec file; one worker per project keeps the two
+    // files from signing in at once against the same hook.
+    { name: "phone-auth", testMatch: AUTH_SPECS, use: PHONE, workers: 1 },
+    { name: "tablet-auth", testMatch: AUTH_SPECS, use: TABLET, dependencies: ["phone-auth"], workers: 1 },
   ],
   webServer: [
     {

@@ -7,6 +7,7 @@ export { APP_RPCS, type AppRpcName } from "./network/rpc-map";
 export { GATEWAY_NAMES, gatewaySchemas, type GatewayName, type GatewayBody } from "./network/gateways";
 export { fromGateway, fromPostgrest, networkError, type AppError, type Result } from "./network/errors";
 export { queueTone, queueLabel, type QueueStatus } from "./network/queue/queue-tone";
+export { useQueueStatusStore, selectPending, selectAttention, type QueueCounts } from "./network/queue/queue-status-store";
 export { registerReset, runResets, type ResetScope } from "./storage/reset-registry";
 export { log, setLogSink } from "./observability/log";
 export { supabase } from "./network/supabase";

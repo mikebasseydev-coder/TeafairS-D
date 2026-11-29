@@ -1,4 +1,4 @@
-export { ThemeProvider, useTheme } from "./theme";
+export { ThemeProvider, ThemeScope, useTheme } from "./theme";
 export { Text, type TextVariant, type TextColor, type AppTextProps } from "./Text";
 export { ToneIcon } from "./ToneIcon";
 export { Badge, type BadgeProps } from "./Badge";
@@ -17,5 +17,6 @@ export { layoutBento, type BentoSpan } from "./bento-layout";
 export { Skeleton, SkeletonText, SkeletonListRow, SkeletonList, SkeletonTile, SkeletonRegion, type SkeletonVariant } from "./Skeleton";
 export { Emblem, type EmblemSize } from "./Emblem";
 export { Screen } from "./Screen";
+export { ListDetail, isTwoPane, TWO_PANE_MIN_WIDTH, type ListDetailProps } from "./ListDetail";
 export { webData } from "./web-data";
 export { LIST_ROW_HEIGHT, BENTO_GAP, BENTO_ROW_HEIGHT, bentoColumns, skeletonRowCount } from "./sizes";

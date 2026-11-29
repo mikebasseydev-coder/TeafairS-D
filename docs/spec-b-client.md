@@ -869,7 +869,7 @@ All 98 tables are placed above, in a feature, in TeafairWeb, or in
 | **G1** | **`monvelo-agent-register` loses `partner_kind` both ways.** The gateway's Zod `register` object has no `partner_kind`, so Zod strips it and every agent registers as `LIQUIDITY_PARTNER`. The reply `shape()` returns only `agent_id, status, name_matches, settlement_account_last4`, so `partner_code` and `partner_kind` never reach the client. The RPC handles both (`20261127130100`, lines 146–238). `src/shared/network/gateways.ts` mirrors the gap. §6.1 says the body "may carry" it and the reply "carries" the code: both are untrue today. | `supabase/functions/monvelo-agent-register/handler.ts:33-46, 99-100` | Monvelo registration (Spec C/D), not B2 |
 | G2 | Ruled 2026-11-28: the POS / web-referral RPCs get their own `pos` feature (web domain, §5.2.9), and `pos` is in the ESLint `DOMAIN` list, so `pos` and `monvelo` never import each other. | — | done |
 | G3 | Field-visit, route, requisition and pickup tables have RLS but **no writer RPC**. `otp-issue`'s `PICKUP_CONFIRM` has no pickup to confirm. | migrations `20261006120400/-120600` | Spec C (backend first) |
-| G4 | `operational_states` / `tenant_operational_states` are readable but no feature owns the "not operational here" banner. Proposed: `tenant`. | §6 | B3 |
+| G4 | `operational_states` / `tenant_operational_states` are readable but no feature owns the "not operational here" banner. Proposed: `tenant`. Open after B3: "here" needs a ruling (the assigned zone's state, or the device's location), §11.3. | §6 | a ruling |
 | G5 | The Spec C/D stores in §5.2 are the plan those specs build to, not yet built. | §5.2 | none now |
 | G6 | `request_monvelo_financing(key, order_id)` needs the trade order from `field`'s `place_trade_order`, but `monvelo` may not import `field`. Proposed: the route composes the two (field screen → `orderId` param → Monvelo request screen). No feature imports the other. | §3 | Spec C |
 | G7 | No RPC marks a notification read. | backend | the Spec C inbox |
@@ -1334,9 +1334,80 @@ The test process makes its own people with the Admin API and SQL
   the hooks.
 
 **Not yet done:**
-- The §11 device check on one iOS and one Android phone.
-- The queue check before sign-out and tenant switch (it arrives with the
-  queue in B4).
+- The §11 device check on iOS. Android was checked on a Redmi 14C
+  (HyperOS 2.0) on 2026-11-29 and passed. Three fixes followed: skeletons
+  follow reduced motion live, the shimmer is our own (moti's wrote shared
+  values during render), and the emblem's dark fringe is cleaned.
+- The queue check before sign-out (B4). The tenant switch's check is B3.
+
+### 11.3 Slice B3 as built (2026-11-29)
+
+**Built:**
+- **The shells of §10 as data:** `shellForRole` and `tabsForRole` in
+  `features/shell/services/shells.ts`, exhaustive over the tenant roles,
+  at most five tabs each. The TM has Monvelo in place of territories;
+  ZSA and ASA add Monvelo; the read-only roles have one tab (the summary)
+  and no bar.
+- **Each tab is a route:** `src/app/(shell)/<tab>.tsx` and
+  `src/app/agent/<tab>.tsx`, each rendering `ShellTabScreen`. The shell
+  cannot import a domain feature (§3), so Spec C and D fill a tab by
+  changing its route, not the shell. The `(shell)` layout guards the PIN
+  gate and the role's tabs (a foreign tab redirects to the landing tab),
+  and uses expo-router's headless tabs with our own `TabButton`.
+- **The header:** the emblem (32 dp), the tenant chip (name and role,
+  "Switch" only with a second membership), the queue's waiting and Needs
+  attention counts (shown only when non-zero), and the account sheet
+  (theme, Change PIN, sign-out). The Monvelo agent shell has no switcher
+  and no PIN.
+- **The switcher:** `TenantSwitcherSheet` lists the ACTIVE memberships;
+  `useSwitchTenant` refuses while `useQueueStatusStore.pending > 0`
+  (`switchRefusal`), else `set_active_tenant` → refresh → the tenant
+  resets. The routes then take the person through that membership's PIN.
+- **`useNavStore`** (Tier 2 tenant): the last tab per shell. It holds the
+  namespace it is bound to (not persisted); the tenant reset clears it, so
+  the binding hook rebinds after a switch whatever the order of the claims
+  change and the reset.
+- **`useQueueStatusStore`** (`shared/network/queue/`): counts only, reset
+  per tenant. B4's queue writes it.
+- **`ListDetail`** (`shared/ui`): one column below 768 dp, list (360 dp)
+  and detail side by side from 768 dp.
+
+**Fixed while building:** a `Sheet` on web rendered transparent with no
+scrim: the Modal is a portal outside the theme root, where the CSS
+variables do not reach. `ThemeScope` re-applies the theme inside it. A
+gallery check now proves the sheet and scrim paint in all three themes.
+
+**Verified (2026-11-29):**
+- `pnpm typecheck` and `pnpm lint` pass; `pnpm test:unit`: 303 pass.
+- `pnpm test:app` on phone and tablet:
+  - each of ZSM, TM, LOGISTICS_MANAGER, RETAIL_SHOP_OWNER, POS_AGENT and
+    TENANT_ADMIN lands on its shell with its tabs;
+  - a list tab is one column on a phone and two side by side on a tablet;
+  - a person with TEAFAIR (ZSM) and SUREACH (POS agent) switches: SUREACH
+    asks for its own PIN, opens its own shell on its first tab, and none of
+    TEAFAIR's tabs; back in TEAFAIR, the shell reopens on the tab left there.
+
+**Not proven by Playwright yet:**
+- The switch refused while the queue holds entries: there is no queue to
+  fill until B4. `switchRefusal` and the reset of the counts are unit tests.
+- The field agent shells (DSA, ZSA, ASA need reporting lines and areas) and
+  the Monvelo agent shell (an agent row needs KYC and settlement details):
+  their mapping is a unit test.
+
+**Choices made while building:**
+- The stack projects (`phone-auth`, `tablet-auth`) run one worker each:
+  two spec files signing in at once overran the local hook. `signIn`
+  warms the hooks first and retries a "busy" send once.
+- Words, not icons, in the tab bar. The active tab is a weight and a short
+  bar, never colour alone.
+- The read-only summary links to TeafairWeb only when the build sets
+  `EXPO_PUBLIC_TEAFAIRWEB_URL` (an address, not a secret).
+
+**Left open:**
+- **G4, the "not operational here" banner:** "here" needs a ruling: the
+  person's assigned zone's state, or where the device is.
+- **Device registration (`register_device`, §5.2.12):** it needs a push
+  token, so `expo-notifications` and FCM credentials. Not added.
 
 **Realtime:** subscribe to `chat_messages` with `channel_id=eq.<id>` and to
 `chat_channels` with `tenant_id=eq.<active tenant>` (every post updates

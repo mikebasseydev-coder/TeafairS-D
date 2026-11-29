@@ -8,7 +8,7 @@ const HREF: Record<AccessRoute, string> = {
   "sign-in": "/sign-in",
   pin: "/pin",
   onboarding: "/onboarding",
-  agent: "/agent",
+  agent: "/agent/overview",
   "use-web": "/use-web",
   "no-access": "/no-access",
 };

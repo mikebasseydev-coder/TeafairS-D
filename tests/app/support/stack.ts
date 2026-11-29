@@ -8,6 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 import postgres from "postgres";
 
 export const TEAFAIR_TENANT_ID = "7eaf0000-0000-4000-8000-000000000001";
+export const SUREACH_TENANT_ID = "5eac0000-0000-4000-8000-000000000001";
 const FAKE_RESEND = `http://127.0.0.1:${process.env.FAKE_RESEND_PORT ?? 8097}`;
 
 let cached: Record<string, string> | null = null;
@@ -50,6 +51,53 @@ export async function invite(profileId: string, tenantId = TEAFAIR_TENANT_ID): P
       values (${tenantId}, ${profileId}, 'TENANT_ADMIN', false, 'INVITED')
       returning id`;
     return row.id;
+  } finally {
+    await db.end();
+  }
+}
+
+/**
+ * An ACTIVE membership, as if the invitation was accepted (B3). Pass
+ * `territoryId` for TM and POS_AGENT (see `testTerritory`) and `reportsTo`
+ * for LOGISTICS_MANAGER. `primary` makes it the active tenant in the next token.
+ */
+export async function addMembership(
+  profileId: string,
+  role: string,
+  opts: { tenantId?: string; primary?: boolean; reportsTo?: string; territoryId?: string } = {},
+): Promise<string> {
+  const db = sql();
+  try {
+    const [row] = await db<{ id: string }[]>`
+      insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status, reports_to_id, territory_id)
+      values (${opts.tenantId ?? TEAFAIR_TENANT_ID}, ${profileId}, ${role}, ${opts.primary ?? true}, 'ACTIVE', ${opts.reportsTo ?? null}, ${opts.territoryId ?? null})
+      returning id`;
+    return row.id;
+  } finally {
+    await db.end();
+  }
+}
+
+/**
+ * The test zone (Abia) and its territory in a tenant, made once and reused:
+ * zones are unique per tenant and state. No manager is needed to exist.
+ */
+export async function testTerritory(tenantId = TEAFAIR_TENANT_ID): Promise<string> {
+  const db = sql();
+  try {
+    const [zone] = await db<{ id: string }[]>`
+      insert into public.zones (tenant_id, zone_name, state_code)
+      values (${tenantId}, 'Playwright zone', 'AB')
+      on conflict (tenant_id, state_code) do update set zone_name = excluded.zone_name
+      returning id`;
+    const found = await db<{ id: string }[]>`
+      select id from public.territories where tenant_id = ${tenantId} and zone_id = ${zone.id} and territory_name = 'Playwright territory'`;
+    if (found[0]) return found[0].id;
+    const [t] = await db<{ id: string }[]>`
+      insert into public.territories (tenant_id, zone_id, territory_name)
+      values (${tenantId}, ${zone.id}, 'Playwright territory')
+      returning id`;
+    return t.id;
   } finally {
     await db.end();
   }

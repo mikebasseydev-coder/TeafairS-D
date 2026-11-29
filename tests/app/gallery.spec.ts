@@ -148,6 +148,21 @@ test.describe("with motion allowed", () => {
   });
 });
 
+// B3: a Modal renders outside the theme root, and on web its classes resolved
+// to nothing (a transparent sheet, no scrim). Each theme's sheet must paint.
+for (const theme of ["standard", "daylight", "dark"] as const) {
+  test(`a sheet paints its surface and scrim (${theme})`, async ({ page }) => {
+    await openGallery(page, `theme=${theme}`);
+    await page.getByRole("button", { name: "Open the sheet" }).click();
+    const sheet = page.getByText("Sheets sit over the scrim, the one translucent layer.").locator("xpath=ancestor::div[contains(@class,'bg-surface')][1]");
+    await expect(sheet).toBeVisible();
+    const bg = await sheet.evaluate((e) => getComputedStyle(e).backgroundColor);
+    expect(bg).not.toBe("rgba(0, 0, 0, 0)");
+    const scrim = await page.getByLabel("Close", { exact: true }).first().evaluate((e) => getComputedStyle(e).backgroundColor);
+    expect(scrim).not.toBe("rgba(0, 0, 0, 0)");
+  });
+}
+
 test("the safe areas are respected", async ({ page }) => {
   await openGallery(page, "theme=standard&insets=notch");
   await expect(page.getByTestId("safe-area-probe")).toHaveAttribute("data-top", "47");
