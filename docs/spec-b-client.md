@@ -869,7 +869,7 @@ All 98 tables are placed above, in a feature, in TeafairWeb, or in
 | **G1** | **`monvelo-agent-register` loses `partner_kind` both ways.** The gateway's Zod `register` object has no `partner_kind`, so Zod strips it and every agent registers as `LIQUIDITY_PARTNER`. The reply `shape()` returns only `agent_id, status, name_matches, settlement_account_last4`, so `partner_code` and `partner_kind` never reach the client. The RPC handles both (`20261127130100`, lines 146–238). `src/shared/network/gateways.ts` mirrors the gap. §6.1 says the body "may carry" it and the reply "carries" the code: both are untrue today. | `supabase/functions/monvelo-agent-register/handler.ts:33-46, 99-100` | Monvelo registration (Spec C/D), not B2 |
 | G2 | Ruled 2026-11-28: the POS / web-referral RPCs get their own `pos` feature (web domain, §5.2.9), and `pos` is in the ESLint `DOMAIN` list, so `pos` and `monvelo` never import each other. | — | done |
 | G3 | Field-visit, route, requisition and pickup tables have RLS but **no writer RPC**. `otp-issue`'s `PICKUP_CONFIRM` has no pickup to confirm. | migrations `20261006120400/-120600` | Spec C (backend first) |
-| G4 | `operational_states` / `tenant_operational_states` are readable but no feature owns the "not operational here" banner. Proposed: `tenant`. Open after B3: "here" needs a ruling (the assigned zone's state, or the device's location), §11.3. | §6 | a ruling |
+| G4 | `operational_states` / `tenant_operational_states` are readable but no feature owns the "not operational here" banner. Proposed: `tenant`. Ruled 2026-11-29: "here" is the person's **assigned zone's state**, never the device's location (deterministic, offline-safe, no GPS). The state is `zones.state_code` of the membership's zone (a territory role: its territory's zone; a ZSM: the zones they manage). Operational means the platform's `operational_states.app_enabled` and the tenant's `tenant_operational_states.app_enabled`, both read under RLS and combined as `tenant_state_app_operational` does (the app does not call that helper: it takes a tenant id). Roles with no zone (TENANT_ADMIN, CSM, LOGISTICS_MANAGER) see no banner. The database still refuses the writes. | §6 | to be scheduled after B4 |
 | G5 | The Spec C/D stores in §5.2 are the plan those specs build to, not yet built. | §5.2 | none now |
 | G6 | `request_monvelo_financing(key, order_id)` needs the trade order from `field`'s `place_trade_order`, but `monvelo` may not import `field`. Proposed: the route composes the two (field screen → `orderId` param → Monvelo request screen). No feature imports the other. | §3 | Spec C |
 | G7 | No RPC marks a notification read. | backend | the Spec C inbox |
@@ -1404,10 +1404,13 @@ gallery check now proves the sheet and scrim paint in all three themes.
   `EXPO_PUBLIC_TEAFAIRWEB_URL` (an address, not a secret).
 
 **Left open:**
-- **G4, the "not operational here" banner:** "here" needs a ruling: the
-  person's assigned zone's state, or where the device is.
-- **Device registration (`register_device`, §5.2.12):** it needs a push
-  token, so `expo-notifications` and FCM credentials. Not added.
+- **G4, the "not operational here" banner:** ruled 2026-11-29 (the
+  assigned zone's state, §5.4); not built yet, to be scheduled after B4.
+- **Device registration (`register_device`, §5.2.12):** ruled 2026-11-29:
+  deferred until after Spec B. B4 stays on the queue; no
+  `expo-notifications` or Firebase rebuild before then.
+- **`EXPO_PUBLIC_TEAFAIRWEB_URL`:** ruled 2026-11-29: left unset until
+  TeafairWeb is deployed, so the summary shows no link.
 
 **Realtime:** subscribe to `chat_messages` with `channel_id=eq.<id>` and to
 `chat_channels` with `tenant_id=eq.<active tenant>` (every post updates
