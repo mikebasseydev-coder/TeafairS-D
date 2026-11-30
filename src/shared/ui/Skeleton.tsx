@@ -1,10 +1,11 @@
-// Skeleton primitives (Spec B §4.3). `pulse` (default) is a NativeWind opacity
-// pulse on a plain block, for dense lists. `shimmer` (Shimmer.tsx) is a sweeping highlight, for
+// Skeleton primitives (Spec B §4.3). `pulse` (default) is an opacity pulse
+// (Pulse.tsx) on a plain block, for dense lists. `shimmer` (Shimmer.tsx) is a sweeping highlight, for
 // one hero, header or detail surface per screen. Both use the theme's skeleton
 // tokens, stop when the OS asks for reduced motion (followed live), and are hidden from screen
 // readers; the region around them announces "Loading" once.
 import type { ReactNode } from "react";
 import { View, type DimensionValue } from "react-native";
+import { Pulse } from "./Pulse";
 import { Shimmer } from "./Shimmer";
 import { useReducedMotion } from "./use-reduced-motion";
 import { BENTO_ROW_HEIGHT, LIST_ROW_HEIGHT, skeletonRowCount } from "./sizes";
@@ -27,14 +28,14 @@ export function Skeleton({ variant = "pulse", width = "100%", height, radius = 6
       </View>
     );
   }
-  return (
-    <View
-      {...hidden}
-      testID="skeleton-block"
-      className={`bg-skeleton ${reduced ? "" : "animate-pulse"}`}
-      style={{ width, height, borderRadius: radius }}
-    />
-  );
+  if (!reduced) {
+    return (
+      <View {...hidden} testID="skeleton-block">
+        <Pulse width={width} height={height} radius={radius} color={t.colors.skeleton} />
+      </View>
+    );
+  }
+  return <View {...hidden} testID="skeleton-block" className="bg-skeleton" style={{ width, height, borderRadius: radius }} />;
 }
 
 /** The loading region: one accessible element that says "Loading". */

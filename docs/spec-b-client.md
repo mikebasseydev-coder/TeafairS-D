@@ -323,8 +323,11 @@ built from those primitives and exported through the feature's `index.ts`.
 
 **The two variants:**
 
-- **`pulse`** (the default) is a NativeWind opacity pulse on a plain block,
-  no gradient. It is used for dense and high-frequency lists (queues,
+- **`pulse`** (the default) is `shared/ui/Pulse.tsx`, an opacity pulse
+  (Tailwind's `animate-pulse` timing) on a plain block, no gradient, started
+  in an effect by `react-native-reanimated`. Not the NativeWind
+  `animate-pulse` class: its runtime writes shared values during render
+  (Reanimated's strict-mode warning, B3 device check 2026-11-30). It is used for dense and high-frequency lists (queues,
   orders, shops, holds, ledgers), where many rows animate at once on
   mid-range Android. List skeletons render 4–6 placeholder rows, never a
   full screen of them.
@@ -1239,7 +1242,8 @@ before it closes.
 - **The focus indicator is `border-focus` at the theme's ring width**, not
   `ring-focus`, because React Native has no ring.
 - **Screenshots run under reduced motion,** so skeletons are static. A
-  separate check proves the pulse animates when motion is allowed. The
+  separate check proves the pulse animates when motion is allowed (its
+  opacity, since the pulse is not a CSS animation). The
   shimmer's motion is seen only on a device.
 - **`record_order_return` is left out of `APP_RPCS`** until Spec C decides
   the LM's return screen. Its row in §6.2 is Web.
@@ -1366,7 +1370,11 @@ The test process makes its own people with the Admin API and SQL
 - **`useNavStore`** (Tier 2 tenant): the last tab per shell. It holds the
   namespace it is bound to (not persisted); the tenant reset clears it, so
   the binding hook rebinds after a switch whatever the order of the claims
-  change and the reset.
+  change and the reset. The shell reads a landing tab and remembers a tab
+  only while the store is bound to the active tenant's namespace, and the
+  PIN status names the tenant it was read for: between the new claims and
+  the reset, neither the old unlock nor the old tenant's place carries over
+  (device checks 2.7 and 2.8, 2026-11-30).
 - **`useQueueStatusStore`** (`shared/network/queue/`): counts only, reset
   per tenant. B4's queue writes it.
 - **`ListDetail`** (`shared/ui`): one column below 768 dp, list (360 dp)

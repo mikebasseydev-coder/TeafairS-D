@@ -2,15 +2,20 @@
 // and the client refuses a weak PIN before sending. With a PIN, verify_pin
 // unlocks the session. Every submit wipes the Tier 3 buffers.
 import { useCallback, useEffect, useState } from "react";
+import { useClaims } from "@/features/auth";
 import { getPinStatus, setPin, verifyPin } from "../services/pin-service";
 import { pinPolicyRefusal, sentence } from "../services/pin-policy";
 import { usePinEntryStore } from "../store/pin-entry-store";
-import { usePinStatusStore } from "../store/pin-status-store";
+import { selectLoadedFor, selectUnlockedFor, usePinStatusStore } from "../store/pin-status-store";
 
 export type PinGateMode = "loading" | "error" | "set" | "confirm" | "unlock";
 
 export function usePinGate(onUnlocked: () => void) {
+  const { activeTenantId } = useClaims();
   const status = usePinStatusStore();
+  // a status read for another tenant (a switch in progress) counts as not loaded
+  const loaded = usePinStatusStore(selectLoadedFor(activeTenantId));
+  const unlocked = usePinStatusStore(selectUnlockedFor(activeTenantId));
   const entry = usePinEntryStore();
   const [step, setStep] = useState<"next" | "confirm">("next");
   const [message, setMessage] = useState<string | null>(null);
@@ -20,19 +25,20 @@ export function usePinGate(onUnlocked: () => void) {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (status.unlocked) return onUnlocked();
-    if (status.loaded) return;
+    if (unlocked) return onUnlocked();
+    if (loaded || !activeTenantId) return;
+    const tenantId = activeTenantId;
     let live = true;
     getPinStatus().then((res) => {
       if (!live) return;
       if (!res.ok) return setLoadError(sentence(res.error.message));
       setLoadError(null);
-      usePinStatusStore.getState().setStatus({ tenantUserId: res.data.tenant_user_id, pinSet: res.data.pin_set, lockedUntil: res.data.locked_until });
+      usePinStatusStore.getState().setStatus({ tenantId, tenantUserId: res.data.tenant_user_id, pinSet: res.data.pin_set, lockedUntil: res.data.locked_until });
     });
     return () => {
       live = false;
     };
-  }, [status.unlocked, status.loaded, onUnlocked, attempt]);
+  }, [unlocked, loaded, activeTenantId, onUnlocked, attempt]);
 
   const submitNew = useCallback(async () => {
     const { next, confirm, wipe, clear } = usePinEntryStore.getState();
@@ -71,7 +77,7 @@ export function usePinGate(onUnlocked: () => void) {
     setMessage(res.data.locked_until ? "Too many wrong PINs. Try again after 15 minutes." : `Wrong PIN. ${res.data.attempts_left ?? 0} attempts left.`);
   }, []);
 
-  const mode: PinGateMode = loadError ? "error" : !status.loaded ? "loading" : status.pinSet ? "unlock" : step === "next" ? "set" : "confirm";
+  const mode: PinGateMode = loadError ? "error" : !loaded ? "loading" : status.pinSet ? "unlock" : step === "next" ? "set" : "confirm";
   const value = mode === "unlock" ? entry.current : mode === "confirm" ? entry.confirm : entry.next;
   const field = mode === "unlock" ? "current" : mode === "confirm" ? "confirm" : "next";
 

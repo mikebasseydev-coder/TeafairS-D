@@ -81,6 +81,7 @@ test("a list tab is one column on a phone and list and detail on a tablet", asyn
 });
 
 test("a person with two memberships switches tenant, and each tenant keeps its own place", async ({ page }) => {
+  test.setTimeout(180_000);
   const person = await createPerson("switch");
   await addMembership(person.id, "ZSM", { primary: true });
   await addMembership(person.id, "POS_AGENT", { tenantId: SUREACH_TENANT_ID, primary: false, territoryId: await testTerritory(SUREACH_TENANT_ID) });
@@ -113,4 +114,32 @@ test("a person with two memberships switches tenant, and each tenant keeps its o
   await expect(page.getByTestId("shell-field-manager")).toBeVisible();
   await expect(page.getByTestId("shell-tenant")).toHaveText("Teafair");
   await expect(page.getByTestId("tab-approvals")).toBeVisible();
+
+  // SUREACH again: still on Lookup (device check 2.8), then back to TEAFAIR
+  await page.getByTestId("shell-switch").click();
+  await page.getByTestId("switch-SUREACH").click();
+  await unlock(page);
+  await expect(page.getByTestId("shell-tenant")).toHaveText("Sureach Nigeria Limited");
+  await expect(page.getByTestId("tab-lookup")).toBeVisible();
+  await page.getByTestId("shell-switch").click();
+  await page.getByTestId("switch-TEAFAIR").click();
+  await unlock(page);
+  await expect(page.getByTestId("tab-approvals")).toBeVisible();
+
+  // a fresh start (the device's force-stop, device check 2.7). On web the
+  // session lives in memory, so a reload signs out; the tenant stores persist.
+  // Auth sends one code a minute per address: wait that out first.
+  await page.waitForTimeout(61_000);
+  await page.reload();
+  await signIn(page, person.email);
+  await unlock(page);
+  await expect(page.getByTestId("shell-tenant")).toHaveText("Teafair");
+  await expect(page.getByTestId("tab-approvals")).toBeVisible();
+
+  // and SUREACH still opens on Lookup (device check 2.8)
+  await page.getByTestId("shell-switch").click();
+  await page.getByTestId("switch-SUREACH").click();
+  await unlock(page);
+  await expect(page.getByTestId("shell-tenant")).toHaveText("Sureach Nigeria Limited");
+  await expect(page.getByTestId("tab-lookup")).toBeVisible();
 });

@@ -1,8 +1,12 @@
 import { useClaims } from "@/features/auth";
-import { usePinStatusStore } from "../store/pin-status-store";
+import { selectUnlockedFor, usePinStatusStore } from "../store/pin-status-store";
 import { selectMembership, useTenantStore } from "../store/tenant-store";
 
-export const usePinUnlocked = () => usePinStatusStore((s) => s.unlocked);
+/** Unlocked for the active tenant only: never another tenant's unlock mid-switch. */
+export function usePinUnlocked(): boolean {
+  const { activeTenantId } = useClaims();
+  return usePinStatusStore(selectUnlockedFor(activeTenantId));
+}
 export const useMemberships = () => useTenantStore((s) => s.memberships);
 
 export function useActiveMembership() {

@@ -117,18 +117,26 @@ test("a list skeleton has 4–6 rows and the loaded list's height", async ({ pag
   expect(visibleBlocks).toBe(0);
 });
 
+// The pulse is Reanimated (Pulse.tsx), not a CSS animation: under motion the
+// block holds an animated child whose opacity moves below 1; under reduced
+// motion the block is plain, with no child.
+const pulseOpacity = (page: Page) =>
+  page
+    .getByTestId("list-skeleton")
+    .getByTestId("skeleton-block")
+    .first()
+    .evaluate((e) => (e.firstElementChild ? Number(getComputedStyle(e.firstElementChild).opacity) : null));
+
 test("skeletons stop animating under reduced motion", async ({ page }) => {
   await openGallery(page, "theme=standard");
-  const anim = await page.getByTestId("list-skeleton").getByTestId("skeleton-block").first().evaluate((e) => getComputedStyle(e).animationName);
-  expect(anim).toBe("none");
+  expect(await pulseOpacity(page)).toBeNull();
 });
 
 test.describe("with motion allowed", () => {
   test.use({ reducedMotion: "no-preference" });
   test("the pulse animates", async ({ page }) => {
     await openGallery(page, "theme=standard");
-    const anim = await page.getByTestId("list-skeleton").getByTestId("skeleton-block").first().evaluate((e) => getComputedStyle(e).animationName);
-    expect(anim).toBe("pulse");
+    await expect.poll(() => pulseOpacity(page)).toBeLessThan(0.9);
   });
 
   // Device check (Redmi 14C, 2026-11-29): turning reduced motion on while the
@@ -138,13 +146,12 @@ test.describe("with motion allowed", () => {
     const hero = page.getByTestId("shimmer-hero");
     const gradients = () =>
       hero.evaluate((el) => [...el.querySelectorAll("*")].filter((n) => getComputedStyle(n).backgroundImage.includes("gradient")).length);
-    const pulse = () => page.getByTestId("list-skeleton").getByTestId("skeleton-block").first().evaluate((e) => getComputedStyle(e).animationName);
     await expect.poll(gradients).toBeGreaterThan(0);
-    expect(await pulse()).toBe("pulse");
+    await expect.poll(() => pulseOpacity(page)).toBeLessThan(0.9);
 
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect.poll(gradients).toBe(0);
-    await expect.poll(pulse).toBe("none");
+    await expect.poll(() => pulseOpacity(page)).toBeNull();
   });
 });
 
