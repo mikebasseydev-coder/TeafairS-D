@@ -7,7 +7,10 @@
 //   2. runs, with labelled output: scripts/fake-resend.mjs, the Edge Functions
 //      with supabase/functions/.env.app.local (written by api-test-env.mjs
 //      --app: Resend points at the fake, so the sign-in hook sends locally and
-//      never reaches live Resend), and Metro;
+//      never reaches live Resend; with --redis, Redis is the local sidecar),
+//      and Metro. Before the functions it starts (or reuses) the Redis sidecar
+//      in docker-compose.redis.yml; if that fails the functions run without
+//      Redis, which every Redis use survives (fail-open);
 //   3. once Metro answers and the auth hooks are warm, force-stops the app and
 //      starts it, so it loads its bundle from Metro and never falls back to
 //      the (absent) embedded bundle (`loadJSBundleFromAssets`).
@@ -27,7 +30,7 @@ const METRO_PORT = 8081;
 const API_PORT = 54321;
 const METRO = `http://127.0.0.1:${METRO_PORT}`;
 
-const COLORS = { redmi: 35, resend: 36, functions: 33, metro: 32 };
+const COLORS = { redmi: 35, resend: 36, functions: 33, metro: 32, redis: 31 };
 const say = (label, line) => process.stdout.write(`\x1b[${COLORS[label] ?? 37}m[${label}]\x1b[0m ${line}\n`);
 const die = (msg) => {
   say("redmi", `\x1b[31m${msg}\x1b[0m`);
@@ -82,6 +85,45 @@ const answers = async (url, ms = 1000) => {
   }
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---- Redis sidecar (docker-compose.redis.yml) ---------------------------------
+const REDIS_HTTP = "http://127.0.0.1:8079";
+const REDIS_LOCAL_TOKEN = "teafair-local-redis-token"; // the compose file's fixed local token, not a secret
+async function redisAnswers() {
+  try {
+    const r = await fetch(REDIS_HTTP, {
+      method: "POST",
+      headers: { authorization: `Bearer ${REDIS_LOCAL_TOKEN}`, "content-type": "application/json" },
+      body: '["PING"]',
+      signal: AbortSignal.timeout(1000),
+    });
+    return (await r.json())?.result === "PONG";
+  } catch {
+    return false;
+  }
+}
+/** Starts or reuses the sidecar; false (with a note) if Docker or compose is not usable. */
+async function ensureRedis() {
+  if (await redisAnswers()) {
+    say("redis", "sidecar already running on 8079, reused");
+    return true;
+  }
+  try {
+    execSync("docker compose -f docker-compose.redis.yml up -d", { cwd: ROOT, stdio: ["ignore", "ignore", "pipe"] });
+  } catch (e) {
+    say("redis", `could not start the sidecar (${String(e.stderr ?? e.message).trim().split(/\r?\n/).pop()}); functions run without Redis`);
+    return false;
+  }
+  for (let i = 0; i < 30; i++) {
+    if (await redisAnswers()) {
+      say("redis", "sidecar up on 127.0.0.1:8079 (redis:7-alpine, 32 MB, volatile-lru)");
+      return true;
+    }
+    await sleep(1000);
+  }
+  say("redis", "sidecar did not answer within 30 s; functions run without Redis");
+  return false;
+}
 
 // ---- children ---------------------------------------------------------------
 const children = [];
@@ -153,7 +195,8 @@ try {
   if ((await answers(`${FAKE_RESEND}/`)) === "fake resend") say("resend", `already running on ${FAKE_RESEND_PORT}, reused`);
   else run("resend", "node scripts/fake-resend.mjs");
 
-  execSync("node scripts/api-test-env.mjs --app", { cwd: ROOT, stdio: "inherit" });
+  const redis = await ensureRedis();
+  execSync(`node scripts/api-test-env.mjs --app${redis ? " --redis" : ""}`, { cwd: ROOT, stdio: "inherit" });
   run("functions", "pnpm exec supabase functions serve --env-file supabase/functions/.env.app.local");
 
   const metroUp = (await answers(`${METRO}/status`))?.includes("packager-status:running");

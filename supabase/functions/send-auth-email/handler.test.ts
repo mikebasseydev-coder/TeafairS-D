@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
 import { hookResultCode } from "../_shared/auth/hook.ts";
-import { type AuthEmailContext, createSendAuthEmailHandler, safeRedirect } from "./handler.ts";
+import { type AuthEmailContext, createSendAuthEmailHandler, parseLimit, safeRedirect } from "./handler.ts";
+import { createMemoryRedisAdapter, createRedisClient, type RateLimitResult, redisKeys } from "../_shared/cache/redis.ts";
 import { type Email, EmailDeliveryError, resendSender } from "../_shared/messaging/resend.ts";
 
 const USER = "20000000-0000-0000-0000-000000000003";
@@ -17,6 +18,7 @@ function setup(opts: {
   sendFails?: boolean;
   context?: { allowed: boolean; audience: string };
   contextFails?: boolean;
+  rateLimitSignIn?: (email: string) => Promise<RateLimitResult>;
 } = {}) {
   const sent: Email[] = [];
   const asked: string[] = [];
@@ -35,6 +37,7 @@ function setup(opts: {
       sent.push(email);
       return Promise.resolve();
     },
+    rateLimitSignIn: opts.rateLimitSignIn,
     config,
   });
   return { handler, sent, asked };
@@ -203,4 +206,62 @@ Deno.test("Resend gets the key, sender, recipient and idempotency key; errors ca
   assertEquals([body.from, body.to], ["Teafair <auth@teafair.example>", ["ada@example.com"]]);
   const err = await assertRejects(() => send({ to: "ada@example.com", subject: "s", html: "h", text: "t" }), EmailDeliveryError);
   assertEquals(err.message.includes("ada@") || err.message.includes("re_test_key"), false);
+});
+
+// ── the sign-in code rate limit (Redis rl:otp:email:{sha256 prefix}) ──────────
+function limited(limit: number, windowSeconds: number) {
+  const adapter = createMemoryRedisAdapter();
+  const redis = createRedisClient(adapter, { warn: () => {} });
+  const seen: string[] = [];
+  const rateLimitSignIn = async (email: string) => {
+    seen.push(email);
+    return redis.checkRateLimit(await redisKeys.rateLimitOtp(email), limit, windowSeconds);
+  };
+  return { adapter, rateLimitSignIn, seen };
+}
+
+Deno.test("sign-in codes past the per-address limit are refused with 429 before Resend is called", async () => {
+  const { adapter, rateLimitSignIn } = limited(2, 900);
+  const { handler, sent } = setup({ rateLimitSignIn });
+  for (let i = 0; i < 2; i++) assertEquals((await handler(post(event("magiclink")))).status, 200);
+  const refused = await handler(post(event("magiclink")));
+  assertEquals(await hookResultCode(refused), 429);
+  assertEquals(sent.length, 2);
+  // the key holds a hash, never the address
+  assertEquals(adapter.keys().some((k) => k.includes("ada") || k.includes("example")), false);
+});
+
+Deno.test("a person the gate refuses is not counted, and other addresses keep their own allowance", async () => {
+  const refusedGate = limited(1, 900);
+  const { handler: noAccess } = setup({ context: { allowed: false, audience: "TEAM" }, rateLimitSignIn: refusedGate.rateLimitSignIn });
+  assertEquals(await hookResultCode(await noAccess(post(event("magiclink")))), 403);
+  assertEquals(refusedGate.seen, []);
+
+  const { rateLimitSignIn } = limited(1, 900);
+  const { handler, sent } = setup({ rateLimitSignIn });
+  await handler(post(event("magiclink")));
+  assertEquals((await handler(post(event("magiclink", {}, { email: "bola@example.com" })))).status, 200);
+  assertEquals(sent.map((e) => e.to), ["ada@example.com", "bola@example.com"]);
+});
+
+Deno.test("Redis down or unset: the limiter fails open and the code still goes out", async () => {
+  const down = createRedisClient(null);
+  const { handler, sent } = setup({
+    rateLimitSignIn: async (email) => down.checkRateLimit(await redisKeys.rateLimitOtp(email), 1, 900),
+  });
+  for (let i = 0; i < 3; i++) assertEquals((await handler(post(event("magiclink")))).status, 200);
+  assertEquals(sent.length, 3);
+});
+
+Deno.test("password and email-change emails are not counted as sign-in codes", async () => {
+  const { rateLimitSignIn, seen } = limited(1, 900);
+  const { handler } = setup({ rateLimitSignIn });
+  await handler(post(event("recovery")));
+  assertEquals(seen, []);
+});
+
+Deno.test("AUTH_EMAIL_OTP_RATE_LIMIT parses <count>/<seconds>, else the default", () => {
+  assertEquals(parseLimit("3/60", [5, 900]), [3, 60]);
+  assertEquals(parseLimit(" 10 / 3600 ", [5, 900]), [10, 3600]);
+  for (const bad of [undefined, "", "0/60", "5/0", "five/60", "5", "-1/60"]) assertEquals(parseLimit(bad, [5, 900]), [5, 900]);
 });

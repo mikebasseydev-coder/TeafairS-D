@@ -4,7 +4,9 @@
 //   2. a literal new-format secret key;
 //   3. a committed legacy service_role JWT;
 //   4. any server key name inside a client app tree (Spec B's flat `src/`, or
-//      `app/`, `apps/`, `frontend/`, `web/` should one appear).
+//      `app/`, `apps/`, `frontend/`, `web/` should one appear), the Redis
+//      credentials and the server Redis module included: the app never talks
+//      to Redis (CLAUDE.md, Redis guardrails).
 // teafairweb lives in its own repository and needs the same check there.
 //
 // Run with --allow-read.
@@ -20,10 +22,11 @@ const LOCAL_ENV = /^\.env(\.(?!example$)[^/]+)?$|\.local$/;
 const CLIENT_TREES = ["src/", "app/", "apps/", "frontend/", "web/"];
 
 const CLIENT_PREFIXED_SECRET =
-  /\b(?:EXPO_PUBLIC|NEXT_PUBLIC|VITE|REACT_APP|PUBLIC)_[A-Z0-9_]*(?:SECRET|SERVICE_ROLE|SERVICE_KEY|PRIVATE)[A-Z0-9_]*/;
+  /\b(?:EXPO_PUBLIC|NEXT_PUBLIC|VITE|REACT_APP|PUBLIC)_[A-Z0-9_]*(?:SECRET|SERVICE_ROLE|SERVICE_KEY|PRIVATE|REDIS|UPSTASH)[A-Z0-9_]*/;
 const SECRET_LITERAL = /\bsb_secret_[A-Za-z0-9_-]{20,}/;
 const JWT = /\beyJ[A-Za-z0-9_-]{10,}\.(eyJ[A-Za-z0-9_-]{10,})\.[A-Za-z0-9_-]{10,}/g;
-const SERVER_KEY_NAME = /SUPABASE_(?:SERVICE_ROLE_KEY|SECRET_KEYS?)\b|\bsb_secret_|\bserviceRpc\b/;
+const SERVER_KEY_NAME =
+  /SUPABASE_(?:SERVICE_ROLE_KEY|SECRET_KEYS?)\b|\bsb_secret_|\bserviceRpc\b|\bUPSTASH_REDIS_REST_(?:URL|TOKEN)\b|@upstash\/redis|_shared\/cache\/redis/;
 
 function files(dir: URL, rel = "", out: { path: string; name: string }[] = []) {
   for (const e of Deno.readDirSync(dir)) {
@@ -68,6 +71,11 @@ Deno.test("R46: the scanner catches what it claims to", () => {
   assertEquals(CLIENT_PREFIXED_SECRET.test("EXPO_PUBLIC_SUPABASE_SECRET_KEY=x"), true);
   assertEquals(CLIENT_PREFIXED_SECRET.test("NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY"), true);
   assertEquals(CLIENT_PREFIXED_SECRET.test("EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY"), false);
+  assertEquals(CLIENT_PREFIXED_SECRET.test("EXPO_PUBLIC_UPSTASH_REDIS_REST_TOKEN=x"), true);
+  assertEquals(CLIENT_PREFIXED_SECRET.test("EXPO_PUBLIC_REDIS_URL"), true);
+  assertEquals(SERVER_KEY_NAME.test("Deno.env.get('UPSTASH_REDIS_REST_TOKEN')"), true);
+  assertEquals(SERVER_KEY_NAME.test('import { Redis } from "@upstash/redis";'), true);
+  assertEquals(SERVER_KEY_NAME.test("EXPO_PUBLIC_SUPABASE_URL"), false);
   assertEquals(SECRET_LITERAL.test("sb_secret_" + "a".repeat(32)), true);
   assertEquals(SECRET_LITERAL.test("sb_secret_aaa"), false);
   const payload = btoa(JSON.stringify({ role: "service_role", iss: "supabase" })).replace(/=+$/, "");

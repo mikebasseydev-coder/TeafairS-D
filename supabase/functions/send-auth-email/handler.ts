@@ -20,6 +20,7 @@ import { GatewayError } from "../_shared/core/errors.ts";
 import { json } from "../_shared/core/http.ts";
 import { reportError, tagRequest, tagUserId } from "../_shared/core/observability.ts";
 import type { EmailSender } from "../_shared/messaging/resend.ts";
+import type { RateLimitResult } from "../_shared/cache/redis.ts";
 import { type EmailKind, renderEmail, renderSignInCode, type SignInAudience } from "./templates.ts";
 
 export type AuthEmailContext = { allowed: boolean; audience: SignInAudience };
@@ -40,6 +41,11 @@ export type SendAuthEmailDeps = {
   sendEmail: EmailSender;
   /** auth_email_context(user), through the service role (after the signature). */
   emailContext: (userId: string) => Promise<AuthEmailContext>;
+  /**
+   * Counts a sign-in code for the address (Redis `rl:otp:email:{sha256 prefix}`)
+   * before Resend is called. Absent, or Redis down: no limit beyond GoTrue's own.
+   */
+  rateLimitSignIn?: (email: string) => Promise<RateLimitResult>;
   config: SendAuthEmailConfig;
 };
 
@@ -62,6 +68,13 @@ const hookEvent = z.object({
     redirect_to: z.string().optional().nullable(),
   }).passthrough(),
 }).passthrough();
+
+/** "<count>/<seconds>" (both positive whole numbers), else the fallback. */
+export function parseLimit(value: string | undefined, fallback: [number, number]): [number, number] {
+  const m = /^\s*(\d{1,6})\s*\/\s*(\d{1,7})\s*$/.exec(value ?? "");
+  const [count, seconds] = m ? [Number(m[1]), Number(m[2])] : fallback;
+  return count >= 1 && seconds >= 1 ? [count, seconds] : fallback;
+}
 
 /** origin + pathname of a parseable http(s) URL, else null. */
 function canonical(url: string): string | null {
@@ -175,6 +188,13 @@ async function sendSignInCode(
   }
   if (!ctx?.allowed) return hookError(403, "This email has no Teafair access.");
   const audience: SignInAudience = AUDIENCES.includes(ctx.audience) ? ctx.audience : "TEAM";
+
+  // only people who would get a code are counted; the limiter fails open (degraded)
+  const limit = deps.rateLimitSignIn ? await deps.rateLimitSignIn(to) : null;
+  if (limit && !limit.allowed) {
+    const minutes = Math.max(1, Math.ceil(limit.retryAfterSeconds / 60));
+    return hookError(429, `Too many sign-in codes for this email. Try again in ${minutes} min.`);
+  }
 
   const hookId = req.headers.get("webhook-id");
   try {

@@ -1617,6 +1617,19 @@ with it and with `SUPABASE_SERVICE_ROLE_KEY` unset. Only then disable the
 legacy keys. Locally the CLI may inject only the legacy keys, so that path is
 the one the integration run proves.
 
+### Redis (user decision 2026-12-02)
+
+The rules are in the root `CLAUDE.md`, "Redis architecture and guardrails".
+In short: `_shared/cache/redis.ts` is the only Redis code (Upstash REST,
+never TCP); Redis holds the 60 s dashboard cache, idempotency locks and rate
+limits only, never a record; keys come from `redisKeys` (tenant id in every
+tenant key, emails and phones hashed); caches fail open within 150 ms, locks
+and limits return `degraded` on a Redis failure; invalidation is a key
+deletion from the mutation's Edge Function, never from SQL. Live consumer:
+`send-auth-email` (5 codes per address per 15 min). Locally the sidecar is
+`docker-compose.redis.yml` (`pnpm dev:redmi` wires it); unset variables
+mean no Redis, which every caller survives.
+
 ## Layout
 
 ```
@@ -1625,7 +1638,7 @@ supabase/
 ├── migrations/        hand-written, ordered — Supabase CLI owns all DDL
 ├── tests/database/    pgTAP, run by `supabase test db`
 └── functions/         Edge Functions — one flat directory per function
-    └── _shared/       core/ (gateway kernel, public-gateway, phone) · auth/ · commerce/ · payments/ · monvelo/ · messaging/ · storage/ · support/ · fulfilment/
+    └── _shared/       core/ (gateway kernel, public-gateway, phone) · auth/ · cache/ (Redis) · commerce/ · payments/ · monvelo/ · messaging/ · storage/ · support/ · fulfilment/
 ```
 
 Code is grouped by domain: `auth`, `rtm-core`, `commerce` (the web

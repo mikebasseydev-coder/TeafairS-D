@@ -64,7 +64,9 @@ Postgres SECURITY DEFINER RPC   the transaction: idempotency, live
 ```
 
 Supabase only: Auth with a Custom Access Token Hook, Vault, Deno Edge
-Functions, `pg_cron`, PostGIS. **No Azure, no Prisma, no server of our own.**
+Functions, `pg_cron`, PostGIS, plus Upstash Redis (over HTTPS, from Edge
+Functions only, disposable state only; see "Redis architecture and
+guardrails"). **No Azure, no Prisma, no server of our own.**
 Android only at launch; the Windows HQ client is deferred.
 
 ## Rules that hold everywhere (Spec A §9)
@@ -100,6 +102,75 @@ Android only at launch; the Windows HQ client is deferred.
   holds it, and the database still decides every write. (3) No secret is ever
   under `EXPO_PUBLIC_`, `NEXT_PUBLIC_` or `VITE_`, or in a client tree. The
   tests `service-role-guard`, `secret-scoping` and `keys` enforce all three.
+
+## Redis architecture and guardrails (user decision 2026-12-02)
+
+Redis is a disposable sidecar to PostgreSQL, never a second store. The code is
+`supabase/functions/_shared/cache/redis.ts` (the only module that imports
+`@upstash/redis`, pinned in `_shared/core/deps.ts`); unit tests beside it run
+in memory (`createMemoryRedisAdapter`), with no network and no Docker.
+
+- **Transport.** Edge Functions only, over HTTPS with `@upstash/redis`
+  (`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`), so an isolate never
+  opens a TCP socket. Production is Upstash. Locally,
+  `docker-compose.redis.yml` runs `redis:7-alpine` (32 MB, `volatile-lru`, no
+  persistence) behind `serverless-redis-http` on `127.0.0.1:8079`; the edge
+  runtime reaches it at `host.docker.internal:8079`. `pnpm dev:redmi` starts or
+  reuses it and writes the two variables into `.env.app.local`
+  (`api-test-env.mjs --redis`). `pnpm redis:up` / `pnpm redis:down`. The API
+  and Playwright envs drop every `UPSTASH_REDIS_*` value, so local runs never
+  reach a real Upstash and run without Redis.
+- **The app never talks to Redis.** No Redis URL or token in the client, in
+  any client-prefixed variable, or in `src/`; the R46 `secret-scoping` test
+  fails on any of them and on an import of the Redis module in a client tree.
+- **Scope: ephemeral state only.** Orders, stock ledgers, payments,
+  commissions, audit logs and every other record live in PostgreSQL under
+  RLS. Geo and presence are out of scope.
+
+  | Key | TTL | Use |
+  |---|---|---|
+  | `dash:{tenantId}:{userId}:{role}:{bucket}` | 60 s (`EX 60`, the maximum `setCachedJson` accepts) | dashboard KPI read cache |
+  | `dash:{tenantId}:idx` | 2 × the entry TTL | that tenant's cache keys, for invalidation without `SCAN` |
+  | `idem:paystack:{reference}` | 24 h | webhook lock (`SET NX EX`) |
+  | `idem:sync:{tenantId}:{batchId}` | 1 h | offline-sync batch lock |
+  | `rl:otp:email:{sha256 prefix}` | the window | sign-in code emails per address (`send-auth-email`, live) |
+  | `rl:sms:phone:{sha256 prefix}` | the window | SMS per number (KudiSMS; not wired yet) |
+
+- **Keys are built by `redisKeys` only.** Builders validate every part (UUIDs
+  for tenant, user and batch; an upper-case role; a short bucket) and throw
+  otherwise. Every tenant-scoped key carries the tenant id, so TEAFAIR and
+  SUREACH never share an entry. Emails and phone numbers are normalised and
+  hashed (SHA-256 of `domain:value`, 16 hex characters) by the builder itself.
+  No raw email, phone, PIN, code or JWT goes into a key or a value.
+- **Invalidation** is a key deletion (`invalidateTenantDashboard(tenantId)`)
+  from the mutation's own Edge Function after its RPC succeeds (approvals,
+  order creation, stock adjustments, the Paystack webhook). Never from SQL: no
+  database trigger or `pg_net` call writes to Redis. Nothing reads the cache
+  yet (the dashboards are B4, on hold), so no function invalidates yet.
+- **Locks are an optimisation; PostgreSQL decides.** A Redis lock only spares
+  duplicate work; the database's unique constraints and idempotency keys stay
+  the financial truth. Release the lock when the work fails
+  (`releaseIdempotencyLock`), or a provider's retry waits out the TTL.
+- **Failure rules.** Read cache (`getCachedJson`, `setCachedJson`,
+  `invalidateTenantDashboard`): fail-open within 150 ms; a warning
+  (`redis.degraded`, URL and token redacted), then the caller reads
+  PostgreSQL. Locks and rate limits (`acquireIdempotencyLock`,
+  `checkRateLimit`): `duplicate` maps to 409 and `allowed: false` to 429; on a
+  Redis error or timeout (300 ms) they return `degraded` and let the request
+  through. Unset or placeholder variables give the same fail-open client and
+  one `redis.unconfigured` warning; a plain-http URL is accepted only for a
+  local host.
+- **Sign-in codes** (`send-auth-email`): after the access check, 5 codes per
+  address per 15 minutes (`AUTH_EMAIL_OTP_RATE_LIMIT`, `<count>/<seconds>`),
+  else the hook's 429 (the app shows its rate-limited copy). GoTrue's own 60 s
+  per user still applies. `pnpm auth:otp --mint` skips the hook, so it never
+  counts.
+- **Deploy (later; nothing is pushed):** create the Upstash database (pick
+  the region deliberately: data leaves Nigeria), set both variables as
+  function secrets, then redeploy `send-auth-email`.
+- Integration check against the sidecar:
+  `deno test --node-modules-dir=none --allow-net --allow-env supabase/functions/_shared/cache/redis.integration.ts`
+  (refuses any non-local URL).
 
 ## Frontend standards (Spec B; approved 2026-11-27)
 
@@ -162,7 +233,8 @@ supabase test db        # run all pgTAP tests — look for "Result: PASS"
 
 ```bash
 pnpm dev:redmi                      # adb reverse 8081/54321/8097, fake Resend,
-                                    # functions (.env.app.local), Metro; then
+                                    # the Redis sidecar, functions
+                                    # (.env.app.local), Metro; then
                                     # warms the auth hooks and starts com.teafair.rtm
 pnpm auth:otp [email]               # newest sign-in code (default redmi-tm@rtm.local),
                                     # copied; --mint mints one with no email,

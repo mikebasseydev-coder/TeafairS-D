@@ -11,6 +11,11 @@
 // With --app it writes .env.app.local for the Playwright app run instead: the
 // same, except that Resend points at scripts/fake-resend.mjs, so the sign-in
 // hook really sends and the tests read the code (Spec B §11).
+//
+// Every UPSTASH_REDIS_* value is dropped too, so a local run never touches a
+// real Upstash database; the functions then run without Redis (fail-open).
+// With --redis (pnpm dev:redmi, once the sidecar answers) they point at the
+// local sidecar in docker-compose.redis.yml instead.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -21,7 +26,7 @@ const src = readFileSync(path.join(dir, ".env"), "utf8").split(/\r?\n/);
 const dropped = [];
 const kept = src.filter((line) => {
   const key = line.match(/^\s*([A-Z0-9_]+)\s*=/)?.[1];
-  if (key && (key.startsWith("SENTRY_") || key.startsWith("WHATSAPP_") || key.startsWith("RESEND_"))) {
+  if (key && (key.startsWith("SENTRY_") || key.startsWith("WHATSAPP_") || key.startsWith("RESEND_") || key.startsWith("UPSTASH_REDIS_"))) {
     dropped.push(key);
     return false;
   }
@@ -45,6 +50,14 @@ kept.push(
   "RESEND_API_KEY=re_api_test_inert",
   app ? `RESEND_API_URL=http://host.docker.internal:${fakePort}` : "RESEND_API_URL=http://127.0.0.1:9",
 );
+if (process.argv.includes("--redis")) {
+  const redisPort = Number(process.env.REDIS_HTTP_PORT ?? 8079);
+  kept.push(
+    "# local Redis: the serverless-redis-http sidecar (docker-compose.redis.yml); its fixed local token",
+    `UPSTASH_REDIS_REST_URL=http://host.docker.internal:${redisPort}`,
+    "UPSTASH_REDIS_REST_TOKEN=teafair-local-redis-token",
+  );
+}
 const out = app ? ".env.app.local" : ".env.api.local";
 writeFileSync(path.join(dir, out), kept.join("\n") + "\n", { mode: 0o600 });
-console.log(`wrote supabase/functions/${out} (removed: ${[...new Set(dropped)].join(", ") || "none"}; SENTRY_DSN empty; RESEND_* inert)`);
+console.log(`wrote supabase/functions/${out} (removed: ${[...new Set(dropped)].join(", ") || "none"}; SENTRY_DSN empty; RESEND_* inert; Redis ${process.argv.includes("--redis") ? "the local sidecar" : "off"})`);
