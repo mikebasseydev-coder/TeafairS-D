@@ -83,6 +83,11 @@ export const SEED = {
     /** LAGOSFMCG (not opted in to Monvelo): the territory's TM and an ASA under them. */
     lagosTm: { email: "lagos-tm@rtm.local", phone: "2348000000909", name: "Ngozi Eze" },
     lagosAsa: { email: "lagos-asa@rtm.local", phone: "2348000000910", name: "Sola Martins" },
+    /**
+     * The device-check persona (Redmi 14C, Spec B §11): a TM in two tenants, for the
+     * tenant switcher and the per-membership PIN. TEAFAIR (primary) PIN 2580, SUREACH PIN 1590.
+     */
+    redmiTm: { email: "redmi-tm@rtm.local", phone: "2348000000913", name: "Redmi Tester" },
   },
   /** The Ojodu area the ASA works (A6 §3: zone - territory - area). */
   ojoduAreaId: sid("area:ojodu-central"),
@@ -93,6 +98,13 @@ export const SEED = {
   /** An ACTIVE Monvelo POS agent recruited by the ASA; the fintech agent is its staff. */
   monveloAgentId: sid("monvelo-agent:ojodu-liquidity"),
   monveloAgentNetworkId: "MP-SEED-OJODU-0001",
+  /** redmiTm's posts: a territory in TEAFAIR's Lagos zone and one in SUREACH's. */
+  redmiTeafairTerritoryId: sid("territory:redmi-teafair"),
+  sureachTenantId: "5eac0000-0000-4000-8000-000000000001", // created by 20261024120000_tenant_categories_nafdac.sql
+  sureachZoneId: sid("zone:sureach-lagos"),
+  redmiSureachTerritoryId: sid("territory:redmi-sureach"),
+  /** Local seed PINs only; each membership has its own (Spec B §9). */
+  redmiPins: { teafair: "2580", sureach: "1590" },
 } as const;
 
 type SkuSeed = {
@@ -270,6 +282,7 @@ async function main() {
       fintechAgent: await ensureUser(supabase.auth.admin, SEED.users.fintechAgent),
       lagosTm: await ensureUser(supabase.auth.admin, SEED.users.lagosTm),
       lagosAsa: await ensureUser(supabase.auth.admin, SEED.users.lagosAsa),
+      redmiTm: await ensureUser(supabase.auth.admin, SEED.users.redmiTm),
     };
     for (const [k, u] of Object.entries(SEED.users)) console.log(`user ${k}: ${u.email} (phone ${last4(u.phone)})`);
 
@@ -450,6 +463,36 @@ async function main() {
                                                          area_id = excluded.area_id, reports_to_id = excluded.reports_to_id,
                                                          status = 'ACTIVE'`;
 
+      // redmiTm: a TM in TEAFAIR (primary) and SUREACH, each membership with its own PIN.
+      // SUREACH's zone is upserted on its state, so a hand-made Lagos zone is reused.
+      const S = SEED.sureachTenantId;
+      await tx`insert into public.territories (id, tenant_id, zone_id, territory_name)
+               values (${SEED.redmiTeafairTerritoryId}, ${T}, ${SEED.zoneId}, 'Redmi territory') on conflict (id) do nothing`;
+      const [sureachZone] = await tx<{ id: string }[]>`
+        insert into public.zones (id, tenant_id, zone_name, state_code)
+        values (${SEED.sureachZoneId}, ${S}, 'Lagos', 'LA')
+        on conflict (tenant_id, state_code) do update set zone_name = public.zones.zone_name
+        returning id`;
+      await tx`insert into public.territories (id, tenant_id, zone_id, territory_name)
+               values (${SEED.redmiSureachTerritoryId}, ${S}, ${sureachZone.id}, 'Redmi territory') on conflict (id) do nothing`;
+      // a hand-made primary elsewhere would break the one-primary rule once TEAFAIR is primary
+      await tx`update public.tenant_users set is_primary = false where profile_id = ${ids.redmiTm} and tenant_id <> ${T}`;
+      for (const m of [
+        { tenant: T, territory: SEED.redmiTeafairTerritoryId, reportsTo: managerTu, primary: true, pin: SEED.redmiPins.teafair },
+        { tenant: S, territory: SEED.redmiSureachTerritoryId, reportsTo: null, primary: false, pin: SEED.redmiPins.sureach },
+      ]) {
+        await tx`
+          insert into public.tenant_users (id, tenant_id, profile_id, role, territory_id, reports_to_id, is_primary, status,
+                                           pin_hash)
+          values (${sid(`tu:redmi-tm:${m.tenant}`)}, ${m.tenant}, ${ids.redmiTm}, 'TM', ${m.territory}, ${m.reportsTo},
+                  ${m.primary}, 'ACTIVE', extensions.crypt(${m.pin}, extensions.gen_salt('bf', 10)))
+          on conflict (tenant_id, profile_id) do update
+            set role = 'TM', territory_id = excluded.territory_id, reports_to_id = excluded.reports_to_id,
+                zone_id = null, area_id = null, is_primary = excluded.is_primary, status = 'ACTIVE',
+                pin_hash = excluded.pin_hash, pin_failed_attempts = 0, pin_locked_until = null, pin_pass_at = null`;
+        await tx`update public.territories set tm_id = ${ids.redmiTm} where id = ${m.territory}`;
+      }
+
       // mark_order_dispatched checks the gateway proof against Vault; a db reset wipes Vault
       const [v] = await tx<{ id: string }[]>`select id from vault.secrets where name = 'gateway_secret'`;
       if (v) await tx`select vault.update_secret(${v.id}::uuid, ${gatewaySecret})`;
@@ -477,6 +520,7 @@ async function main() {
     console.log(`paid orders: ${o1.publicReference} (Ojodu), ${o2.publicReference} (Omole)`);
     console.log("Monvelo: TEAFAIR opted in; ASA, ZSA, operator, shop owner, 1 ACTIVE POS agent with 1 staff member");
     console.log("second tenant LAGOSFMCG: 1 zone, 1 territory, 1 area, 1 depot, 2 SKUs, a TM and an ASA, Monvelo off");
+    console.log("device persona redmi-tm@rtm.local: TM in TEAFAIR (primary, PIN 2580) and SUREACH (PIN 1590)");
     console.log("vault gateway_secret: set");
   } finally {
     await sql.end();
