@@ -175,8 +175,12 @@ export const redisKeys = {
 // ── client ──────────────────────────────────────────────────────────────────
 export type LockResult =
   | { status: "acquired" }
-  /** Someone holds it: answer 409 (or replay), do not do the work twice. */
-  | { status: "duplicate" }
+  /**
+   * Someone holds it: do not do the work twice. `processing`: still running
+   * (answer 409, so the sender retries later); `done`: finished
+   * (completeIdempotencyLock), so acknowledge; null: unknown.
+   */
+  | { status: "duplicate"; state: "processing" | "done" | null }
   /** Redis unreachable or unconfigured: go on; the database's unique key is the guard. */
   | { status: "degraded" };
 
@@ -210,11 +214,15 @@ export type RedisClient = {
   setCachedJson<T>(key: DashboardKey, value: T, ttlSeconds?: number): Promise<void>;
   invalidateTenantDashboard(tenantId: string): Promise<void>;
   acquireIdempotencyLock(key: IdempotencyKey, ttlSeconds: number): Promise<LockResult>;
+  /** Marks a held lock `done` for its TTL, so later duplicates are acknowledged, not retried. */
+  completeIdempotencyLock(key: IdempotencyKey, ttlSeconds: number): Promise<void>;
   /** Frees a lock after the work failed, so the provider's retry can run. */
   releaseIdempotencyLock(key: IdempotencyKey): Promise<void>;
   checkRateLimit(key: RateLimitKey, limit: number, windowSeconds: number): Promise<RateLimitResult>;
 };
 
+const LOCK_PROCESSING = "processing";
+const LOCK_DONE = "done";
 const MAX_CACHE_TIMEOUT_MS = 150;
 /** A cached dashboard is a handful of numbers; anything bigger is a bug, not a cache entry. */
 const MAX_VALUE_BYTES = 64 * 1024;
@@ -292,7 +300,15 @@ export function createRedisClient(adapter: RedisAdapter | null, opts: RedisClien
     acquireIdempotencyLock: (key: IdempotencyKey, ttlSeconds: number) =>
       attempt<LockResult>("acquireIdempotencyLock", guardMs, { status: "degraded" }, async (a) => {
         if (!Number.isInteger(ttlSeconds) || ttlSeconds < 1) throw new RangeError("lock ttl must be a positive whole number");
-        return (await a.set(key, "1", { ex: ttlSeconds, nx: true })) ? { status: "acquired" } : { status: "duplicate" };
+        if (await a.set(key, LOCK_PROCESSING, { ex: ttlSeconds, nx: true })) return { status: "acquired" };
+        const held = await a.get(key);
+        return { status: "duplicate", state: held === LOCK_DONE ? "done" : held === LOCK_PROCESSING ? "processing" : null };
+      }),
+
+    completeIdempotencyLock: (key: IdempotencyKey, ttlSeconds: number) =>
+      attempt("completeIdempotencyLock", guardMs, undefined, async (a) => {
+        if (!Number.isInteger(ttlSeconds) || ttlSeconds < 1) throw new RangeError("lock ttl must be a positive whole number");
+        await a.set(key, LOCK_DONE, { ex: ttlSeconds });
       }),
 
     releaseIdempotencyLock: (key: IdempotencyKey) =>
@@ -355,4 +371,11 @@ export function createRedisClientFromEnv(
     return createRedisClient(null, opts);
   }
   return createRedisClient(createUpstashAdapter(url, token), { ...opts, redact: [url, token, ...(opts.redact ?? [])] });
+}
+
+/** A "<count>/<seconds>" limit from env (both positive whole numbers), else the fallback. */
+export function parseRateLimit(value: string | undefined, fallback: [number, number]): [number, number] {
+  const m = /^\s*(\d{1,6})\s*\/\s*(\d{1,7})\s*$/.exec(value ?? "");
+  const [count, seconds] = m ? [Number(m[1]), Number(m[2])] : fallback;
+  return count >= 1 && seconds >= 1 ? [count, seconds] : fallback;
 }

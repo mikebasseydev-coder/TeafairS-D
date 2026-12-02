@@ -125,6 +125,17 @@ Deno.test("acquireIdempotencyLock (SET NX EX) lets one request in and blocks the
   assertEquals((await redis.acquireIdempotencyLock(key, 60)).status, "acquired");
 });
 
+Deno.test("a duplicate learns whether the work is still running or done", async () => {
+  const { redis, advance } = setup();
+  const key = redisKeys.idempotencyPaystack("T42");
+  await redis.acquireIdempotencyLock(key, REDIS_TTL.idempotencyPaystackSeconds);
+  assertEquals(await redis.acquireIdempotencyLock(key, 60), { status: "duplicate", state: "processing" });
+  await redis.completeIdempotencyLock(key, REDIS_TTL.idempotencyPaystackSeconds);
+  assertEquals(await redis.acquireIdempotencyLock(key, 60), { status: "duplicate", state: "done" });
+  advance(REDIS_TTL.idempotencyPaystackSeconds);
+  assertEquals((await redis.acquireIdempotencyLock(key, 60)).status, "acquired");
+});
+
 Deno.test("a released lock lets the provider's retry run at once", async () => {
   const { redis } = setup();
   const key = redisKeys.idempotencySync(TEAFAIR, USER);

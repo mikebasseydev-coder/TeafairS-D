@@ -1,8 +1,9 @@
-import { assertEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals } from "jsr:@std/assert@1";
 import type { Rpc } from "../_shared/core/db.ts";
 import type { VerifiedTransaction, VerifyTransaction } from "../_shared/payments/paystack.ts";
 import type { ListRefunds } from "../_shared/payments/paystack-refunds.ts";
 import { createProcessPaymentHandler } from "./handler.ts";
+import { createMemoryRedisAdapter, createRedisClient, type RedisClient, redisKeys } from "../_shared/cache/redis.ts";
 
 const SECRET = "sk_test_secret";
 const NOW = new Date("2026-10-07T12:00:00Z");
@@ -13,7 +14,7 @@ async function sign(body: string): Promise<string> {
   return Array.from(new Uint8Array(mac), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function setup(opts: { verify?: VerifyTransaction; rpcResult?: unknown; rpcThrows?: boolean } = {}) {
+function setup(opts: { verify?: VerifyTransaction; rpcResult?: unknown; rpcThrows?: boolean; redis?: RedisClient } = {}) {
   const rpcCalls: Array<[string, Record<string, unknown>]> = [];
   const verifyCalls: string[] = [];
   const rpc: Rpc = <T>(fn: string, args: Record<string, unknown>) => {
@@ -31,7 +32,7 @@ function setup(opts: { verify?: VerifyTransaction; rpcResult?: unknown; rpcThrow
     listCalls.push(q);
     return Promise.resolve([{ id: "747680", transactionReference: null, amountMinor: 5000, currency: "NGN", status: "processed", raw: { id: 747680 } }]);
   };
-  const handler = createProcessPaymentHandler({ secretKey: SECRET, verifyTransaction, listRefunds, rpc, now: () => NOW });
+  const handler = createProcessPaymentHandler({ secretKey: SECRET, verifyTransaction, listRefunds, rpc, now: () => NOW, redis: opts.redis });
   return { handler, rpcCalls, verifyCalls, listCalls };
 }
 
@@ -144,4 +145,54 @@ Deno.test("refund.processed without transaction_reference is ignored", async () 
   const { handler, listCalls } = setup();
   const res = await deliver(handler, { event: "refund.processed", data: {} });
   assertEquals([res.status, (await res.json()).outcome, listCalls.length], [200, "ignored", 0]);
+});
+
+// ── the Redis lock idem:paystack:{reference} (an optimisation; the RPC decides) ──
+const memoryRedis = () => createRedisClient(createMemoryRedisAdapter(), { warn: () => {} });
+
+Deno.test("a duplicate delivery after settlement is acknowledged without Verify or the RPC", async () => {
+  const redis = memoryRedis();
+  const { handler, rpcCalls, verifyCalls } = setup({ redis });
+  assertEquals((await deliver(handler, fresh)).status, 200);
+  const again = await deliver(handler, fresh);
+  assertEquals([again.status, (await again.json()).outcome], [200, "duplicate"]);
+  assertEquals([verifyCalls.length, rpcCalls.length], [1, 1]);
+});
+
+Deno.test("a duplicate while the first delivery is still running is 409, so Paystack retries later", async () => {
+  const redis = memoryRedis();
+  await redis.acquireIdempotencyLock(redisKeys.idempotencyPaystack("ref_1"), 60);
+  const { handler, rpcCalls, verifyCalls } = setup({ redis });
+  const res = await deliver(handler, fresh);
+  assertEquals(res.status, 409);
+  assertEquals([verifyCalls.length, rpcCalls.length], [0, 0]);
+});
+
+Deno.test("a failed settlement frees the lock, so Paystack's retry runs at once", async () => {
+  const redis = memoryRedis();
+  const failing = setup({ redis, rpcThrows: true });
+  assert((await deliver(failing.handler, fresh)).status >= 500);
+  const retry = setup({ redis });
+  const res = await deliver(retry.handler, fresh);
+  assertEquals([res.status, (await res.json()).outcome], [200, "updated"]);
+  assertEquals(retry.rpcCalls.length, 1);
+});
+
+Deno.test("Redis down: the webhook settles exactly as without it", async () => {
+  const down = createRedisClient({
+    get: () => Promise.reject(new Error("down")), set: () => Promise.reject(new Error("down")),
+    del: () => Promise.reject(new Error("down")), incrWindow: () => Promise.reject(new Error("down")),
+    indexAdd: () => Promise.reject(new Error("down")), indexMembers: () => Promise.reject(new Error("down")),
+  }, { warn: () => {} });
+  const { handler, rpcCalls } = setup({ redis: down });
+  for (let i = 0; i < 2; i++) assertEquals((await deliver(handler, fresh)).status, 200);
+  assertEquals(rpcCalls.length, 2); // the RPC's at-most-once rule handles the second
+});
+
+Deno.test("refund events and stale events take no lock", async () => {
+  const adapter = createMemoryRedisAdapter();
+  const { handler } = setup({ redis: createRedisClient(adapter, { warn: () => {} }) });
+  await deliver(handler, { event: "refund.processed", data: { transaction_reference: "ref_1" } });
+  await deliver(handler, { ...fresh, data: { ...fresh.data, paid_at: "2026-10-07T11:50:00Z" } });
+  assertEquals(adapter.keys(), []);
 });

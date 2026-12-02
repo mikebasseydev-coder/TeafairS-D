@@ -15,7 +15,7 @@ import { z } from "../_shared/core/deps.ts";
 import { json } from "../_shared/core/http.ts";
 import { GatewayError } from "../_shared/core/errors.ts";
 import { reportError, tagRequest, tagUserId } from "../_shared/core/observability.ts";
-import { type MessageSender, otpTemplate } from "../_shared/messaging/router.ts";
+import { type MessageSender, MessageRateLimitedError, otpTemplate } from "../_shared/messaging/router.ts";
 
 export type SendAuthSmsDeps = {
   verifyHook: HookVerifier;
@@ -74,7 +74,10 @@ export function createSendAuthSmsHandler(deps: SendAuthSmsDeps): (req: Request) 
         smsText: message(sms.otp),
         whatsappOnly: !deps.smsFallback,
       });
-    } catch {
+    } catch (e) {
+      if (e instanceof MessageRateLimitedError) {
+        return hookError(429, "Too many codes sent to this number. Try again later.");
+      }
       // the router's error could echo the destination: report a fixed one
       reportError(new GatewayError(502, "MESSAGE_DELIVERY_FAILED", "auth code delivery failed on every channel"));
       return hookError(502, "The code could not be sent. Try again.");

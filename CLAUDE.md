@@ -131,10 +131,10 @@ in memory (`createMemoryRedisAdapter`), with no network and no Docker.
   |---|---|---|
   | `dash:{tenantId}:{userId}:{role}:{bucket}` | 60 s (`EX 60`, the maximum `setCachedJson` accepts) | dashboard KPI read cache |
   | `dash:{tenantId}:idx` | 2 × the entry TTL | that tenant's cache keys, for invalidation without `SCAN` |
-  | `idem:paystack:{reference}` | 24 h | webhook lock (`SET NX EX`) |
-  | `idem:sync:{tenantId}:{batchId}` | 1 h | offline-sync batch lock |
+  | `idem:paystack:{reference}` | 24 h | `process-payment` charge.success lock (`SET NX EX`), live |
+  | `idem:sync:{tenantId}:{batchId}` | 1 h | offline-sync batch lock (no sync endpoint yet) |
   | `rl:otp:email:{sha256 prefix}` | the window | sign-in code emails per address (`send-auth-email`, live) |
-  | `rl:sms:phone:{sha256 prefix}` | the window | SMS per number (KudiSMS; not wired yet) |
+  | `rl:sms:phone:{sha256 prefix}` | the window | SMS per number before KudiSMS (the message router), live |
 
 - **Keys are built by `redisKeys` only.** Builders validate every part (UUIDs
   for tenant, user and batch; an upper-case role; a short bucket) and throw
@@ -149,8 +149,14 @@ in memory (`createMemoryRedisAdapter`), with no network and no Docker.
   yet (the dashboards are B4, on hold), so no function invalidates yet.
 - **Locks are an optimisation; PostgreSQL decides.** A Redis lock only spares
   duplicate work; the database's unique constraints and idempotency keys stay
-  the financial truth. Release the lock when the work fails
-  (`releaseIdempotencyLock`), or a provider's retry waits out the TTL.
+  the financial truth. A lock holds `processing` until
+  `completeIdempotencyLock` marks it `done`; release it when the work fails
+  (`releaseIdempotencyLock`), or a provider's retry waits out the TTL. The
+  Paystack webhook (`process-payment`, charge.success only, after the
+  signature and the replay window, before Verify): a duplicate of a settled
+  reference is 200 `duplicate` (Paystack stops retrying), one still in flight
+  is 409 `WEBHOOK_IN_PROGRESS` (Paystack retries later), a failure frees the
+  lock. Refund events and `reconcile-funds` take no lock.
 - **Failure rules.** Read cache (`getCachedJson`, `setCachedJson`,
   `invalidateTenantDashboard`): fail-open within 150 ms; a warning
   (`redis.degraded`, URL and token redacted), then the caller reads
@@ -165,9 +171,24 @@ in memory (`createMemoryRedisAdapter`), with no network and no Docker.
   else the hook's 429 (the app shows its rate-limited copy). GoTrue's own 60 s
   per user still applies. `pnpm auth:otp --mint` skips the hook, so it never
   counts.
-- **Deploy (later; nothing is pushed):** create the Upstash database (pick
-  the region deliberately: data leaves Nigeria), set both variables as
-  function secrets, then redeploy `send-auth-email`.
+- **SMS** (`_shared/messaging/router.ts`, every caller of
+  `messageRouterFromEnv`): 5 SMS per number per 15 minutes
+  (`SMS_RATE_LIMIT`), counted only when the router falls back to SMS, never
+  for WhatsApp. Past it KudiSMS is not called and the router throws
+  `MessageRateLimitedError` (a `MessageDeliveryError`, so delivery codes
+  stay "not sent"); `otp-issue` answers 429 `SMS_RATE_LIMITED`, the parked
+  `send-auth-sms` the hook's 429.
+- **Remote (2026-12-02):** `UPSTASH_REDIS_REST_URL` and
+  `UPSTASH_REDIS_REST_TOKEN` are set as function secrets on the production
+  project (Upstash database `teafair-rtm`, `eu-west-1`: keys hold tenant and user
+  ids and hashed identifiers, never a raw email, phone or code; a hashed
+  address may still count as pseudonymous personal data under the NDPA). The
+  deployed functions predate this layer: Redis is used only once
+  `send-auth-email`, `process-payment` and the router's callers
+  (`otp-issue`, `order-dispatch`, `order-delivery-pin`,
+  `checkout-phone-verify-start`, `send-auth-sms`) are redeployed from this
+  code. Never print or commit the values; `supabase secrets list` shows
+  digests only.
 - Integration check against the sidecar:
   `deno test --node-modules-dir=none --allow-net --allow-env supabase/functions/_shared/cache/redis.integration.ts`
   (refuses any non-local URL).

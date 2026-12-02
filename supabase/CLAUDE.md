@@ -1625,8 +1625,10 @@ never TCP); Redis holds the 60 s dashboard cache, idempotency locks and rate
 limits only, never a record; keys come from `redisKeys` (tenant id in every
 tenant key, emails and phones hashed); caches fail open within 150 ms, locks
 and limits return `degraded` on a Redis failure; invalidation is a key
-deletion from the mutation's Edge Function, never from SQL. Live consumer:
-`send-auth-email` (5 codes per address per 15 min). Locally the sidecar is
+deletion from the mutation's Edge Function, never from SQL. Live consumers:
+`send-auth-email` (5 codes per address per 15 min), `process-payment` (the
+`idem:paystack` lock on charge.success) and the message router (5 SMS per
+number per 15 min before KudiSMS). Locally the sidecar is
 `docker-compose.redis.yml` (`pnpm dev:redmi` wires it); unset variables
 mean no Redis, which every caller survives.
 
