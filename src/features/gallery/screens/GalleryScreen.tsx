@@ -1,8 +1,10 @@
 // The B1 primitives gallery (Spec B §11): every shared/ui primitive in the
 // theme chosen here, at phone and tablet widths. It is a verification surface,
-// not a product screen, and imports nothing but `shared`.
+// not a product screen, and imports nothing but `shared` (it links to the
+// /dashboard-preview route by path, not by import).
 import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
+import { useRouter } from "expo-router";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Badge,
@@ -84,6 +86,7 @@ function SafeAreaProbe() {
 }
 
 function Gallery({ theme, onTheme }: { theme: ThemeName; onTheme: (t: ThemeName) => void }) {
+  const router = useRouter();
   const [pin, setPin] = useState("");
   const [otp, setOtp] = useState("");
   const [sheet, setSheet] = useState(false);
@@ -102,6 +105,8 @@ function Gallery({ theme, onTheme }: { theme: ThemeName; onTheme: (t: ThemeName)
           </Text>
         </View>
       </View>
+
+      <Button label="Open dashboard preview" variant="accent" onPress={() => router.push("/dashboard-preview")} testID="open-dashboard-preview" />
 
       <Section title="Theme">
         <View className="flex-row flex-wrap" style={{ gap: 8 }}>
