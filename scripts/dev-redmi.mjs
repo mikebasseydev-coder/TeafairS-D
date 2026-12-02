@@ -86,6 +86,37 @@ const answers = async (url, ms = 1000) => {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// The stack's gateway (Kong) must answer before anything else starts. Docker
+// Desktop can drop a running container's host port bindings (after sleep or a
+// WSL/network restart): the containers stay "healthy" but nothing listens on
+// 54321, so `functions serve` prints "Serving" while every request is refused.
+const GATEWAY_HINT =
+  "Docker has likely dropped the stack's port bindings (`docker port supabase_kong_<project>` shows none). " +
+  "Restart the gateway with `docker restart supabase_kong_teafair`, or the stack with `supabase stop && supabase start`.";
+async function gatewayStatus(apiUrl, ms = 3000) {
+  try {
+    const r = await fetch(`${apiUrl}/auth/v1/health`, { signal: AbortSignal.timeout(ms) });
+    return `HTTP ${r.status}`;
+  } catch {
+    return null;
+  }
+}
+async function assertGateway(apiUrl) {
+  if ((await gatewayStatus(apiUrl)) === null) throw new Error(`nothing answers on ${apiUrl}. ${GATEWAY_HINT}`);
+}
+
+/** One call to a function: its status, or why there was none. */
+async function callFunction(apiUrl, fn, ms) {
+  try {
+    const r = await fetch(`${apiUrl}/functions/v1/${fn}`, { method: "POST", body: "{}", signal: AbortSignal.timeout(ms) });
+    await r.body?.cancel();
+    return { status: r.status, why: `HTTP ${r.status}` };
+  } catch (e) {
+    const code = e?.cause?.code ?? e?.name ?? "error";
+    return { status: 0, why: code === "TimeoutError" ? `no answer within ${ms / 1000} s` : String(code) };
+  }
+}
+
 // ---- Redis sidecar (docker-compose.redis.yml) ---------------------------------
 const REDIS_HTTP = "http://127.0.0.1:8079";
 const REDIS_LOCAL_TOKEN = "teafair-local-redis-token"; // the compose file's fixed local token, not a secret
@@ -188,6 +219,7 @@ try {
   checkAppEnv();
   const env = stackEnv();
   assertLocal(env.API_URL);
+  await assertGateway(env.API_URL);
 
   for (const port of [METRO_PORT, API_PORT, FAKE_RESEND_PORT]) adb("reverse", `tcp:${port}`, `tcp:${port}`);
   say("redmi", `adb reverse ${METRO_PORT}, ${API_PORT}, ${FAKE_RESEND_PORT}`);
@@ -211,18 +243,24 @@ try {
   }
   say("redmi", "Metro is ready");
 
-  // functions ready and the two auth hooks warm (Auth gives a hook 5 s; a cold worker can take longer)
-  const hook = (fn) =>
-    fetch(`${env.API_URL}/functions/v1/${fn}`, { method: "POST", body: "{}", signal: AbortSignal.timeout(15000) })
-      .then((r) => r.status)
-      .catch(() => 0);
+  // functions ready and the two auth hooks warm (Auth gives a hook 5 s; a cold
+  // worker can take longer). Any answer below 500 means the worker is up: an
+  // unsigned call is refused by the hook itself. A deadline in wall time, and
+  // the gateway re-checked on every refusal so a lost port fails at once.
+  const deadline = Date.now() + 3 * 60_000;
+  let last = "no attempt";
   for (let i = 0; ; i++) {
-    const s = await hook("send-auth-email");
-    if (s && s < 500) break; // an unsigned call is refused by the hook itself: the worker is up
-    if (i > 90) throw new Error("the Edge Functions did not come up within 3 minutes");
-    await sleep(2000);
+    const r = await callFunction(env.API_URL, "send-auth-email", 10_000);
+    if (r.status > 0 && r.status < 500) break;
+    last = r.why;
+    if (r.status === 0 && (await gatewayStatus(env.API_URL)) === null) {
+      throw new Error(`the gateway at ${env.API_URL} stopped answering (${r.why}). ${GATEWAY_HINT}`);
+    }
+    if (i > 0 && i % 10 === 0) say("redmi", `waiting for the Edge Functions (last: ${last})`);
+    if (Date.now() > deadline) throw new Error(`the Edge Functions did not come up within 3 minutes (last: ${last})`);
+    await sleep(1000);
   }
-  await Promise.all(["auth-verify-claims", "send-auth-email"].flatMap((fn) => [hook(fn), hook(fn)]));
+  await Promise.all(["auth-verify-claims", "send-auth-email"].flatMap((fn) => [callFunction(env.API_URL, fn, 15_000), callFunction(env.API_URL, fn, 15_000)]));
   say("redmi", "Edge Functions are up; auth hooks warm");
 
   adb("shell", "am", "force-stop", PACKAGE);
