@@ -3,8 +3,9 @@
 // trend area chart and a recent list, re-laid for a phone in portrait on the
 // Bento grid, in semantic tokens only, so it renders in all three themes.
 // No RPC behind it yet; nothing here reads or writes data.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Badge, BentoGrid, BentoTile, Card, Emblem, ListRow, Screen, Text, ThemeProvider, bentoColumns } from "@/shared/ui";
 import { THEMES, type ThemeName } from "@/shared/tokens";
@@ -15,24 +16,51 @@ import { PipelineBar } from "../components/PipelineBar";
 import { Ring } from "../components/Ring";
 import { BUCKETS, FIXTURES, type Bucket } from "../fixtures";
 import { count, deltaWords, naira } from "../format";
+import { greetingFor } from "../greeting";
 
 const READY = { status: "ready" } as const;
 
+/** Extra scroll room below the last control, on top of Screen's insets.bottom + 24. */
+const BOTTOM_CLEARANCE = 56;
+
+/** The Lagos greeting, re-read each minute so it turns over while the screen is open. */
+function useGreeting(): string {
+  const [g, setG] = useState(() => greetingFor());
+  useEffect(() => {
+    const id = setInterval(() => setG(greetingFor()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return g;
+}
+
 function Header() {
+  const greeting = useGreeting();
   return (
     <View className="flex-row items-center" style={{ gap: 12 }} testID="dashboard-header">
       <Emblem size={48} />
-      <View className="flex-1">
-        <Text variant="heading" accessibilityRole="header" numberOfLines={2}>
-          Good morning, Adaeze
+      <View className="flex-1" style={{ gap: 2 }}>
+        <Text variant="heading" accessibilityRole="header" numberOfLines={2} testID="dashboard-greeting">
+          {greeting}, Adaeze
         </Text>
-        <Text variant="caption" color="muted" numberOfLines={1}>
-          Zonal sales manager · Ikeja zone · TEAFAIR
+        {/* wraps to a second line on a 360 dp phone instead of cutting the tenant */}
+        <Text variant="caption" color="muted" numberOfLines={2} testID="dashboard-context">
+          Zonal sales manager · Ikeja zone · Teafair
         </Text>
       </View>
       <IconDisc name="bell" size={44} />
     </View>
   );
+}
+
+/**
+ * A solid canvas band over the status bar. Screen pads its content below the
+ * top inset, but scrolled content still passes under the clock and battery
+ * icons; this band covers that strip in every theme.
+ */
+function StatusBarCap() {
+  const { top } = useSafeAreaInsets();
+  if (top <= 0) return null;
+  return <View pointerEvents="none" className="absolute left-0 right-0 top-0 bg-canvas" style={{ height: top, zIndex: 1 }} testID="status-bar-cap" />;
 }
 
 const THEME_OPTIONS = THEMES.map((t) => ({ key: t, label: t[0].toUpperCase() + t.slice(1) }));
@@ -177,6 +205,10 @@ function Dashboard({ theme, onTheme }: { theme: ThemeName; onTheme: (t: ThemeNam
         </Text>
         <Segmented options={THEME_OPTIONS} value={theme} onChange={onTheme} label="Preview theme" testIDPrefix="preview-theme" />
       </View>
+      {/* Screen already pads insets.bottom + 24; this extra run lets the last
+          control scroll clear of the gesture bar and floating overlays (the
+          dev-build warning badge sits ~48 dp above the bottom edge). */}
+      <View style={{ height: BOTTOM_CLEARANCE }} testID="dashboard-bottom-clearance" />
     </Screen>
   );
 }
@@ -190,6 +222,7 @@ export function DashboardPreviewScreen({ initialTheme }: { initialTheme: ThemeNa
   return (
     <ThemeProvider theme={theme} testID="dashboard-theme">
       <Dashboard theme={theme} onTheme={setTheme} />
+      <StatusBarCap />
     </ThemeProvider>
   );
 }
