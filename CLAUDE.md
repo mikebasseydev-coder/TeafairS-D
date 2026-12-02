@@ -158,6 +158,35 @@ supabase migration up   # apply only new migrations
 supabase test db        # run all pgTAP tests — look for "Result: PASS"
 ```
 
+**Device session (Android phone over USB, after `supabase start`):**
+
+```bash
+pnpm dev:redmi                      # adb reverse 8081/54321/8097, fake Resend,
+                                    # functions (.env.app.local), Metro; then
+                                    # warms the auth hooks and starts com.teafair.rtm
+pnpm auth:otp [email]               # newest sign-in code (default redmi-tm@rtm.local),
+                                    # copied; --mint mints one with no email,
+                                    # --adb types it on the phone
+```
+
+- `dev:redmi` needs the debug build installed once (`pnpm android`) and
+  `.env.local` pointing at `http://127.0.0.1:54321`; it refuses a non-local
+  URL. `ANDROID_SERIAL` picks a phone when several are attached. A fake
+  Resend or Metro already on its port is reused. Re-run it after replugging
+  the phone (the `adb reverse` tunnels drop).
+- The functions are served with `supabase/functions/.env.app.local`
+  (`scripts/api-test-env.mjs --app`), never `supabase/.env`, which only feeds
+  `config.toml`. Without it the stack's default edge runtime has no Resend
+  settings and the Send Email hook answers 500.
+- `auth:otp --mint` uses the local admin API (`generate_link`). It skips the
+  hook's access check, replaces any code already sent, and starts GoTrue's
+  60 s resend window for that user. It refuses an address with no local
+  account, because `generate_link` would create one.
+- In a dev build on a local stack, the code screen has a "Fill code (dev)"
+  button reading the fake Resend over the tunnel. It is required behind
+  `__DEV__` (absent from release bundles) and renders only for a
+  `127.0.0.1`/`localhost`/`10.0.2.2` Supabase URL.
+
 Linked to remote project `vwmjyfjdwrohfizljxrq`. Per the 2026-10-15 push
 (GitHub `main` at `42dd15b`), the **Supabase remote** has the 29 migrations
 through A1 and A2 and six Edge Functions; Spec D1 is not deployed. GitHub is
