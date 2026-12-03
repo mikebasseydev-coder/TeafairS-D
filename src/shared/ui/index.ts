@@ -13,7 +13,7 @@ export { ListRow, type ListRowProps } from "./ListRow";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { SyncIndicator, syncLabel, type SyncState } from "./SyncIndicator";
 export { BentoGrid, BentoTile, type BentoTileProps, type TileState } from "./Bento";
-export { layoutBento, type BentoSpan } from "./bento-layout";
+export { fitRows, layoutBento, type BentoSpan } from "./bento-layout";
 export { Skeleton, SkeletonText, SkeletonListRow, SkeletonList, SkeletonTile, SkeletonRegion, type SkeletonVariant } from "./Skeleton";
 export { Emblem, type EmblemSize } from "./Emblem";
 export { Screen } from "./Screen";

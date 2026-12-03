@@ -47,3 +47,42 @@ export function layoutBento(
   }
   return { placed, height: maxRow === 0 ? 0 : maxRow * rowHeight + (maxRow - 1) * gap };
 }
+
+/**
+ * Grows rows so every tile's content fits (Redmi 14C at 360 dp, 2026-12-03):
+ * `rowHeight` stays the minimum, so a tile never shrinks below its skeleton,
+ * but a tile whose content needs more (a long list, a title on two lines)
+ * stretches its row instead of clipping. `needs[i]` is tile i's natural
+ * height, or 0 when not yet measured. A tile spanning two rows grows its last
+ * row. Pure, so it is unit-tested.
+ */
+export function fitRows(
+  placed: Placed[],
+  needs: number[],
+  opts: { rowHeight: number; gap: number },
+): { placed: Placed[]; height: number } {
+  const { rowHeight, gap } = opts;
+  const rows = placed.reduce((m, p) => Math.max(m, p.row + p.rows), 0);
+  const heights: number[] = Array.from({ length: rows }, () => rowHeight);
+  // single-row tiles first, then the taller ones over the rows they span
+  const order = placed.map((p, i) => i).sort((a, b) => placed[a].rows - placed[b].rows);
+  for (const i of order) {
+    const p = placed[i];
+    const need = Math.ceil(needs[i] ?? 0);
+    let have = (p.rows - 1) * gap;
+    for (let r = p.row; r < p.row + p.rows; r++) have += heights[r];
+    if (need > have) heights[p.row + p.rows - 1] += need - have;
+  }
+  const top: number[] = [];
+  let y = 0;
+  for (let r = 0; r < rows; r++) {
+    top.push(y);
+    y += heights[r] + gap;
+  }
+  const out = placed.map((p) => {
+    let h = (p.rows - 1) * gap;
+    for (let r = p.row; r < p.row + p.rows; r++) h += heights[r];
+    return { ...p, y: top[p.row], height: h };
+  });
+  return { placed: out, height: rows === 0 ? 0 : y - gap };
+}

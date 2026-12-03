@@ -11,9 +11,16 @@ export type ListRowProps = {
   badge?: Pick<BadgeProps, "tone" | "label">;
   onPress?: () => void;
   testID?: string;
+  /**
+   * Wrap the title and subtitle instead of cutting them to one line; the row
+   * keeps LIST_ROW_HEIGHT as its minimum and grows (Monvelo lists on a
+   * 360 dp phone, 2026-12-03).
+   */
+  wrap?: boolean;
 };
 
-export function ListRow({ title, subtitle, meta, badge, onPress, testID }: ListRowProps) {
+export function ListRow({ title, subtitle, meta, badge, onPress, testID, wrap = false }: ListRowProps) {
+  const lines = wrap ? undefined : 1;
   return (
     <Pressable
       testID={testID}
@@ -21,19 +28,19 @@ export function ListRow({ title, subtitle, meta, badge, onPress, testID }: ListR
       onPress={onPress}
       accessibilityRole={onPress ? "button" : undefined}
       className="flex-row items-center border-b border-hairline bg-surface px-4"
-      style={{ height: LIST_ROW_HEIGHT, gap: 12 }}
+      style={wrap ? { minHeight: LIST_ROW_HEIGHT, paddingVertical: 12, gap: 12 } : { height: LIST_ROW_HEIGHT, gap: 12 }}
     >
       <View className="flex-1" style={{ gap: 2 }}>
-        <Text variant="body" className="font-semibold" numberOfLines={1}>
+        <Text variant="body" className="font-semibold" numberOfLines={lines}>
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="caption" color="muted" numberOfLines={1}>
+          <Text variant="caption" color="muted" numberOfLines={lines}>
             {subtitle}
           </Text>
         ) : null}
       </View>
-      <View className="items-end" style={{ gap: 4 }}>
+      <View className="shrink-0 items-end" style={{ gap: 4 }}>
         {meta ? (
           <Text variant="body" tabular>
             {meta}

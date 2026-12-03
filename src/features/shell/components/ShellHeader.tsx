@@ -1,7 +1,7 @@
 // The shell header (Spec B §10): the emblem (small, its one place outside the
 // brand moments), the tenant chip, the queue's state and the account button.
 // Presentational: the data and the actions come in as props.
-import { Pressable, View } from "react-native";
+import { Pressable, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Badge, Emblem, Text } from "@/shared/ui";
 
@@ -37,8 +37,36 @@ function HeaderButton({ label, accessibilityLabel, onPress, testID }: { label: s
   );
 }
 
+/**
+ * Below this width the tenant name gets its own full-width line under the
+ * emblem and the buttons: beside Switch and Account a 360 dp phone left it
+ * about 100 dp, and "Sureach Nigeria Limited" was cut (Redmi 14C, 2026-12-03).
+ */
+export const HEADER_STACK_BELOW = 600;
+
 export function ShellHeader({ title, subtitle, onSwitch, onAccount, pending, attention }: ShellHeaderProps) {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const stacked = width < HEADER_STACK_BELOW;
+  // never clamped: the whole tenant name and role, on as many lines as they take
+  const names = (
+    <View className={stacked ? undefined : "flex-1 justify-center"} style={{ gap: 2, minHeight: stacked ? undefined : 48 }} testID="shell-names">
+      <Text variant="heading" testID="shell-tenant">
+        {title}
+      </Text>
+      <Text variant="label" color="muted" testID="shell-role">
+        {subtitle}
+      </Text>
+    </View>
+  );
+  const buttons = (
+    <>
+      {onSwitch ? (
+        <HeaderButton testID="shell-switch" label="Switch" accessibilityLabel={`Switch tenant. Now ${title}, ${subtitle}`} onPress={onSwitch} />
+      ) : null}
+      <HeaderButton testID="shell-account" label="Account" accessibilityLabel="Account" onPress={onAccount} />
+    </>
+  );
   return (
     <View
       testID="shell-header"
@@ -47,21 +75,10 @@ export function ShellHeader({ title, subtitle, onSwitch, onAccount, pending, att
     >
       <View className="flex-row items-center" style={{ gap: 8 }}>
         <Emblem size={32} />
-        <View className="flex-1 justify-center" style={{ gap: 2, minHeight: 48 }}>
-          {/* two lines on a 360 dp phone ("Sureach Nigeria Limited") rather than an ellipsis */}
-          <Text variant="heading" numberOfLines={2} testID="shell-tenant">
-            {title}
-          </Text>
-          {/* two lines on a 360 dp phone rather than cutting the role */}
-          <Text variant="label" color="muted" numberOfLines={2} testID="shell-role">
-            {subtitle}
-          </Text>
-        </View>
-        {onSwitch ? (
-          <HeaderButton testID="shell-switch" label="Switch" accessibilityLabel={`Switch tenant. Now ${title}, ${subtitle}`} onPress={onSwitch} />
-        ) : null}
-        <HeaderButton testID="shell-account" label="Account" accessibilityLabel="Account" onPress={onAccount} />
+        {stacked ? <View className="flex-1" /> : names}
+        {buttons}
       </View>
+      {stacked ? names : null}
       {pending > 0 || attention > 0 ? (
         <View className="flex-row flex-wrap" style={{ gap: 8 }} testID="shell-queue">
           {pending > 0 ? <Badge tone="pending" label={`${pending} waiting to send`} testID="shell-pending" /> : null}

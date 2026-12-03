@@ -1,4 +1,4 @@
-import { layoutBento } from "./bento-layout";
+import { fitRows, layoutBento } from "./bento-layout";
 import { bentoColumns, skeletonRowCount } from "./sizes";
 
 const opts = (columns: number, width: number) => ({ columns, width, gap: 12, rowHeight: 100 });
@@ -40,6 +40,33 @@ describe("Bento layout (Spec B §4.1)", () => {
           }
       }
     }
+  });
+});
+
+describe("fitRows: rows grow to their content, never shrink (360 dp check)", () => {
+  const o = { rowHeight: 100, gap: 12 };
+  it("keeps the grid as laid out when nothing needs more", () => {
+    const base = layoutBento(["1x1", "1x1", "2x1"], opts(2, 360));
+    const fitted = fitRows(base.placed, [80, 0, 100], o);
+    expect(fitted.placed).toEqual(base.placed);
+    expect(fitted.height).toBe(base.height);
+  });
+  it("grows a row to its tallest tile and moves the rows below it", () => {
+    const { placed } = layoutBento(["1x1", "1x1", "2x1"], opts(2, 360));
+    const fitted = fitRows(placed, [90, 140, 260], o);
+    expect(fitted.placed.map((p) => [p.y, p.height])).toEqual([
+      [0, 140],
+      [0, 140],
+      [152, 260],
+    ]);
+    expect(fitted.height).toBe(412);
+  });
+  it("grows the last row a two-row tile spans, beside its neighbours on a tablet", () => {
+    const { placed } = layoutBento(["2x2", "1x1", "1x1", "1x1", "1x1"], opts(4, 744));
+    const fitted = fitRows(placed, [300, 0, 0, 0, 0], o);
+    expect(fitted.placed[0].height).toBe(300);
+    expect(fitted.placed[3]).toMatchObject({ y: 112, height: 188 });
+    expect(fitted.height).toBe(300);
   });
 });
 

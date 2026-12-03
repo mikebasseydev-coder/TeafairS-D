@@ -20,8 +20,10 @@ export type MonveloPeriod = (typeof MONVELO_PERIODS)[number]["key"];
 
 type Read<T> = Pick<LiveRead<T>, "view" | "error" | "loading" | "offline" | "receivedAt" | "refresh">;
 
+// Words wrap on as many lines as they take, never an ellipsis (Redmi 14C,
+// 360 dp, 2026-12-03); the Bento row grows to fit them.
 const Caption = ({ children, testID }: { children: ReactNode; testID?: string }) => (
-  <Text variant="caption" color="muted" numberOfLines={2} testID={testID}>
+  <Text variant="caption" color="muted" testID={testID}>
     {children}
   </Text>
 );
@@ -32,14 +34,14 @@ const Figure = ({ value }: { value: string }) => (
   </Text>
 );
 
-/** One line of a tile: words on the left, the figure on the right. */
+/** One line of a tile: words on the left (wrapping), the figure on the right, whole. */
 function Row({ label, value, testID }: { label: string; value: string; testID?: string }) {
   return (
     <View className="flex-row items-center justify-between" style={{ gap: 8, minHeight: 24 }} testID={testID}>
-      <Text variant="caption" color="muted" numberOfLines={1} className="flex-1">
+      <Text variant="caption" color="muted" className="flex-1">
         {label}
       </Text>
-      <Text variant="label" tabular numberOfLines={1}>
+      <Text variant="label" tabular className="shrink-0">
         {value}
       </Text>
     </View>
@@ -51,11 +53,11 @@ function ShareBar({ label, bps }: { label: string; bps: number }) {
   const { colors } = useTheme();
   return (
     <View style={{ gap: 4 }} accessible accessibilityLabel={`${label}: ${percentFromBps(bps)} of the exposure`}>
-      <View className="flex-row justify-between">
-        <Text variant="caption" color="muted">
+      <View className="flex-row justify-between" style={{ gap: 8 }}>
+        <Text variant="caption" color="muted" className="flex-1">
           {label}
         </Text>
-        <Text variant="caption" tabular className="font-semibold">
+        <Text variant="caption" tabular className="shrink-0 font-semibold">
           {percentFromBps(bps)}
         </Text>
       </View>
@@ -88,7 +90,7 @@ function Header<T>({
   return (
     <View style={{ gap: 8 }}>
       <View style={{ gap: 2 }}>
-        <Text variant="heading" accessibilityRole="header" numberOfLines={2}>
+        <Text variant="heading" accessibilityRole="header">
           {title}
         </Text>
         <Caption testID="monvelo-scope">{scope}</Caption>
@@ -100,7 +102,7 @@ function Header<T>({
         <Text variant="caption" color="muted" testID="monvelo-read">
           {line}
         </Text>
-        <View className="flex-row" style={{ gap: 8 }}>
+        <View className="flex-row flex-wrap" style={{ gap: 8 }}>
           <Badge tone="brand" label="Live, not cached" testID="live-badge" />
           {readOnly ? <Badge tone="neutral" label="Read only" testID="read-only-badge" /> : null}
         </View>
@@ -251,6 +253,7 @@ export function PortfolioScreenView({ read, now, period, onPeriod, testID = "mon
           <View className="-mx-4 -mb-4">
             {terr.map((t) => (
               <ListRow
+                wrap
                 key={t.territory_id}
                 testID={`territory-${t.territory_id}`}
                 title={t.name}
@@ -283,6 +286,7 @@ export function TmScreenView({ read, oversight, now, period, onPeriod, testID = 
               <View className="-mx-4 -mb-4">
                 {agents.map((a) => (
                   <ListRow
+                    wrap
                     key={a.profile_id}
                     testID={`agent-${a.profile_id}`}
                     title={a.full_name ?? "Unnamed agent"}
