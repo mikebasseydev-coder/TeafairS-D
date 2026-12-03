@@ -37,6 +37,7 @@
   "get_monvelo_claim_hold",
   "get_monvelo_field_dashboard",
   "get_monvelo_offer_cover",
+  "get_monvelo_portfolio",
   "get_monvelo_tm_oversight",
   "get_my_pin_status",
   "get_or_create_direct_channel",

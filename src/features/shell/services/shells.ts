@@ -56,7 +56,8 @@ export function shellForRole(role: TenantRole): ShellKind {
  * The tabs a role sees, in order; the first is where the shell opens.
  * The TM's Monvelo work (approvals, supply days, oversight) takes the
  * territories tab's place; ZSA and ASA add the Monvelo field dashboard; the
- * ASM has no Monvelo screen (§10).
+ * ASM has no Monvelo screen (§10); CSM and TENANT_ADMIN read the Monvelo
+ * portfolio (B4b).
  */
 export function tabsForRole(role: TenantRole): ShellTab[] {
   switch (shellForRole(role)) {
@@ -73,7 +74,8 @@ export function tabsForRole(role: TenantRole): ShellTab[] {
     case "pos":
       return ["codes", "lookup"];
     case "read-only":
-      return ["summary"];
+      // B4b (2026-12-03): the Monvelo portfolio beside the summary
+      return ["summary", "monvelo"];
   }
 }
 

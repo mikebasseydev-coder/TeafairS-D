@@ -129,3 +129,51 @@ export async function warmAuthHooks(workers = 3): Promise<void> {
   );
   await Promise.all(calls);
 }
+
+/**
+ * B4b: Monvelo on for TEAFAIR, and a fresh territory and area in the
+ * Playwright zone holding one FUNDED financing of `principal`, written
+ * directly (triggers and keys off, as pgTAP does). Its own territory, so a
+ * TM's figures are this test's alone. No shop, owner or lender is real.
+ */
+export async function monveloTerritory(raisedBy: string, principal = 12345): Promise<{ territoryId: string; areaId: string }> {
+  const db = sql();
+  try {
+    return await db.begin(async (tx) => {
+      await tx`insert into public.monvelo_tenant_settings (tenant_id, enabled) values (${TEAFAIR_TENANT_ID}, true)
+               on conflict (tenant_id) do update set enabled = true`;
+      const [zone] = await tx<{ id: string }[]>`
+        insert into public.zones (tenant_id, zone_name, state_code) values (${TEAFAIR_TENANT_ID}, 'Playwright zone', 'AB')
+        on conflict (tenant_id, state_code) do update set zone_name = excluded.zone_name returning id`;
+      const tag = randomUUID().slice(0, 8);
+      const [t] = await tx<{ id: string }[]>`
+        insert into public.territories (tenant_id, zone_id, territory_name) values (${TEAFAIR_TENANT_ID}, ${zone.id}, ${"PW Monvelo " + tag}) returning id`;
+      const [a] = await tx<{ id: string }[]>`
+        insert into public.areas (tenant_id, territory_id, area_name) values (${TEAFAIR_TENANT_ID}, ${t.id}, ${"PW area " + tag}) returning id`;
+      const ref = "MV-" + Array.from({ length: 8 }, () => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[Math.floor(Math.random() * 32)]).join("");
+      await tx`set local session_replication_role = replica`;
+      await tx`insert into public.monvelo_financings
+                 (tenant_id, reference, shop_id, order_id, area_id, territory_id, raised_by, principal, supply_date,
+                  approval_required, status, funder_agent_id, funded_at)
+               values (${TEAFAIR_TENANT_ID}, ${ref}, ${randomUUID()}, ${randomUUID()}, ${a.id}, ${t.id}, ${raisedBy}, ${principal},
+                       current_date, false, 'FUNDED', ${randomUUID()}, now())`;
+      return { territoryId: t.id, areaId: a.id };
+    });
+  } finally {
+    await db.end();
+  }
+}
+
+/** An ACTIVE ASA of an area, reporting to a manager's membership (the ASA anchor needs both). */
+export async function addAsaMembership(profileId: string, territoryId: string, areaId: string, reportsTo: string): Promise<string> {
+  const db = sql();
+  try {
+    const [row] = await db<{ id: string }[]>`
+      insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status, territory_id, area_id, reports_to_id)
+      values (${TEAFAIR_TENANT_ID}, ${profileId}, 'ASA', true, 'ACTIVE', ${territoryId}, ${areaId}, ${reportsTo})
+      returning id`;
+    return row.id;
+  } finally {
+    await db.end();
+  }
+}

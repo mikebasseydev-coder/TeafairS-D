@@ -3953,6 +3953,9 @@ isOneToOne: false
               "cover_label": string,"gross_rebate": number,"net_rebate": number,"net_yield_bps": number,"net_yield_percent": number,"quote_valid_until": string,"storage_premium": number
             }[]
                            },
+"get_monvelo_portfolio":
+{ Args: { "p_days"?: number }; Returns: Json
+                           },
 "get_monvelo_tm_oversight":
 { Args: { "p_days"?: number }; Returns: Json
                            },

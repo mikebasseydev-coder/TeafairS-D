@@ -50,6 +50,7 @@ export const APP_RPCS = [
   "report_monvelo_loss",
   // monvelo, TM
   "get_monvelo_tm_oversight",
+  "get_monvelo_portfolio",
   "set_monvelo_supply_day",
   "approve_monvelo_financing",
   // monvelo, agent members

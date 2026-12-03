@@ -34,17 +34,17 @@ describe("the role shells (Spec B §10)", () => {
     expect(AGENT_TABS.length).toBeLessThanOrEqual(MAX_TABS);
   });
 
-  it("Monvelo: the TM, ZSA, ASA and shop owner have it; the ASM, DSA and the others do not", () => {
+  it("Monvelo: the TM, ZSA, ASA, shop owner, CSM and TENANT_ADMIN have it (B4b); the ASM, DSA and the others do not", () => {
     const has = (role: (typeof TENANT_ROLES)[number]) => tabsForRole(role).includes("monvelo");
-    expect(["TM", "ZSA", "ASA", "RETAIL_SHOP_OWNER"].every((r) => has(r as never))).toBe(true);
-    expect(["ASM", "ZSM", "DSM", "DSA", "POS_AGENT", "LOGISTICS_MANAGER", "TENANT_ADMIN", "CLIENT_SERVICE_MANAGER"].some((r) => has(r as never))).toBe(
+    expect(["TM", "ZSA", "ASA", "RETAIL_SHOP_OWNER", "TENANT_ADMIN", "CLIENT_SERVICE_MANAGER"].every((r) => has(r as never))).toBe(true);
+    expect(["ASM", "ZSM", "DSM", "DSA", "POS_AGENT", "LOGISTICS_MANAGER"].some((r) => has(r as never))).toBe(
       false,
     );
   });
 
-  it("the read-only roles see only the summary", () => {
-    expect(tabsForRole("TENANT_ADMIN")).toEqual(["summary"]);
-    expect(tabsForRole("CLIENT_SERVICE_MANAGER")).toEqual(["summary"]);
+  it("the read-only roles see the summary and the Monvelo portfolio (B4b)", () => {
+    expect(tabsForRole("TENANT_ADMIN")).toEqual(["summary", "monvelo"]);
+    expect(tabsForRole("CLIENT_SERVICE_MANAGER")).toEqual(["summary", "monvelo"]);
   });
 
   it("a shell opens on its last tab, else its first", () => {

@@ -20,7 +20,7 @@ const SHELLS = [
   { role: "LOGISTICS_MANAGER", kind: "logistics", label: "Logistics manager", tabs: ["dispatch", "deliveries"] },
   { role: "RETAIL_SHOP_OWNER", kind: "shop", label: "Shop owner", tabs: ["shops", "pickups", "monvelo"] },
   { role: "POS_AGENT", kind: "pos", label: "POS agent", tabs: ["codes", "lookup"] },
-  { role: "TENANT_ADMIN", kind: "read-only", label: "Brand administrator", tabs: ["summary"] },
+  { role: "TENANT_ADMIN", kind: "read-only", label: "Brand administrator", tabs: ["summary", "monvelo"] },
 ] as const;
 
 for (const s of SHELLS) {

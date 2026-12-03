@@ -971,11 +971,12 @@ System functions (never a client): `auth-verify-claims`, `send-auth-email`,
 | tenant tickets (A7) | `open_tenant_ticket`, `reply_tenant_ticket`, `claim_tenant_ticket`, `release_tenant_ticket`, `assign_tenant_ticket`, `update_tenant_ticket_status` | TENANT_ADMIN, CSM, `MONVELO_OPERATOR` | Web |
 | chat (A4) | `list_my_chat_channels`, `get_or_create_direct_channel`, `post_chat_message`, `mark_chat_read`, `hide_chat_message` | staff; ZSM moderates | App |
 | monvelo, field activation (ZSA scope, ASA scope) | `get_monvelo_field_dashboard`, `monvelo_field_partners_near`, `pair_monvelo_shop_agent`, `unpair_monvelo_shop_agent`, `nominate_monvelo_agent`, `close_monvelo_nomination`, `request_monvelo_financing`, `cancel_monvelo_financing`, `list_monvelo_claim_holds`, `get_monvelo_claim_hold`, `decide_monvelo_claim_hold`, `get_lender_reconciliation_summary`, `report_monvelo_loss` | ZSA, ASA (see the notes below); `report_monvelo_loss` also the LM or CSM for GIT; never ASM | App |
-| monvelo, TM (TM scope) | `get_monvelo_tm_oversight`, `set_monvelo_supply_day`, `approve_monvelo_financing`, `request_monvelo_financing`, `cancel_monvelo_financing` | the territory's TM | App |
+| monvelo, TM (TM scope) | `get_monvelo_tm_oversight`, `get_monvelo_portfolio`, `set_monvelo_supply_day`, `approve_monvelo_financing`, `request_monvelo_financing`, `cancel_monvelo_financing` | the territory's TM | App |
 | monvelo, agent members | `pledge_monvelo_funds`, `monvelo_supply_days_near`, `monvelo_open_offers`, `get_monvelo_offer_cover`, `claim_monvelo_financing`, `get_monvelo_agent_exposure`, `get_lender_reconciliation_summary`, `accept_monvelo_agent_terms` | ACTIVE members of the agent (liquidity partners for pledges, so for everything that follows) | App |
 | monvelo, shop owner | `nominate_monvelo_agent`, `withdraw_monvelo_shop_consent`, `reject_monvelo_repayment` | the shop's owner (RETAIL_SHOP_OWNER) | App |
 | monvelo, fulfilment | `dispatch_monvelo_financing` | whoever passes `fulfilment_can_dispatch` (LM and kin) | App |
 | monvelo, shared reads | `monvelo_today`, `monvelo_request_supply_date`, `monvelo_order_cutoff_at`; `monvelo_order_financing_status` (a tenant member; an owner sees only their shops' orders) | any signed-in person | App, Web |
+| monvelo, portfolio (B4b) | `get_monvelo_portfolio` | the TM (territory), CSM and TENANT_ADMIN (tenant); figures only, lenders as ranked shares | App |
 | monvelo, tenant side | `propose_monvelo_brand_terms`, `approve_monvelo_brand_terms`, `withdraw_monvelo_brand_terms`, `set_monvelo_tenant_settings`, `accept_monvelo_tenant_terms` | ZSM proposes; CSM (ZSM while no CSM) approves, withdraws and sets, + BRAND_TERMS or MONVELO_SETTINGS decision | Web |
 | monvelo, platform staff | `approve_monvelo_agent`, `suspend_monvelo_agent`, `set_monvelo_agent_caps`, `add_monvelo_member`, `approve_monvelo_settlement_change`, `review_monvelo_flag`, `review_monvelo_shop_policy`, `withdraw_monvelo_shop_policy`, `monvelo_agents_near`, `record_monvelo_fee_terms` (+ FEES decision), `register_monvelo_insurer`, `set_monvelo_insurer_status`, `propose_monvelo_insurance_product`, `approve_monvelo_insurance_product`, `withdraw_monvelo_insurance_product`, `file_monvelo_insurance_claim`, `set_monvelo_claim_status`, `record_monvelo_claim_settlement`, `close_monvelo_insurance_claim`, `record_monvelo_declaration_outcome`, `report_monvelo_loss` | `MONVELO_OPERATOR`; `record_monvelo_premium_paid` and `record_monvelo_topup_paid` are `MONVELO_FINANCE` | Web |
 
@@ -1006,6 +1007,14 @@ System functions (never a client): `auth-verify-claims`, `send-auth-email`,
   counts shops enrolled, partners recruited, pairings made and undone, holds
   allowed and declined, and financings raised. It names no partner, and the
   TM reads no pairing row.
+- **The portfolio (B4b, 2026-12-03).** `get_monvelo_portfolio(p_days 1..366)`
+  is read live, never cached (§4.4 of the B4 plan): the TM's territory, or the
+  whole tenant for the CSM and TENANT_ADMIN. Exposure follows
+  `monvelo_agent_open_exposure` (REFUND_DUE counts nothing, R63); it also
+  gives the open pipeline, overdue, refund due, the period's outcomes,
+  pledges for today and the next supply day, and, for the tenant, the ten
+  territories with the most exposure. Lenders appear only as a count and
+  ranked shares, never named (A6 §16.2.2); no shop or person is named.
 - **Partner kinds (A6 §23.2).** Every agent has an immutable `partner_code`
   (`MP-` plus 8 base32 characters, platform-wide, not a `web_referral_codes`
   row) and a `partner_kind`. Only a `LIQUIDITY_PARTNER` pledges, claims,
@@ -1178,7 +1187,7 @@ type QueuedMutation = {
 | Shop | `RETAIL_SHOP_OWNER` | my shops, pickups to confirm, Monvelo consent (codes arrive by email) |
 | POS | `POS_AGENT` | referral codes, order lookup |
 | Monvelo agent | agent members (no tenant needed) | offers, pledges, fundings, repayments, exposure meter |
-| Read-only | `CLIENT_SERVICE_MANAGER`, `TENANT_ADMIN` | a summary and a link to TeafairWeb, where their work is |
+| Read-only | `CLIENT_SERVICE_MANAGER`, `TENANT_ADMIN` | a summary and a link to TeafairWeb, where their work is; since B4b also the Monvelo portfolio tab |
 
 B3 builds each shell's navigation, header (tenant chip, switcher, sync
 status, Needs attention count) and empty states. Spec C and D fill them.
@@ -1206,6 +1215,8 @@ before it closes.
 | **B3** Tenancy and shells | tenant switcher, every shell of §10, the header | a user with two memberships switches and the previous tenant's lists are gone; each role lands on its shell; tablet shows two columns where the shell has a list and a detail; the switch is refused while the queue holds entries |
 | **B4a** Field-manager dashboard (approved by the user 2026-12-03) | `get_field_manager_dashboard` and `assert_live_membership` (migration `20261203120000`, pgTAP 087); the `dashboard-read` gateway with the 60 s Redis cache; invalidation after `order-dispatch`, `order-delivery-confirm`, `process-payment` and `web-checkout` succeed; the live home for ZSM, TM, ASM and DSA and the read-only summary for CSM and TENANT_ADMIN; the tenant switcher as separate buttons | each role's home shows its seven tiles with "Updated Xs ago"; a tile whose key is missing shows its own error while its neighbours render; offline the tiles say "Unavailable offline"; the period buttons refetch; the read-only summary has no actions |
 | **B5** Queue, A5 and realtime | the queue and Needs attention; the fulfilment wrappers (`order-dispatch`, `order-delivery-pin`, `order-delivery-photo`, `order-delivery-confirm`); the Monvelo funding wrapper (`monvelo-fund`, `MONVELO_CHECKOUT_LOST`); the realtime client | offline (context set offline) a chat post queues, then lands once with the same key when back online; a `P0001` lands in Needs attention with the database copy; a dependent entry waits for its parent; a wrong delivery code shows 422 copy and the next entry uses a new key; a chat message from a second user appears live; after a tenant switch no event from the old tenant arrives |
+
+| **B4b** Monvelo credit and exposure (go-ahead 2026-12-03) | `get_monvelo_portfolio` (migration `20261204120000`, pgTAP 088); the live, uncached Monvelo tab for ZSA/ASA (`get_monvelo_field_dashboard`), TM (`get_monvelo_portfolio` + `get_monvelo_tm_oversight`) and CSM / TENANT_ADMIN (`get_monvelo_portfolio`, a second read-only tab); the B4b gallery samples | each view reads live with no cache; offline every tile says "Unavailable offline" with no figure, and it reads again when back; the period buttons refetch; no lender, shop or contact is shown |
 
 **Renumbered 2026-12-03 (user ruling D1):** the dashboard is B4, built as
 B4a first; B4b (Monvelo credit and exposure, uncached), B4c (ZSA/ASA daily

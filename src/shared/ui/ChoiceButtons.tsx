@@ -23,6 +23,8 @@ export type ChoiceButtonsProps<K extends string> = {
 };
 
 export const CHOICE_GAP = 8;
+/** Never under 48 dp, whatever the theme (B4b, user 2026-12-03); daylight's own minimum may be larger. */
+export const MIN_CHOICE_HEIGHT = 48;
 
 export function ChoiceButtons<K extends string>({ options, value, onChange, label, testIDPrefix, direction = "row" }: ChoiceButtonsProps<K>) {
   const { metrics } = useTheme();
@@ -46,7 +48,7 @@ export function ChoiceButtons<K extends string>({ options, value, onChange, labe
             className={`justify-center border ${row ? "flex-1 items-center rounded-full px-2" : "rounded-lg px-4 py-2"} ${
               on ? "border-action bg-action" : "border-control bg-surface"
             } ${o.disabled && !on ? "opacity-60" : ""}`}
-            style={{ minHeight: metrics.minTouch }}
+            style={{ minHeight: Math.max(MIN_CHOICE_HEIGHT, metrics.minTouch) }}
           >
             <Text variant="label" color={on ? "on-action" : "ink"} numberOfLines={row ? 1 : 2}>
               {o.label}
