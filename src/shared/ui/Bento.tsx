@@ -74,8 +74,13 @@ class TileBoundary extends Component<{ children: ReactNode; onRetry?: () => void
   }
 }
 
-/** The tile's padding (p-4) and hairline border, added to its content's height. */
-const TILE_CHROME = 16 * 2 + 1 * 2;
+/**
+ * Added to the content's height: the tile's padding (p-4) and hairline
+ * border, plus 4 dp of slack below the last line, because Android rounds
+ * text to device pixels and drew the ninth "Open requests" row past the
+ * measured box (Redmi 14C, 2026-12-03).
+ */
+const TILE_CHROME = 16 * 2 + 1 * 2 + 4;
 
 /** Set by BentoGrid on each slot: the tile reports the height its content needs. */
 const NeedContext = createContext<((height: number) => void) | null>(null);
@@ -99,8 +104,10 @@ export function BentoTile({ title, span = "1x1", state, onRetry, skeleton = "pul
   const onLayout = report ? (e: LayoutChangeEvent) => report(e.nativeEvent.layout.height + TILE_CHROME) : undefined;
   return (
     <View testID={testID} {...webData({ span, status: state.status })} className="flex-1 overflow-hidden rounded-lg border border-hairline bg-surface p-4">
-      {/* grows to fill the slot, never shrinks below its content: its height is what the row must give */}
-      <View onLayout={onLayout} style={{ gap: 8, flexGrow: 1, flexShrink: 0 }}>
+      {/* The content at its natural height: never grown to the slot, or the
+          measure would include the row it sets (on Android that fed back and
+          the Open exposure tile kept growing). Never shrunk either. */}
+      <View onLayout={onLayout} style={{ gap: 8, flexShrink: 0 }}>
         {/* the whole title, on as many lines as it takes (Redmi 14C, 360 dp) */}
         <Text variant="label" color="muted" className="shrink-0" testID={testID ? `${testID}-title` : undefined}>
           {title}

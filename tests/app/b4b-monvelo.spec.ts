@@ -173,5 +173,13 @@ test.describe("on a 360 dp phone", () => {
       await expect(preview.getByTestId("tile-pipeline-title")).toHaveText("Open requests");
       await expectTilesWhole(preview, tiles);
     }
+    // all nine open statuses (Redmi 14C, 2026-12-03): the last row keeps the
+    // tile's full bottom padding, so Android text rounding cannot clip it
+    await preview.getByTestId("sample-portfolio").click();
+    const pipeline = preview.getByTestId("tile-pipeline");
+    await expect(pipeline.locator('[data-testid^="pipeline-"]')).toHaveCount(9);
+    const tile = (await pipeline.boundingBox())!;
+    const last = (await pipeline.getByTestId("pipeline-REFUND_DUE").boundingBox())!;
+    expect(tile.y + tile.height - (last.y + last.height)).toBeGreaterThanOrEqual(16);
   });
 });

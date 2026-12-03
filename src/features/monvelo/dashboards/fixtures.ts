@@ -32,6 +32,10 @@ const portfolioBase = {
   pipeline: [
     { status: "REQUESTED", count: 6, principal: "264000.00" },
     { status: "AWAITING_APPROVAL", count: 1, principal: "120000.00" },
+    // all nine open statuses, the longest Open requests tile (Redmi check 2026-12-03)
+    { status: "OFFERED", count: 3, principal: "144000.00" },
+    { status: "HELD", count: 1, principal: "48000.00" },
+    { status: "CLAIMED", count: 2, principal: "96000.00" },
     { status: "FUNDED", count: 11, principal: "538000.00" },
     { status: "DELIVERED", count: 23, principal: "1104000.00" },
     { status: "DEFAULTED_WITH_LATE_CHARGE", count: 2, principal: "96000.00" },

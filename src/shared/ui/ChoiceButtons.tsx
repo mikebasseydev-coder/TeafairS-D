@@ -50,7 +50,7 @@ export function ChoiceButtons<K extends string>({ options, value, onChange, labe
             } ${o.disabled && !on ? "opacity-60" : ""}`}
             style={{ minHeight: Math.max(MIN_CHOICE_HEIGHT, metrics.minTouch) }}
           >
-            <Text variant="label" color={on ? "on-action" : "ink"} numberOfLines={row ? 1 : 2}>
+            <Text variant="label" color={on ? "on-action" : "ink"} className={row ? "text-center" : undefined}>
               {o.label}
             </Text>
             {o.sublabel ? (
