@@ -28,3 +28,15 @@ export function deltaWords(pct: number, previous: string): string {
   if (pct === 0) return `Level with ${previous}`;
   return `${pct > 0 ? "+" : "−"}${Math.abs(pct)}% vs ${previous}`;
 }
+
+/** "Updated just now", "Updated 40 s ago", "Updated 3 min ago", "Updated 2 h ago". */
+export function updatedAgo(generatedAt: string, now: number): string {
+  const t = Date.parse(generatedAt);
+  if (!Number.isFinite(t)) return "Updated time unknown";
+  const s = Math.max(0, Math.floor((now - t) / 1000));
+  if (s < 5) return "Updated just now";
+  if (s < 60) return `Updated ${s} s ago`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `Updated ${m} min ago`;
+  return `Updated ${Math.floor(m / 60)} h ago`;
+}

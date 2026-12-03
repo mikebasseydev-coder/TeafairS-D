@@ -3649,6 +3649,9 @@ isOneToOne: false
 "assert_gateway_proof":
 { Args: { "p_proof": string }; Returns: undefined
                            },
+"assert_live_membership":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "assert_platform_role":
 { Args: { "p_roles": (Database["public"]['Enums']["platform_role_enum"])[] }; Returns: string
                            },
@@ -3804,6 +3807,49 @@ isOneToOne: false
 "create_zone":
 { Args: { "p_idempotency_key": string,"p_state_code": string,"p_tenant_id": string }; Returns: Json
                            },
+"dashboard_cache_tenants":
+{ Args: { "p_order_id"?: string,"p_paystack_reference"?: string }; Returns: (string)[]
+                           },
+"dashboard_scoped_orders":
+{ Args: { "p_all": boolean,"p_null_territory": boolean,"p_team_ids": (string)[],"p_tenant_id": string,"p_territory_ids": (string)[] }; Returns: {
+              "agent_id": string | null,
+"attributed_agent_id": string | null,
+"attributed_venue_id": string | null,
+"channel": Database["public"]['Enums']["order_channel_enum"],
+"created_at": string,
+"delivery_lga_id": string | null,
+"discount_amount": number,
+"fulfilment_warehouse_id": string | null,
+"id": string,
+"payment_route": string | null,
+"policy_accepted_at": string | null,
+"policy_version_tag": string | null,
+"public_reference": string | null,
+"referral_code_id": string | null,
+"retail_shop_id": string | null,
+"status": string,
+"teafair_agent_id": string,
+"tenant_id": string,
+"territory_id": string | null,
+"total_amount": number,
+"tracking_reference": string | null,
+"transport_fare": number,
+"updated_at": string,
+"utm_campaign": string | null,
+"utm_medium": string | null,
+"utm_source": string | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "orders"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"dashboard_window":
+{ Args: { "p_bucket": string }; Returns: {
+              "cur_end": string,"cur_start": string,"prev_end": string,"prev_start": string,"slot": string,"slots": number
+            }[]
+                           },
 "decide_monvelo_claim_hold":
 { Args: { "p_allow": boolean,"p_hold_id": string,"p_idempotency_key": string,"p_reason": string }; Returns: Json
                            },
@@ -3877,6 +3923,9 @@ isOneToOne: false
                            },
 "geojson_to_multipolygon":
 { Args: { "p_geojson": Json }; Returns: unknown
+                           },
+"get_field_manager_dashboard":
+{ Args: { "p_bucket"?: string }; Returns: Json
                            },
 "get_lender_reconciliation_summary":
 { Args: { "p_weeks"?: number }; Returns: {

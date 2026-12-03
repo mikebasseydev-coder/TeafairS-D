@@ -521,6 +521,10 @@ verify_jwt = false
 [functions.order-dispatch]
 verify_jwt = false
 
+# B4a: the field-manager dashboard through the 60 s Redis cache (user gateway)
+[functions.dashboard-read]
+verify_jwt = false
+
 [functions.order-delivery-pin]
 verify_jwt = false
 

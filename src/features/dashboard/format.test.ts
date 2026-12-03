@@ -1,4 +1,4 @@
-import { count, deltaWords, naira, nairaCompact } from "./format";
+import { count, deltaWords, naira, nairaCompact, updatedAgo } from "./format";
 
 describe("dashboard format", () => {
   it("groups naira", () => {
@@ -19,5 +19,18 @@ describe("dashboard format", () => {
     expect(deltaWords(12, "the previous 7 days")).toBe("+12% vs the previous 7 days");
     expect(deltaWords(-4, "yesterday")).toBe("−4% vs yesterday");
     expect(deltaWords(0, "yesterday")).toBe("Level with yesterday");
+  });
+});
+
+describe("updatedAgo", () => {
+  const at = "2026-12-03T09:00:00Z";
+  const t = Date.parse(at);
+  it("reads the age of the figures", () => {
+    expect(updatedAgo(at, t + 2_000)).toBe("Updated just now");
+    expect(updatedAgo(at, t + 40_000)).toBe("Updated 40 s ago");
+    expect(updatedAgo(at, t + 185_000)).toBe("Updated 3 min ago");
+    expect(updatedAgo(at, t + 7_300_000)).toBe("Updated 2 h ago");
+    expect(updatedAgo(at, t - 5_000)).toBe("Updated just now");
+    expect(updatedAgo("nonsense", t)).toBe("Updated time unknown");
   });
 });

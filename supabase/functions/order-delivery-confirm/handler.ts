@@ -8,6 +8,8 @@ import { z } from "../_shared/core/deps.ts";
 import { GatewayError } from "../_shared/core/errors.ts";
 import { userGateway, type UserGatewayDeps } from "../_shared/core/gateway.ts";
 import { idempotencyKey } from "../_shared/core/validate.ts";
+import type { RedisClient } from "../_shared/cache/redis.ts";
+import { invalidateDashboards } from "../_shared/cache/dashboard-invalidation.ts";
 
 const schema = z.object({
   idempotency_key: idempotencyKey,
@@ -16,8 +18,11 @@ const schema = z.object({
   photo_attachment_id: z.string().uuid().optional(),
 });
 
-export function createOrderDeliveryConfirmHandler(deps: UserGatewayDeps): (req: Request) => Promise<Response> {
-  return userGateway(schema, async ({ body, rpc }) => {
+/** B4a: the tenant's dashboard cache is cleared after a confirmed delivery. */
+export type OrderDeliveryConfirmDeps = UserGatewayDeps & { redis?: RedisClient };
+
+export function createOrderDeliveryConfirmHandler(deps: OrderDeliveryConfirmDeps): (req: Request) => Promise<Response> {
+  return userGateway(schema, async ({ caller, body, rpc }) => {
     const r = await rpc<{ error?: string } & Record<string, unknown>>("mark_order_delivered", {
       p_idempotency_key: body.idempotency_key,
       p_order_id: body.order_id,
@@ -34,6 +39,8 @@ export function createOrderDeliveryConfirmHandler(deps: UserGatewayDeps): (req: 
         "Too many wrong codes. Ask the buyer to request a new code or try again later.",
       );
     }
+    // the RPC succeeded, so the order is in the caller's active tenant (R18)
+    await invalidateDashboards(deps.redis, [caller.activeTenantId]);
     return r;
   }, deps);
 }

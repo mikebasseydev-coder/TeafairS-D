@@ -69,7 +69,8 @@ grant execute on function pg_temp.act_as(uuid, uuid) to authenticated;
 -- list_my_chat_channels (addendum A4 §4.5) and get_order_dispute_evidence
 -- (addendum A5 §6: a read that audits the view, so no idempotency) and
 -- get_my_pin_status (onboarding 20261125130000: the active membership's PIN state) and
--- get_monvelo_field_dashboard and get_monvelo_tm_oversight (A6 §23.1: scoped reads)
+-- get_monvelo_field_dashboard and get_monvelo_tm_oversight (A6 §23.1: scoped reads) and
+-- get_field_manager_dashboard and assert_live_membership (B4a: the dashboard read and its pre-check)
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
@@ -81,6 +82,8 @@ select is(
       and p.oid <> 'public.get_my_pin_status()'::regprocedure
       and p.oid <> 'public.get_monvelo_field_dashboard()'::regprocedure
       and p.oid <> 'public.get_monvelo_tm_oversight(integer)'::regprocedure
+      and p.oid <> 'public.get_field_manager_dashboard(text)'::regprocedure
+      and p.oid <> 'public.assert_live_membership()'::regprocedure
       and (p.proargnames[1] is distinct from 'p_idempotency_key'
            or p.proargtypes[0] <> 'uuid'::regtype)),
   0, 'every app-callable RPC takes p_idempotency_key uuid first');

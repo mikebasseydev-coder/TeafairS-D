@@ -8,6 +8,8 @@ import { userGateway, type UserGatewayDeps } from "../_shared/core/gateway.ts";
 import { idempotencyKey } from "../_shared/core/validate.ts";
 import type { MessageSender } from "../_shared/messaging/router.ts";
 import { sendDeliveryCode } from "../_shared/fulfilment/code.ts";
+import type { RedisClient } from "../_shared/cache/redis.ts";
+import { invalidateDashboards } from "../_shared/cache/dashboard-invalidation.ts";
 
 const schema = z.object({
   idempotency_key: idempotencyKey,
@@ -19,6 +21,8 @@ export type OrderDispatchDeps = UserGatewayDeps & {
   sendMessage: MessageSender;
   generatePin: () => string;
   gatewaySecret: string;
+  /** B4a: the tenant's dashboard cache is cleared after a dispatch. */
+  redis?: RedisClient;
 };
 
 type DispatchReply = { order_id: string; status: string; public_reference: string; buyer_phone?: string };
@@ -47,6 +51,7 @@ export function createOrderDispatchHandler(deps: OrderDispatchDeps): (req: Reque
       // the active tenant is the order's; notification_logs gets it for ZSM RLS.
       tenantId: caller.activeTenantId,
     });
+    await invalidateDashboards(deps.redis, [caller.activeTenantId]);
     return { order_id: r.order_id, status: r.status, ...sent };
   }, deps);
 }

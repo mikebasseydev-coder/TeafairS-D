@@ -6,6 +6,7 @@ import { createProcessPaymentHandler } from "./handler.ts";
 import { createMemoryRedisAdapter, createRedisClient, type RedisClient, redisKeys } from "../_shared/cache/redis.ts";
 
 const SECRET = "sk_test_secret";
+const DASH_TENANT = "7eaf0000-0000-4000-8000-000000000001";
 const NOW = new Date("2026-10-07T12:00:00Z");
 
 async function sign(body: string): Promise<string> {
@@ -19,6 +20,7 @@ function setup(opts: { verify?: VerifyTransaction; rpcResult?: unknown; rpcThrow
   const verifyCalls: string[] = [];
   const rpc: Rpc = <T>(fn: string, args: Record<string, unknown>) => {
     rpcCalls.push([fn, args]);
+    if (fn === "dashboard_cache_tenants") return Promise.resolve([DASH_TENANT] as T);
     if (opts.rpcThrows) return Promise.reject(new Error("db down"));
     return Promise.resolve((opts.rpcResult ?? { outcome: "updated" }) as T);
   };
@@ -148,6 +150,9 @@ Deno.test("refund.processed without transaction_reference is ignored", async () 
 });
 
 // ── the Redis lock idem:paystack:{reference} (an optimisation; the RPC decides) ──
+// the settlement RPCs only, not the B4a dashboard-cache lookup that follows them
+const settling = (calls: Array<[string, unknown]>) => calls.filter((c) => c[0] !== "dashboard_cache_tenants").length;
+
 const memoryRedis = () => createRedisClient(createMemoryRedisAdapter(), { warn: () => {} });
 
 Deno.test("a duplicate delivery after settlement is acknowledged without Verify or the RPC", async () => {
@@ -156,7 +161,7 @@ Deno.test("a duplicate delivery after settlement is acknowledged without Verify 
   assertEquals((await deliver(handler, fresh)).status, 200);
   const again = await deliver(handler, fresh);
   assertEquals([again.status, (await again.json()).outcome], [200, "duplicate"]);
-  assertEquals([verifyCalls.length, rpcCalls.length], [1, 1]);
+  assertEquals([verifyCalls.length, settling(rpcCalls)], [1, 1]);
 });
 
 Deno.test("a duplicate while the first delivery is still running is 409, so Paystack retries later", async () => {
@@ -175,7 +180,7 @@ Deno.test("a failed settlement frees the lock, so Paystack's retry runs at once"
   const retry = setup({ redis });
   const res = await deliver(retry.handler, fresh);
   assertEquals([res.status, (await res.json()).outcome], [200, "updated"]);
-  assertEquals(retry.rpcCalls.length, 1);
+  assertEquals(settling(retry.rpcCalls), 1);
 });
 
 Deno.test("Redis down: the webhook settles exactly as without it", async () => {
@@ -186,7 +191,7 @@ Deno.test("Redis down: the webhook settles exactly as without it", async () => {
   }, { warn: () => {} });
   const { handler, rpcCalls } = setup({ redis: down });
   for (let i = 0; i < 2; i++) assertEquals((await deliver(handler, fresh)).status, 200);
-  assertEquals(rpcCalls.length, 2); // the RPC's at-most-once rule handles the second
+  assertEquals(settling(rpcCalls), 2); // the RPC's at-most-once rule handles the second
 });
 
 Deno.test("refund events and stale events take no lock", async () => {
@@ -195,4 +200,41 @@ Deno.test("refund events and stale events take no lock", async () => {
   await deliver(handler, { event: "refund.processed", data: { transaction_reference: "ref_1" } });
   await deliver(handler, { ...fresh, data: { ...fresh.data, paid_at: "2026-10-07T11:50:00Z" } });
   assertEquals(adapter.keys(), []);
+});
+
+// B4a: the tenant's 60 s dashboard cache is cleared only after a committed write
+async function cachedDashboard() {
+  const adapter = createMemoryRedisAdapter();
+  const redis = createRedisClient(adapter, { warn: () => {} });
+  const key = redisKeys.dashboard(DASH_TENANT, "20000000-0000-0000-0000-000000000003", "TM", "today");
+  await redis.setCachedJson(key, { generated_at: "x" });
+  return { redis, cached: () => adapter.keys().includes(key) };
+}
+
+Deno.test("a settled charge clears the tenant's dashboard cache, looked up by the reference", async () => {
+  const { redis, cached } = await cachedDashboard();
+  const { handler, rpcCalls } = setup({ redis });
+  assertEquals((await deliver(handler, fresh)).status, 200);
+  assertEquals(cached(), false);
+  assertEquals(rpcCalls.at(-1), ["dashboard_cache_tenants", { p_order_id: null, p_paystack_reference: "ref_1" }]);
+});
+
+Deno.test("a failed settlement leaves the dashboard cache alone", async () => {
+  const { redis, cached } = await cachedDashboard();
+  const { handler, rpcCalls } = setup({ redis, rpcThrows: true });
+  assert((await deliver(handler, fresh)).status >= 500);
+  assertEquals(cached(), true);
+  assertEquals(rpcCalls.some((c) => c[0] === "dashboard_cache_tenants"), false);
+});
+
+Deno.test("an applied refund clears the dashboard cache; none applied does not", async () => {
+  const applied = await cachedDashboard();
+  const a = setup({ redis: applied.redis, rpcResult: { outcome: "refunded" } });
+  await deliver(a.handler, { event: "refund.processed", data: { transaction_reference: "TFW-1" } });
+  assertEquals(applied.cached(), false);
+
+  const none = await cachedDashboard();
+  const b = setup({ redis: none.redis, rpcResult: { outcome: "already_refunded" } });
+  await deliver(b.handler, { event: "refund.processed", data: { transaction_reference: "TFW-1" } });
+  assertEquals(none.cached(), true);
 });

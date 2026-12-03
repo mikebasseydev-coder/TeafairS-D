@@ -7,11 +7,10 @@ import { useEffect, useState } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { Badge, BentoGrid, BentoTile, Card, Emblem, ListRow, Screen, Text, ThemeProvider, bentoColumns } from "@/shared/ui";
+import { Badge, BentoGrid, BentoTile, Card, ChoiceButtons, Emblem, ListRow, Screen, Text, ThemeProvider, bentoColumns } from "@/shared/ui";
 import { THEMES, type ThemeName } from "@/shared/tokens";
 import { AreaTrend, TrendLegend } from "../components/AreaTrend";
 import { IconDisc } from "../components/Glyph";
-import { Segmented } from "../components/Segmented";
 import { PipelineBar } from "../components/PipelineBar";
 import { Ring } from "../components/Ring";
 import { BUCKETS, FIXTURES, type Bucket } from "../fixtures";
@@ -81,7 +80,7 @@ function Dashboard({ theme, onTheme }: { theme: ThemeName; onTheme: (t: ThemeNam
       <Header />
 
       <View style={{ gap: 8 }}>
-        <Segmented options={BUCKETS} value={bucket} onChange={setBucket} label="Period" testIDPrefix="bucket" />
+        <ChoiceButtons options={BUCKETS} value={bucket} onChange={setBucket} label="Period" testIDPrefix="bucket" />
         <View className="flex-row items-center justify-between">
           <Text variant="caption" color="muted">
             Updated 40 s ago
@@ -203,7 +202,7 @@ function Dashboard({ theme, onTheme }: { theme: ThemeName; onTheme: (t: ThemeNam
         <Text variant="label" color="muted">
           Preview theme (not saved)
         </Text>
-        <Segmented options={THEME_OPTIONS} value={theme} onChange={onTheme} label="Preview theme" testIDPrefix="preview-theme" />
+        <ChoiceButtons options={THEME_OPTIONS} value={theme} onChange={onTheme} label="Preview theme" testIDPrefix="preview-theme" />
       </View>
       {/* Screen already pads insets.bottom + 24; this extra run lets the last
           control scroll clear of the gesture bar and floating overlays (the

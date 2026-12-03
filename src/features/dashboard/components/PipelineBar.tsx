@@ -2,7 +2,7 @@
 // the words and numbers carry the meaning, the bar the proportion.
 import { View } from "react-native";
 import { Text, ToneIcon, useTheme } from "@/shared/ui";
-import type { PipelineStage } from "../fixtures";
+import type { Stage as PipelineStage } from "../services/dashboard-view";
 import { count } from "../format";
 
 export function PipelineBar({ stages }: { stages: PipelineStage[] }) {

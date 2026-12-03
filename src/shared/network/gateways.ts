@@ -86,6 +86,8 @@ export const gatewaySchemas = {
     z.object({ idempotency_key: uuid, action: z.literal("record"), financing_id: uuid, agent_id: uuid, amount: money }),
     z.object({ idempotency_key: uuid, action: z.literal("confirm"), challenge_id: uuid, code: code6 }),
   ]),
+  // B4a: a read through the 60 s cache; the tenant, person and role come from the database
+  "dashboard-read": z.object({ bucket: z.enum(["today", "7d", "30d"]) }),
   "monvelo-cover-upload": z.object({
     purpose: z.enum(["SHOP_POLICY", "CLAIM_EVIDENCE"]),
     subject_id: uuid,

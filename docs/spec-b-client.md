@@ -902,7 +902,7 @@ only uses them to decide what to show):
 - **No Monvelo RPC accepts ASM** (A6 §23.1). The ASM reads no Monvelo
   financing, and the client shows ASM no Monvelo screen.
 
-### 6.1 User gateways (all 15), the app's or the admin portal's
+### 6.1 User gateways (all 16), the app's or the admin portal's
 
 | Gateway | RPCs behind it | Feature | Surface | Notes |
 |---|---|---|---|---|
@@ -921,6 +921,7 @@ only uses them to decide what to show):
 | `monvelo-confirm-delivery` | `start_monvelo_delivery`, `confirm_monvelo_delivery` | monvelo | App | a delivery-path holder of the order (R20); **the owner's code by email**; fresh key per entry |
 | `monvelo-confirm-repayment` | `record_monvelo_repayment`, `confirm_monvelo_repayment` | monvelo | App | the funder's agent member who recorded it (R32); **the owner's code by email**; fresh key per entry |
 | `monvelo-cover-upload` | `can_upload_monvelo_cover` | monvelo | App, Web | ZSA/ASA, LM, CSM; policy and claim evidence uploads |
+| `dashboard-read` | `assert_live_membership`, `get_field_manager_dashboard` | dashboard | App | B4a (2026-12-03): ZSM, TM, ASM, DSA, and CSM / TENANT_ADMIN read-only; `{bucket: today | 7d | 30d}`; the live membership first, then a 60 s Redis entry per tenant, person, role and bucket; replies `cache: hit | miss` and `generated_at`. No buyer contact, nothing from Monvelo |
 
 **The owner's Monvelo codes go by email (A6 §23.6).** The four codes go to
 the owner's verified sign-in email (`auth.users.email`, confirmed): consent,
@@ -1048,7 +1049,8 @@ closed:
 `start_monvelo_policy_consent`, `submit_monvelo_shop_policy`,
 `start_monvelo_funding`, `record_monvelo_checkout`, `start_monvelo_delivery`,
 `confirm_monvelo_delivery`, `record_monvelo_repayment`,
-`confirm_monvelo_repayment`, `can_upload_monvelo_cover`.
+`confirm_monvelo_repayment`, `can_upload_monvelo_cover`, `assert_live_membership`,
+`get_field_manager_dashboard` (both through `dashboard-read`, B4a).
 
 **RLS helpers, not features:** the `my_*` functions (including
 `my_monvelo_field_area_ids` and `my_monvelo_field_agent_ids`), `is_*`,
@@ -1202,7 +1204,15 @@ before it closes.
 | **B1** Scaffold | the pnpm app package and Expo Router; `database.types.ts`; `tokens/` and the NativeWind preset; `secure.ts`, `mmkv.ts`, the reset registry; `rpc()`, `gateway()`, `errors.ts`; `decodeClaims`; `log`/`scrub`; `shared/ui/` primitives, skeletons (`pulse`, `shimmer`), `BentoGrid` and `Emblem` (the transparent PNG, §4.6) on a gallery route, in all three themes; the guards (`tokens.guard`, `contrast.test`, `rpc-map`, the import rules) | the primitives gallery renders at both sizes with no horizontal scroll and visible safe areas; screenshots match baselines in each theme; the gallery's colours are the §4.2 primitives through the semantic tokens (read from computed styles); a Bento tile in error leaves its neighbours rendered; a list skeleton has 4–6 rows and the same height as the loaded list |
 | **B2** Auth and onboarding | email OTP screens, invitation list (accept/decline), PIN set and change | an invited user signs in with a code, accepts, and lands on the PIN gate; a weak PIN (`7777`, `1234`, `6543`) is refused before sending; a wrong current PIN shows the attempts left; a decline leaves "No access yet"; an unknown email sees the access message |
 | **B3** Tenancy and shells | tenant switcher, every shell of §10, the header | a user with two memberships switches and the previous tenant's lists are gone; each role lands on its shell; tablet shows two columns where the shell has a list and a detail; the switch is refused while the queue holds entries |
-| **B4** Queue, A5 and realtime | the queue and Needs attention; the fulfilment wrappers (`order-dispatch`, `order-delivery-pin`, `order-delivery-photo`, `order-delivery-confirm`); the Monvelo funding wrapper (`monvelo-fund`, `MONVELO_CHECKOUT_LOST`); the realtime client | offline (context set offline) a chat post queues, then lands once with the same key when back online; a `P0001` lands in Needs attention with the database copy; a dependent entry waits for its parent; a wrong delivery code shows 422 copy and the next entry uses a new key; a chat message from a second user appears live; after a tenant switch no event from the old tenant arrives |
+| **B4a** Field-manager dashboard (approved by the user 2026-12-03) | `get_field_manager_dashboard` and `assert_live_membership` (migration `20261203120000`, pgTAP 087); the `dashboard-read` gateway with the 60 s Redis cache; invalidation after `order-dispatch`, `order-delivery-confirm`, `process-payment` and `web-checkout` succeed; the live home for ZSM, TM, ASM and DSA and the read-only summary for CSM and TENANT_ADMIN; the tenant switcher as separate buttons | each role's home shows its seven tiles with "Updated Xs ago"; a tile whose key is missing shows its own error while its neighbours render; offline the tiles say "Unavailable offline"; the period buttons refetch; the read-only summary has no actions |
+| **B5** Queue, A5 and realtime | the queue and Needs attention; the fulfilment wrappers (`order-dispatch`, `order-delivery-pin`, `order-delivery-photo`, `order-delivery-confirm`); the Monvelo funding wrapper (`monvelo-fund`, `MONVELO_CHECKOUT_LOST`); the realtime client | offline (context set offline) a chat post queues, then lands once with the same key when back online; a `P0001` lands in Needs attention with the database copy; a dependent entry waits for its parent; a wrong delivery code shows 422 copy and the next entry uses a new key; a chat message from a second user appears live; after a tenant switch no event from the old tenant arrives |
+
+**Renumbered 2026-12-03 (user ruling D1):** the dashboard is B4, built as
+B4a first; B4b (Monvelo credit and exposure, uncached), B4c (ZSA/ASA daily
+execution, the INFORMAL_STOCKIST home) and B4d (the SHOP_OWNER and POS_OWNER
+buyer home) each wait for their own go-ahead. The queue, the A5 wrappers and
+realtime are now **B5**: where §1–§10 and the notes below say "B4" for
+them, read B5.
 
 ### 11.1 Slice B1 as built (2026-11-28)
 

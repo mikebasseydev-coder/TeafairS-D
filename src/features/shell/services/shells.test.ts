@@ -8,7 +8,7 @@ describe("the role shells (Spec B §10)", () => {
     ["ASM", "field-manager"],
     ["TM", "field-manager"],
     ["DSM", "field-manager"],
-    ["DSA", "field-agent"],
+    ["DSA", "field-manager"],
     ["ZSA", "field-agent"],
     ["ASA", "field-agent"],
     ["LOGISTICS_MANAGER", "logistics"],
@@ -53,5 +53,11 @@ describe("the role shells (Spec B §10)", () => {
     expect(landingTab(tabs, "approvals")).toBe("approvals");
     // a tab this role no longer has (the role changed) falls back to the first
     expect(landingTab(tabs, "dispatch")).toBe("home");
+  });
+});
+
+describe("B4a: the DSA (Direct Sales Manager) gets a manager's home", () => {
+  it("home, team, orders and chat", () => {
+    expect(tabsForRole("DSA")).toEqual(["home", "team", "orders", "chat"]);
   });
 });

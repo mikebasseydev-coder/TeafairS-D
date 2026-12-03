@@ -36,7 +36,9 @@ const SHELL_BY_ROLE: Record<TenantRole, ShellKind> = {
   ASM: "field-manager",
   TM: "field-manager",
   DSM: "field-manager",
-  DSA: "field-agent",
+  // B4a (user 2026-12-03): the DSA is the Direct Sales Manager (web orders and
+  // fulfilment, the door-to-door and street teams), so a manager's home
+  DSA: "field-manager",
   ZSA: "field-agent",
   ASA: "field-agent",
   LOGISTICS_MANAGER: "logistics",
@@ -59,7 +61,9 @@ export function shellForRole(role: TenantRole): ShellKind {
 export function tabsForRole(role: TenantRole): ShellTab[] {
   switch (shellForRole(role)) {
     case "field-manager":
-      return role === "TM" ? ["home", "team", "approvals", "monvelo", "chat"] : ["home", "team", "territories", "approvals", "chat"];
+      if (role === "TM") return ["home", "team", "approvals", "monvelo", "chat"];
+      if (role === "DSA") return ["home", "team", "orders", "chat"];
+      return ["home", "team", "territories", "approvals", "chat"];
     case "field-agent":
       return role === "ZSA" || role === "ASA" ? ["today", "shops", "orders", "monvelo"] : ["today", "shops", "orders"];
     case "logistics":
