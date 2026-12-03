@@ -48,6 +48,9 @@ test("an invited person signs in with a code, accepts, and lands on the PIN gate
 
   // a wrong current PIN is an answer with the attempts left, not an error
   await page.getByTestId("shell-account").click();
+  // "Open Gallery" is a development-build control: absent from this release export
+  await expect(page.getByTestId("account-sheet")).toBeVisible();
+  await expect(page.getByTestId("account-gallery")).toHaveCount(0);
   await page.getByTestId("account-change-pin").click();
   await submitPin(page, "1357");
   await submitPin(page, "4826");

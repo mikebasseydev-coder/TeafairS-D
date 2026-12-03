@@ -48,7 +48,8 @@ export function ShellHeader({ title, subtitle, onSwitch, onAccount, pending, att
       <View className="flex-row items-center" style={{ gap: 8 }}>
         <Emblem size={32} />
         <View className="flex-1 justify-center" style={{ gap: 2, minHeight: 48 }}>
-          <Text variant="heading" numberOfLines={1} testID="shell-tenant">
+          {/* two lines on a 360 dp phone ("Sureach Nigeria Limited") rather than an ellipsis */}
+          <Text variant="heading" numberOfLines={2} testID="shell-tenant">
             {title}
           </Text>
           {/* two lines on a 360 dp phone rather than cutting the role */}

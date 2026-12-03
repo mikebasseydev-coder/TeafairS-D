@@ -103,6 +103,12 @@ test("a person with two memberships switches tenant, and each tenant keeps its o
   await expect(page.getByTestId("shell-pos")).toBeVisible();
   await expect(page.getByTestId("shell-tenant")).toHaveText("Sureach Nigeria Limited");
   await expect(page.getByTestId("shell-role")).toHaveText("POS agent");
+  // the whole name shows beside Switch and Account (Redmi 360 dp check, 2026-12-03): wrapped, never clamped
+  const title = page.getByTestId("shell-tenant");
+  expect(await title.evaluate((el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  const sw = (await page.getByTestId("shell-switch").boundingBox())!;
+  const acc = (await page.getByTestId("shell-account").boundingBox())!;
+  expect(Math.round(acc.x - (sw.x + sw.width))).toBe(8);
   await expect(page.getByTestId("tab-codes")).toBeVisible();
   await expect(page.getByTestId("tabbar-approvals")).toHaveCount(0);
   await page.getByTestId("tabbar-lookup").click();
