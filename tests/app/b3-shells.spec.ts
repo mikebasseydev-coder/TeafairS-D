@@ -93,7 +93,9 @@ test("a person with two memberships switches tenant, and each tenant keeps its o
   await page.getByTestId("tabbar-approvals").click();
   await expect(page.getByTestId("tab-approvals")).toBeVisible();
 
-  // to SUREACH: its own PIN, its own shell, and not TEAFAIR's place
+  // to SUREACH: its own PIN, its own shell, and not TEAFAIR's place. The
+  // switch is its own bordered button (user ruling 2026-12-03), not a link.
+  await expect(page.getByRole("button", { name: /^Switch tenant/ })).toHaveText("Switch");
   await page.getByTestId("shell-switch").click();
   await expect(page.getByTestId("switch-TEAFAIR")).toContainText("Current");
   await page.getByTestId("switch-SUREACH").click();

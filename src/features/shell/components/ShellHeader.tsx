@@ -15,25 +15,30 @@ export type ShellHeaderProps = {
   attention: number;
 };
 
+/**
+ * A header action as its own bordered button: the surface with a control
+ * border, rounded, 8 dp from its neighbour; the inactive style of
+ * ChoiceButtons (user ruling 2026-12-03: never an underlined text link).
+ */
+function HeaderButton({ label, accessibilityLabel, onPress, testID }: { label: string; accessibilityLabel: string; onPress: () => void; testID: string }) {
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      className="items-center justify-center rounded-full border border-control bg-surface px-4"
+      style={{ minHeight: 48 }}
+    >
+      <Text variant="label" numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 export function ShellHeader({ title, subtitle, onSwitch, onAccount, pending, attention }: ShellHeaderProps) {
   const insets = useSafeAreaInsets();
-  const chip = (
-    <View className="flex-1" style={{ gap: 2 }}>
-      <Text variant="heading" numberOfLines={1} testID="shell-tenant">
-        {title}
-      </Text>
-      <View className="flex-row items-center" style={{ gap: 8 }}>
-        <Text variant="label" color="muted" numberOfLines={1} testID="shell-role">
-          {subtitle}
-        </Text>
-        {onSwitch ? (
-          <Text variant="label" className="underline">
-            Switch
-          </Text>
-        ) : null}
-      </View>
-    </View>
-  );
   return (
     <View
       testID="shell-header"
@@ -42,32 +47,19 @@ export function ShellHeader({ title, subtitle, onSwitch, onAccount, pending, att
     >
       <View className="flex-row items-center" style={{ gap: 8 }}>
         <Emblem size={32} />
+        <View className="flex-1 justify-center" style={{ gap: 2, minHeight: 48 }}>
+          <Text variant="heading" numberOfLines={1} testID="shell-tenant">
+            {title}
+          </Text>
+          {/* two lines on a 360 dp phone rather than cutting the role */}
+          <Text variant="label" color="muted" numberOfLines={2} testID="shell-role">
+            {subtitle}
+          </Text>
+        </View>
         {onSwitch ? (
-          <Pressable
-            testID="shell-switch"
-            accessibilityRole="button"
-            accessibilityLabel={`${title}, ${subtitle}. Switch tenant`}
-            onPress={onSwitch}
-            className="flex-1 flex-row items-center"
-            style={{ minHeight: 48 }}
-          >
-            {chip}
-          </Pressable>
-        ) : (
-          <View className="flex-1 flex-row items-center" style={{ minHeight: 48 }}>
-            {chip}
-          </View>
-        )}
-        <Pressable
-          testID="shell-account"
-          accessibilityRole="button"
-          accessibilityLabel="Account"
-          onPress={onAccount}
-          className="items-center justify-center rounded-lg border border-control px-3"
-          style={{ minHeight: 48 }}
-        >
-          <Text variant="label">Account</Text>
-        </Pressable>
+          <HeaderButton testID="shell-switch" label="Switch" accessibilityLabel={`Switch tenant. Now ${title}, ${subtitle}`} onPress={onSwitch} />
+        ) : null}
+        <HeaderButton testID="shell-account" label="Account" accessibilityLabel="Account" onPress={onAccount} />
       </View>
       {pending > 0 || attention > 0 ? (
         <View className="flex-row flex-wrap" style={{ gap: 8 }} testID="shell-queue">

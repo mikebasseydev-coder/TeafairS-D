@@ -26,8 +26,9 @@ function errorWords(e: AppError): string {
   return e.code === "NETWORK" ? OFFLINE : e.message;
 }
 
-/** One tile's state from the whole read and its own slice. */
-function stateOf<T>(view: DashboardView | null, value: T | null | undefined, loading: boolean, error: AppError | null): TileState {
+/** One tile's state from the whole read and its own slice. Offline wins: no figure shows. */
+function stateOf<T>(view: DashboardView | null, value: T | null | undefined, loading: boolean, error: AppError | null, offline: boolean): TileState {
+  if (offline) return { status: "error", message: OFFLINE };
   if (value != null) return loading ? { status: "loading", hasData: true } : { status: "ready" };
   if (loading) return { status: "loading", hasData: false };
   if (error) return { status: "error", message: errorWords(error) };
@@ -61,14 +62,16 @@ export type DashboardHomeScreenProps = {
 
 export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "dashboard-home" }: DashboardHomeScreenProps) {
   const [bucket, setBucket] = useState<Bucket>("today");
-  const { entry, refresh } = useDashboard(bucket);
+  const { entry, refresh, deviceOffline } = useDashboard(bucket);
   const membership = useActiveMembership();
   const now = useNow();
   const { width } = useWindowDimensions();
 
-  const view = entry?.view ?? null;
-  const loading = !entry || entry.loading;
   const error = entry?.error ?? null;
+  // the device's own state, or a request that could not reach the server
+  const offline = deviceOffline || error?.code === "NETWORK";
+  const view = offline ? null : (entry?.view ?? null);
+  const loading = !offline && (!entry || entry.loading);
   const copy = BUCKET_COPY[bucket];
   const columns = bentoColumns(width) === 4 ? 4 : 2;
   const roleLabel = membership ? ROLE_LABEL[membership.role] : null;
@@ -80,7 +83,7 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
         const s = view?.sales;
         const d = s ? deltaPct(s.total, s.previous_total) : null;
         return (
-          <BentoTile key={key} title="Sales" span={span} state={stateOf(view, s, loading, error)} onRetry={refresh} testID="tile-sales">
+          <BentoTile key={key} title="Sales" span={span} state={stateOf(view, s, loading, error, offline)} onRetry={refresh} testID="tile-sales">
             {s ? (
               <View className="flex-row items-center" style={{ gap: 12 }}>
                 <IconDisc name="box" />
@@ -100,7 +103,7 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
       case "pipeline": {
         const p = view?.pipeline;
         return (
-          <BentoTile key={key} title="Order pipeline" span={span} state={stateOf(view, p, loading, error)} onRetry={refresh} testID="tile-pipeline">
+          <BentoTile key={key} title="Order pipeline" span={span} state={stateOf(view, p, loading, error, offline)} onRetry={refresh} testID="tile-pipeline">
             {p ? <PipelineBar stages={pipelineStages(p)} /> : null}
           </BentoTile>
         );
@@ -108,7 +111,7 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
       case "dispatch": {
         const a = view?.awaitingDispatch;
         return (
-          <BentoTile key={key} title="Awaiting dispatch" span={span} state={stateOf(view, a, loading, error)} onRetry={refresh} testID="tile-dispatch">
+          <BentoTile key={key} title="Awaiting dispatch" span={span} state={stateOf(view, a, loading, error, offline)} onRetry={refresh} testID="tile-dispatch">
             {a ? (
               <>
                 <Figure icon="truck" value={count(a.count)} />
@@ -121,7 +124,7 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
       case "waiting": {
         const w = view?.waitingOnYou;
         return (
-          <BentoTile key={key} title="Waiting on you" span={span} state={stateOf(view, w, loading, error)} onRetry={refresh} testID="tile-waiting">
+          <BentoTile key={key} title="Waiting on you" span={span} state={stateOf(view, w, loading, error, offline)} onRetry={refresh} testID="tile-waiting">
             {w ? (
               <>
                 <Figure icon="check" value={count(w.total)} />
@@ -134,7 +137,7 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
       case "lowstock": {
         const l = view?.lowStock;
         return (
-          <BentoTile key={key} title="Low stock" span={span} state={stateOf(view, l, loading, error)} onRetry={refresh} testID="tile-lowstock">
+          <BentoTile key={key} title="Low stock" span={span} state={stateOf(view, l, loading, error, offline)} onRetry={refresh} testID="tile-lowstock">
             {l ? (
               <>
                 <Figure value={count(l.count)} />
@@ -147,7 +150,7 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
       case "tickets": {
         const t = view?.tickets;
         return (
-          <BentoTile key={key} title="Open tickets" span={span} state={stateOf(view, t, loading, error)} onRetry={refresh} testID="tile-tickets">
+          <BentoTile key={key} title="Open tickets" span={span} state={stateOf(view, t, loading, error, offline)} onRetry={refresh} testID="tile-tickets">
             {t ? (
               <>
                 <Figure icon="ticket" value={count(t.open + t.in_progress)} />
@@ -162,7 +165,7 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
       case "team": {
         const t = view?.team;
         return (
-          <BentoTile key={key} title="Team" span={span} state={stateOf(view, t, loading, error)} onRetry={refresh} testID="tile-team">
+          <BentoTile key={key} title="Team" span={span} state={stateOf(view, t, loading, error, offline)} onRetry={refresh} testID="tile-team">
             {t ? (
               <>
                 <Figure icon="people" value={count(activeCount(t.active_by_role))} />
@@ -196,7 +199,7 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
           <ChoiceButtons options={PERIODS} value={bucket} onChange={setBucket} label="Period" testIDPrefix="bucket" />
           <View className="flex-row items-center justify-between" style={{ gap: 8 }}>
             <Text variant="caption" color="muted" testID="dashboard-updated">
-              {error && error.code === "NETWORK" ? OFFLINE : view ? updatedAgo(view.generatedAt, now) : loading ? "Loading…" : ""}
+              {offline ? OFFLINE : view ? updatedAgo(view.generatedAt, now) : loading ? "Loading…" : ""}
             </Text>
             {readOnly ? <Badge tone="neutral" label="Read only" testID="read-only-badge" /> : null}
           </View>

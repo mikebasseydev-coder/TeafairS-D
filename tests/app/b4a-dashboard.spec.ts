@@ -49,3 +49,25 @@ test("a TENANT_ADMIN's summary is the same figures, read-only, with no 'Waiting 
   for (const t of ["sales", "pipeline", "dispatch", "lowstock", "tickets", "team"]) await expect(page.getByTestId(`tile-${t}`)).toBeVisible();
   await expect(page.getByTestId("card-web")).toBeVisible();
 });
+
+test("offline: every tile says 'Unavailable offline' with no figure, and the home refetches when back", async ({ page, context }) => {
+  const person = await createPerson("b4a-offline");
+  await addMembership(person.id, "ZSM");
+  await signIn(page, person.email);
+  await setPin(page);
+  await expect(page.getByTestId("dashboard-updated")).toContainText("Updated", { timeout: 20_000 });
+  await expect(page.getByTestId("tile-sales")).toContainText("₦0");
+
+  // the device's own state (expo-network), not a failed request: on the Redmi,
+  // adb reverse keeps the stack reachable with Airplane Mode on
+  await context.setOffline(true);
+  await expect(page.getByTestId("dashboard-updated")).toHaveText("Unavailable offline");
+  for (const t of MANAGER_TILES) await expect(page.getByTestId(`tile-${t}`)).toContainText("Unavailable offline");
+  await expect(page.getByTestId("tile-sales")).not.toContainText("₦");
+  await expect(page.getByTestId("card-trend")).toHaveCount(0);
+  await expect(page.getByTestId("card-reps")).toHaveCount(0);
+
+  await context.setOffline(false);
+  await expect(page.getByTestId("dashboard-updated")).toContainText("Updated", { timeout: 20_000 });
+  await expect(page.getByTestId("tile-sales")).toContainText("₦0");
+});

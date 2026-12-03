@@ -23,6 +23,8 @@ type DashboardState = {
   start: (tenantId: string, bucket: Bucket) => void;
   succeed: (tenantId: string, bucket: Bucket, view: DashboardView, at: number) => void;
   fail: (tenantId: string, bucket: Bucket, error: AppError) => void;
+  /** Device offline: drop every figure, so nothing stale shows (Redmi check, 2026-12-03). */
+  clear: () => void;
 };
 
 const blank = (tenantId: string): DashboardEntry => ({ tenantId, view: null, error: null, loading: false, receivedAt: null });
@@ -40,10 +42,12 @@ export const useDashboardStore = create<DashboardState>((set) => ({
   fail: (tenantId, bucket, error) =>
     set((s) => {
       const prev = s.entries[bucket];
-      // a failed refresh keeps the last figures of the same tenant, marked with the error
-      const kept = prev && prev.tenantId === tenantId ? prev : blank(tenantId);
+      // a refused refresh keeps the last figures of the same tenant, marked with
+      // the error; a network failure drops them, so nothing stale shows offline
+      const kept = prev && prev.tenantId === tenantId && error.code !== "NETWORK" ? prev : blank(tenantId);
       return { entries: { ...s.entries, [bucket]: { ...kept, error, loading: false } } };
     }),
+  clear: () => set({ entries: {} }),
 }));
 
 /** The entry for this tenant and period, or undefined (another tenant's entry never counts). */
