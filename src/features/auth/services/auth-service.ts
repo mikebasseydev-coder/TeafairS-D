@@ -87,8 +87,23 @@ export async function verifyCode(email: string, token: string): Promise<AuthResu
 /** After accept_tenant_invitation or set_active_tenant: the new token carries the new claims. */
 export async function refreshSession(): Promise<Session | null> {
   const { data, error } = await supabase().auth.refreshSession();
-  if (error) log.warn("auth.refresh_failed", { status: error.status, code: error.code });
+  if (error) (staleSession(error) ? log.info : log.warn)("auth.refresh_failed", { status: error.status, code: error.code });
   return data.session;
+}
+
+/**
+ * A refresh token the server no longer knows (a database reset, a sign-out
+ * elsewhere, an expired session) is an expected outcome: the person signs in
+ * again. Only an unexplained failure is a warning.
+ */
+export function staleSession(error: Pick<AuthError, "status" | "code">): boolean {
+  return (
+    error.code === "refresh_token_not_found" ||
+    error.code === "refresh_token_already_used" ||
+    error.code === "session_not_found" ||
+    error.code === "session_expired" ||
+    (error.status === 400 && !error.code)
+  );
 }
 
 export async function currentSession(): Promise<Session | null> {

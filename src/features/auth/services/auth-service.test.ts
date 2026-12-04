@@ -1,7 +1,7 @@
 import { __setSupabaseForTest } from "@/shared/network/supabase";
 import { __clearResetsForTest, registerReset } from "@/shared/storage/reset-registry";
 import { setLogSink, type LogLevel } from "@/shared/observability/log";
-import { AUTH_COPY, classifyAuthError, classifyThrown, requestCode, signOut, verifyCode } from "./auth-service";
+import { AUTH_COPY, classifyAuthError, classifyThrown, refreshSession, requestCode, signOut, staleSession, verifyCode } from "./auth-service";
 
 afterEach(() => {
   setLogSink(() => {});
@@ -74,6 +74,25 @@ describe("logging (expected refusals raise no development warning)", () => {
     expect(lines).toEqual([
       ["info", "auth.request_code_refused"],
       ["warn", "auth.request_code_refused"],
+    ]);
+  });
+
+  it("a stale session after a database reset logs at info; an unexplained refresh failure at warn", async () => {
+    expect(staleSession({ status: 400, code: "refresh_token_not_found" })).toBe(true);
+    expect(staleSession({ status: 403, code: "session_not_found" })).toBe(true);
+    expect(staleSession({ status: 500, code: "unexpected_failure" })).toBe(false);
+    const lines: [LogLevel, string][] = [];
+    setLogSink((level, message) => void lines.push([level, message]));
+    const refresh = jest
+      .fn()
+      .mockResolvedValueOnce({ data: { session: null }, error: { status: 400, code: "refresh_token_not_found" } })
+      .mockResolvedValueOnce({ data: { session: null }, error: { status: 500, code: "unexpected_failure" } });
+    __setSupabaseForTest({ auth: { refreshSession: refresh } } as never);
+    await refreshSession();
+    await refreshSession();
+    expect(lines).toEqual([
+      ["info", "auth.refresh_failed"],
+      ["warn", "auth.refresh_failed"],
     ]);
   });
 });

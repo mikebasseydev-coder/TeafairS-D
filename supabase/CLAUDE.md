@@ -35,7 +35,7 @@ the authority; this file is the working summary.
 | A8. Monvelo cover (GIT, stock cover, loss claims, declarations, insurer webhook, onboarding terms) | done (merged into local main) |
 | Admin provisioning and batch loads (`provision_tenant`, `upsert_tenant_skus`, `post_opening_stock`) | done (local) |
 | Monvelo (A6) §23: field scope and dashboard, TM oversight, partner codes and kinds, 200 m radius, pairing, 15:00 cutoff for next-day supply, owner codes by email | done (local) |
-| 4. Client offline queue | Spec B slice B5 built locally (2026-12-04): the queue in `src/shared/network/queue/`, team chat; tenant-scoped chat reads (migration `20261207120000`, pgTAP 091) |
+| 4. Client offline queue | Spec B slice B5 built locally (2026-12-04): the queue in `src/shared/network/queue/`, team chat; tenant-scoped chat reads (migration `20261207120000`, pgTAP 091); B5b: Deliveries and funding reads (migration `20261208120000`, pgTAP 092) and tenant-scoped realtime |
 
 Linked to remote project `vwmjyfjdwrohfizljxrq`. Per the 2026-10-15 push
 (GitHub `main` at `42dd15b`), the remote has the 29 migrations up to
@@ -699,6 +699,23 @@ JWT's tenant, after `assert_tenant_role(ZSM, TM, ASM, DSM, DSA)`:
 Neither returns a phone, an email or a profile id. Posting stays A4's
 `post_chat_message` (sent through the app's offline queue, so its
 idempotency key is made at enqueue and reused on every retry).
+
+### Deliveries and funding reads for the app (B5b, 2026-12-04)
+
+Migration `20261208120000_fulfilment_funding_reads_b5b`, pgTAP 092, local
+only. Two STABLE SECURITY DEFINER reads, `authenticated`:
+
+- `get_fulfilment_queue()`: LM, ZSM, TM, DSM (`assert_tenant_role`, the JWT
+  tenant). Paid web orders the caller may dispatch (A5
+  `fulfilment_can_dispatch`) and orders in transit they may deliver
+  (`fulfilment_delivery_path`), at most 50 each: reference, total, line
+  count, code sent, resends today, a live lock, the ZSM lock, and whether
+  tracking is set. Never a buyer contact, the code, its hash or the tracking
+  text.
+- `get_monvelo_agent_claims()`: an ACTIVE member of an ACTIVE agent (42501
+  otherwise, tenant staff included): that agent's live CLAIMED financings
+  (reference, brand, principal, supply date, expiry, `fundable`). Never the
+  shop. Funding stays `monvelo-fund`, a fresh key per attempt.
 
 ### Admin provisioning and batch loads (2026-11-27)
 

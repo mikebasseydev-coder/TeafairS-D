@@ -123,6 +123,13 @@ function Gallery({ theme, onTheme }: { theme: ThemeName; onTheme: (t: ThemeName)
         </View>
       </Section>
 
+      <Section title="Delivery and funding previews" testID="delivery-previews">
+        <View style={{ gap: 8 }}>
+          <Button label="Deliveries" variant="secondary" onPress={() => router.push("/deliveries-preview")} testID="open-deliveries-preview" />
+          <Button label="Agent fundings" variant="secondary" onPress={() => router.push("/fundings-preview")} testID="open-fundings-preview" />
+        </View>
+      </Section>
+
       <Section title="Theme">
         <View className="flex-row flex-wrap" style={{ gap: 8 }}>
           {THEMES.map((t) => (

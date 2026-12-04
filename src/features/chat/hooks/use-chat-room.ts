@@ -1,11 +1,13 @@
-// One open room, live (B5): the thread read every 10 s while open (the
-// realtime client is B5b), the room's messages still in the offline queue,
+// One open room, live (B5): the thread read again on every realtime change
+// to the room (B5b; a 60 s poll is the fallback), the room's messages still
+// in the offline queue,
 // the draft, and the composer's actions. A message that lands makes the
 // thread read again, so its echo gives way to the server's copy. A read
 // receipt is queued once per newest message from someone else.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useClaims } from "@/features/auth";
 import { useLiveRead } from "@/shared/network/live-read";
+import { REALTIME_FALLBACK_POLL_MS, useRealtimeNudge } from "@/shared/network/use-realtime";
 import { discardQueued, retryQueued } from "@/shared/network/queue/engine";
 import { WAITING_ON_EARLIER } from "@/shared/network/queue/queue-model";
 import { selectEntries, useQueueStore } from "@/shared/network/queue/queue-store";
@@ -14,13 +16,15 @@ import { markRead, readThread, sendMessage } from "../services/chat-service";
 import { selectDraft, useChatStore, type OpenRoom } from "../store/chat-store";
 import type { ChatThreadViewProps, QueuedMessage } from "../screens/ChatThreadView";
 
-export const THREAD_POLL_MS = 10_000;
+export const THREAD_POLL_MS = REALTIME_FALLBACK_POLL_MS;
 
 export function useChatRoom(room: OpenRoom | null): Omit<ChatThreadViewProps, "onBack" | "testID"> {
   const { activeTenantId } = useClaims();
   const roomId = room?.id ?? null;
   const load = useCallback(() => readThread(roomId as string), [roomId]);
   const thread = useLiveRead(roomId && activeTenantId ? `chat-thread:${activeTenantId}:${roomId}` : null, load, THREAD_POLL_MS);
+  // B5b: a message posted, hidden or edited in this room reads the thread again
+  useRealtimeNudge(roomId ? { table: "chat_messages", tenantId: activeTenantId ?? null, filter: { column: "channel_id", value: roomId } } : null, thread.refresh);
   const entries = useQueueStore(selectEntries);
   const draft = useChatStore(selectDraft(roomId));
   const setDraft = useChatStore((s) => s.setDraft);

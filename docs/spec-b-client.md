@@ -975,6 +975,7 @@ System functions (never a client): `auth-verify-claims`, `send-auth-email`,
 | tenant tickets (A7) | `open_tenant_ticket`, `reply_tenant_ticket`, `claim_tenant_ticket`, `release_tenant_ticket`, `assign_tenant_ticket`, `update_tenant_ticket_status` | TENANT_ADMIN, CSM, `MONVELO_OPERATOR` | Web |
 | chat (A4) | `list_my_chat_channels`, `get_or_create_direct_channel`, `post_chat_message`, `mark_chat_read`, `hide_chat_message` | staff; ZSM moderates | App |
 | chat (B5) | `get_chat_inbox`, `get_chat_thread` | ZSM, TM, ASM, DSM, DSA: the rooms and a room's newest messages in the active tenant only (`my_chat_channel_ids` spans every tenant), names never contacts; the app reads chat only through these | App |
+| fulfilment and funding (B5b) | `get_fulfilment_queue`, `get_monvelo_agent_claims` | `get_fulfilment_queue`: LM, ZSM, TM, DSM in the active tenant: paid web orders they may dispatch (A5 `fulfilment_can_dispatch`) and orders in transit they may deliver (`fulfilment_delivery_path`), by TF- reference, total and code state, never a buyer contact, the code or the tracking text; `get_monvelo_agent_claims`: an ACTIVE member of an ACTIVE agent: that agent's live claims (reference, brand, principal, supply date, expiry, `fundable`), never the shop; both read live and uncached | App |
 | monvelo, field activation (ZSA scope, ASA scope) | `get_monvelo_field_dashboard`, `monvelo_field_partners_near`, `pair_monvelo_shop_agent`, `unpair_monvelo_shop_agent`, `nominate_monvelo_agent`, `close_monvelo_nomination`, `request_monvelo_financing`, `cancel_monvelo_financing`, `list_monvelo_claim_holds`, `get_monvelo_claim_hold`, `decide_monvelo_claim_hold`, `get_lender_reconciliation_summary`, `report_monvelo_loss` | ZSA, ASA (see the notes below); `report_monvelo_loss` also the LM or CSM for GIT; never ASM | App |
 | monvelo, TM (TM scope) | `get_monvelo_tm_oversight`, `get_monvelo_portfolio`, `set_monvelo_supply_day`, `approve_monvelo_financing`, `request_monvelo_financing`, `cancel_monvelo_financing` | the territory's TM | App |
 | monvelo, agent members | `pledge_monvelo_funds`, `monvelo_supply_days_near`, `monvelo_open_offers`, `get_monvelo_offer_cover`, `claim_monvelo_financing`, `get_monvelo_agent_exposure`, `get_lender_reconciliation_summary`, `accept_monvelo_agent_terms` | ACTIVE members of the agent (liquidity partners for pledges, so for everything that follows) | App |
@@ -1305,6 +1306,45 @@ both itself.
   every badge's words inside its pill); `pnpm test:deps` refuses `import()`,
   `React.lazy` and any `app.json` without `asyncRoutes: false`, so every
   screen is in the one eagerly loaded bundle on web and native.
+
+**B5b rulings (user, 2026-12-04), as built.**
+
+- **Spec B §8 stands.** Only `order-dispatch` is queued (no secret: its key
+  is made at enqueue and reused on every resend, and a replay sends the buyer
+  nothing). `order-delivery-confirm`, `order-delivery-pin` and `monvelo-fund`
+  go through the same shared write path online only, with a fresh key per
+  attempt; offline their buttons are off and say why. A wrong code is the
+  gateway's 422 (`WRONG_PIN`, `LOCKED`) in its own words, and the code field
+  is cleared: the next try is a new request. `MONVELO_CHECKOUT_LOST` says
+  "tap Fund again", which starts a new funding with a new key.
+- **Minimal screens.** The `fulfilment` feature (stateless: a live read, a
+  typed code held in screen memory only) fills the LM's Dispatch and
+  Deliveries tabs; the ZSM, TM and DSM, whose bars already hold five tabs,
+  open the same screen from a **Deliveries** button on Home (`/fulfilment`).
+  The agent's Fundings tab lists its live claims with **Fund**, which opens
+  Paystack's bank-transfer page (`Linking`, https only, or http on a local
+  stack) and keeps it in screen memory, so a second tap reopens it instead
+  of starting another funding. Reads: `get_fulfilment_queue` and
+  `get_monvelo_agent_claims` (migration `20261208120000`, pgTAP 092).
+- **Photo proof waits.** `order-delivery-photo` needs `expo-image-picker`, a
+  new native package and a rebuild; it is not in B5b.
+- **Realtime: chat and tickets.** `src/shared/network/realtime.ts`
+  subscribes to the four published tables with a server filter
+  (`channel_id`, `ticket_id` or `tenant_id`), refuses another tenant's
+  filter, drops any row whose `tenant_id` is not the active tenant, and is
+  closed by the `tenant` and `session` resets. An event is a nudge to read
+  again through the tenant-scoped reads, never shown as it is. Chat uses it
+  (a room by `channel_id`, the rooms list by `chat_channels.tenant_id`), and
+  its polls became a 60 s fallback. Tickets have no screen yet: the layer is
+  ready for Spec C.
+- **The sign-in "banner".** The bar with the amber "!" circle is React
+  Native's development LogBox notice, not an app screen: its grey button
+  background did not paint on the Redmi (likely NativeWind's `Pressable`
+  wrapper and LogBox's style function), leaving its white text on its white
+  container. Release builds never show it. The app's own warnings no longer
+  raise it (`LogBox.ignoreLogs(["[warn] "])` in the root layout, dev only;
+  they still print in the Metro terminal), and a stale session after a
+  database reset is logged at info, not warn.
 
 **B4d rulings (user, 2026-12-04):** the buyer home is for RETAIL_SHOP_OWNER,
 and for a POS_AGENT only while they own a registered shop

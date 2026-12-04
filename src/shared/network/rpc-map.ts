@@ -43,6 +43,9 @@ export const APP_RPCS = [
   // chat (B5): the reads, kept to the active tenant
   "get_chat_inbox",
   "get_chat_thread",
+  // B5b: the Deliveries tab (A5 fulfilment) and the agent's Fundings tab
+  "get_fulfilment_queue",
+  "get_monvelo_agent_claims",
   // monvelo, field activation (ZSA, ASA)
   "get_monvelo_field_dashboard",
   "monvelo_field_partners_near",

@@ -3948,10 +3948,16 @@ isOneToOne: false
 "get_field_manager_dashboard":
 { Args: { "p_bucket"?: string }; Returns: Json
                            },
+"get_fulfilment_queue":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_lender_reconciliation_summary":
 { Args: { "p_weeks"?: number }; Returns: {
               "agent_id": string,"agent_name": string,"capital_funded": number,"closed_by_claim_amount": number,"late_charge_waived": number,"mv_references": (string)[],"outstanding": number,"rebates_owed": number,"rebates_paid": number,"refunded": number,"repaid": number,"week_start": string
             }[]
+                           },
+"get_monvelo_agent_claims":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_monvelo_agent_exposure":
 { Args: { "p_agent_id"?: string }; Returns: {

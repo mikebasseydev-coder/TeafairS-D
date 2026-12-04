@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { selectAttention, selectPending, useQueueStatusStore } from "@/shared/network/queue/queue-status-store";
 import { useClaims } from "@/features/auth";
 import { useLiveRead } from "@/shared/network/live-read";
+import { REALTIME_FALLBACK_POLL_MS, useRealtimeNudge } from "@/shared/network/use-realtime";
 import { EmptyState, ListDetail, SkeletonList, isTwoPane, useNow } from "@/shared/ui";
 import { useChatBinding } from "../hooks/use-chat-binding";
 import { useChatRoom } from "../hooks/use-chat-room";
@@ -15,7 +16,8 @@ import { useChatStore, type OpenRoom } from "../store/chat-store";
 import { ChatInboxView } from "./ChatInboxView";
 import { ChatThreadView, type ChatThreadViewProps } from "./ChatThreadView";
 
-export const INBOX_POLL_MS = 15_000;
+// B5b: realtime changes to the tenant's rooms read the list again; the poll is the fallback
+export const INBOX_POLL_MS = REALTIME_FALLBACK_POLL_MS;
 
 /** Today in Lagos (UTC+1, no daylight saving). */
 const lagosDay = (now: number) => new Date(now + 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -32,6 +34,8 @@ export function ChatTabScreen({ onOpenRoom, testID = "tab-chat" }: { onOpenRoom:
   useChatBinding();
   const { activeTenantId } = useClaims();
   const inbox = useLiveRead(activeTenantId ? `chat-inbox:${activeTenantId}` : null, readInbox, INBOX_POLL_MS);
+  // every post updates its room's chat_channels row (A4), so one tenant-wide subscription keeps unread counts live
+  useRealtimeNudge({ table: "chat_channels", tenantId: activeTenantId ?? null }, inbox.refresh);
   const open = useChatStore((s) => s.open);
   const setOpen = useChatStore((s) => s.setOpen);
   const { width } = useWindowDimensions();

@@ -339,3 +339,98 @@ export async function fillRoom(roomId: string, senderId: string, n: number, tena
     await db.end();
   }
 }
+
+/**
+ * B5b: the Vault `gateway_secret` the A5 dispatch and resend RPCs demand
+ * (R16), equal to the functions' GATEWAY_SECRET. `db reset` wipes Vault, so
+ * the test makes it from the app env file; the value is never printed.
+ */
+export async function ensureGatewaySecret(): Promise<void> {
+  const { readFileSync } = await import("node:fs");
+  const line = readFileSync("supabase/functions/.env.app.local", "utf8")
+    .split(/\r?\n/)
+    .find((l) => /^\s*GATEWAY_SECRET\s*=/.test(l));
+  const value = line?.split("=").slice(1).join("=").trim().replace(/^"|"$/g, "");
+  if (!value) throw new Error("supabase/functions/.env.app.local has no GATEWAY_SECRET");
+  const db = sql();
+  try {
+    const [row] = await db<{ id: string }[]>`select id from vault.secrets where name = 'gateway_secret'`;
+    if (row) await db`select vault.update_secret(${row.id}::uuid, ${value})`;
+    else await db`select vault.create_secret(${value}, 'gateway_secret')`;
+  } finally {
+    await db.end();
+  }
+}
+
+/**
+ * B5b: two TEAFAIR web orders for an LM's Deliveries: one PAID with its stock
+ * reserved (to dispatch) and one IN_TRANSIT whose buyer code is `code` (to
+ * confirm). Their own warehouse and territory; the references are returned.
+ */
+export async function webOrdersForFulfilment(
+  lmId: string,
+  code = "4821",
+): Promise<{ paid: { id: string; ref: string }; transit: { id: string; ref: string } }> {
+  const territoryId = await testTerritory();
+  const db = sql();
+  const suffix = () => Array.from({ length: 6 }, () => "0123456789ABCDEFGHJKMNPQRSTVWXYZ"[Math.floor(Math.random() * 32)]).join("");
+  const paidRef = `TF-${suffix()}`;
+  const transitRef = `TF-${suffix()}`;
+  try {
+    return await db.begin(async (tx) => {
+      const [w] = await tx<{ id: string }[]>`
+        insert into public.warehouses (tenant_id, name, kind, territory_id)
+        values (${TEAFAIR_TENANT_ID}, ${"PW B5b " + randomUUID().slice(0, 8)}, 'REGIONAL', ${territoryId})
+        returning id`;
+      await tx`set local session_replication_role = replica`;
+      const orders = await tx<{ id: string; public_reference: string }[]>`
+        insert into public.orders (tenant_id, channel, teafair_agent_id, total_amount, status, payment_route, public_reference,
+                                   territory_id, fulfilment_warehouse_id, delivery_lga_id, policy_version_tag, policy_accepted_at, created_at)
+        values (${TEAFAIR_TENANT_ID}, 'ONLINE', ${lmId}, 5000, 'PAID', 'PAYSTACK_WEB', ${paidRef}, ${territoryId}, ${w.id},
+                md5('ng_lga:LA:Ikeja')::uuid, 'v2.0-food-cosmetics', now(), now() - interval '1 hour'),
+               (${TEAFAIR_TENANT_ID}, 'ONLINE', ${lmId}, 5000, 'IN_TRANSIT', 'PAYSTACK_WEB', ${transitRef}, ${territoryId}, ${w.id},
+                md5('ng_lga:LA:Ikeja')::uuid, 'v2.0-food-cosmetics', now(), now() - interval '3 hours')
+        returning id, public_reference`;
+      const paid = orders.find((o) => o.public_reference === paidRef)!;
+      const transit = orders.find((o) => o.public_reference === transitRef)!;
+      for (const o of [paid, transit]) {
+        await tx`insert into public.order_items (tenant_id, order_id, sku_code, qty, unit_price)
+                 values (${TEAFAIR_TENANT_ID}, ${o.id}, 'PURERIGIN-COCONUT-OIL-200ML', 1, 5000)`;
+        await tx`insert into public.order_contacts (order_id, tenant_id, territory_id, customer_name, customer_phone)
+                 values (${o.id}, ${TEAFAIR_TENANT_ID}, ${territoryId}, 'PW buyer', ${"+23480" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0")})`;
+        await tx`insert into public.payments (tenant_id, order_id, teafair_agent_id, amount, payment_status, paystack_reference)
+                 values (${TEAFAIR_TENANT_ID}, ${o.id}, ${lmId}, 5000, 'SUCCESS', ${"pw-b5b-" + randomUUID().slice(0, 12)})`;
+      }
+      await tx`insert into public.order_fulfilments (order_id, tenant_id, dispatched_by, delivery_pin_hash, pin_sent_at)
+               values (${transit.id}, ${TEAFAIR_TENANT_ID}, ${lmId}, extensions.crypt(${code}, extensions.gen_salt('bf', 10)), now() - interval '2 hours')`;
+      await tx`set local session_replication_role = origin`;
+      await tx`insert into public.inventory_batches (tenant_id, warehouse_id, sku_code, batch_number, quantity)
+               values (${TEAFAIR_TENANT_ID}, ${w.id}, 'PURERIGIN-COCONUT-OIL-200ML', ${"PW-" + randomUUID().slice(0, 8)}, 10)`;
+      await tx`select public.stock_reserve_order(o, null) from public.orders o where o.id = ${paid.id}`;
+      return { paid: { id: paid.id, ref: paidRef }, transit: { id: transit.id, ref: transitRef } };
+    });
+  } finally {
+    await db.end();
+  }
+}
+
+/** B5b: an order's status, for the Deliveries checks. */
+export async function orderStatus(orderId: string): Promise<string> {
+  const db = sql();
+  try {
+    const [o] = await db<{ status: string }[]>`select status from public.orders where id = ${orderId}`;
+    return o.status;
+  } finally {
+    await db.end();
+  }
+}
+
+/** B5b: a message posted into a room by someone else, as the database would store it. */
+export async function postAs(roomId: string, senderId: string, body: string, tenantId = TEAFAIR_TENANT_ID): Promise<void> {
+  const db = sql();
+  try {
+    await db`insert into public.chat_messages (tenant_id, channel_id, sender_id, body) values (${tenantId}, ${roomId}, ${senderId}, ${body})`;
+  } finally {
+    await db.end();
+  }
+}
