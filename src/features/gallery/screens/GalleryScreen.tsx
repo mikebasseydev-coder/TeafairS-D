@@ -116,6 +116,13 @@ function Gallery({ theme, onTheme }: { theme: ThemeName; onTheme: (t: ThemeName)
         </View>
       </Section>
 
+      <Section title="Queue and chat previews" testID="queue-previews">
+        <View style={{ gap: 8 }}>
+          <Button label="Offline queue" variant="secondary" onPress={() => router.push("/queue-preview")} testID="open-queue-preview" />
+          <Button label="Team chat" variant="secondary" onPress={() => router.push("/chat-preview")} testID="open-chat-preview" />
+        </View>
+      </Section>
+
       <Section title="Theme">
         <View className="flex-row flex-wrap" style={{ gap: 8 }}>
           {THEMES.map((t) => (

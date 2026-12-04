@@ -1,5 +1,5 @@
 import { ACTIVE_FIXTURE, EMPTY_RESTOCK_FIXTURE, RESTOCK_FIXTURE } from "../fixtures";
-import { day, naira, qty, readAgo, updatedAgo } from "../format";
+import { day, naira, qty, readAgo, updatedAgo } from "@/shared/format";
 import { parseActive, parseRestock } from "./restock-reply";
 
 describe("parseActive (B4d)", () => {

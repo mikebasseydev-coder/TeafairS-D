@@ -266,3 +266,63 @@ export async function shopWithOrders(ownerId: string, territoryId: string): Prom
     await db.end();
   }
 }
+
+/**
+ * B5: a territory of its own in the Playwright zone, so its chat room (made
+ * by the territories trigger) holds only this test's messages. Returns the
+ * territory and its room.
+ */
+export async function chatTerritory(label: string, tenantId = TEAFAIR_TENANT_ID): Promise<{ territoryId: string; roomId: string; title: string }> {
+  await testTerritory(tenantId); // makes the zone
+  const db = sql();
+  try {
+    const name = `PW ${label} ${randomUUID().slice(0, 6)}`;
+    const [t] = await db<{ id: string }[]>`
+      insert into public.territories (tenant_id, zone_id, territory_name)
+      select ${tenantId}, z.id, ${name} from public.zones z where z.tenant_id = ${tenantId} and z.state_code = 'AB'
+      returning id`;
+    const [room] = await db<{ id: string }[]>`
+      select id from public.chat_channels where tenant_id = ${tenantId} and channel_type = 'TERRITORY' and territory_id = ${t.id}`;
+    return { territoryId: t.id, roomId: room.id, title: `${name} territory` };
+  } finally {
+    await db.end();
+  }
+}
+
+/**
+ * B5: a direct room between `profileId` and a DSA colleague whose membership
+ * then ended, so posting there is the database's own P0001 "this person is
+ * no longer available".
+ */
+export async function directRoomWithLeaver(profileId: string, territoryId: string, reportsTo: string): Promise<{ roomId: string; title: string }> {
+  const other = await createPerson("b5-leaver");
+  const title = `Leaver ${randomUUID().slice(0, 6)}`;
+  const db = sql();
+  try {
+    await db`update public.profiles set full_name = ${title} where id = ${other.id}`;
+    const [tu] = await db<{ id: string }[]>`
+      insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status, reports_to_id, territory_id)
+      values (${TEAFAIR_TENANT_ID}, ${other.id}, 'DSA', true, 'ACTIVE', ${reportsTo}, ${territoryId})
+      returning id`;
+    const [low, high] = [profileId, other.id].sort();
+    const [room] = await db<{ id: string }[]>`
+      insert into public.chat_channels (tenant_id, channel_type, direct_low_id, direct_high_id)
+      values (${TEAFAIR_TENANT_ID}, 'DIRECT', ${low}, ${high})
+      returning id`;
+    await db`update public.tenant_users set status = 'DISABLED' where id = ${tu.id}`;
+    return { roomId: room.id, title };
+  } finally {
+    await db.end();
+  }
+}
+
+/** B5: the messages in a room with this body, read as postgres. */
+export async function messagesWithBody(roomId: string, body: string): Promise<number> {
+  const db = sql();
+  try {
+    const [r] = await db<{ n: number }[]>`select count(*)::int as n from public.chat_messages where channel_id = ${roomId} and body = ${body}`;
+    return r.n;
+  } finally {
+    await db.end();
+  }
+}

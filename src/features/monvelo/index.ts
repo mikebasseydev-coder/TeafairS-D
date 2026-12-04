@@ -1,6 +1,10 @@
 // The monvelo feature's public surface (A6 §15: it shares no store or service
 // outside shared, auth and tenant). B4b adds the live dashboards; the
 // workflow screens arrive with Spec C/D.
+// Stateless: Monvelo figures are money and exposure, read live and never
+// cached on the device (B4b ruling); each screen holds its read in component
+// memory, and the period choice is screen state. The workflow screens (Spec
+// C/D) bring a store when they bring client state.
 export { FinancingStatus, financingTone, financingLabel } from "./components/financing-tone";
 export { MonveloTabScreen, MONVELO_DASHBOARD_ROLES } from "./dashboards/MonveloTabScreen";
 export { MonveloPreviewScreen } from "./dashboards/MonveloPreviewScreen";

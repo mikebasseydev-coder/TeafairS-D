@@ -10,7 +10,7 @@
     "ios": { "supportsTablet": true, "bundleIdentifier": "com.teafair.rtm" },
     "android": { "package": "com.teafair.rtm", "edgeToEdgeEnabled": true },
     "web": { "bundler": "metro", "output": "single" },
-    "plugins": ["expo-router", "expo-status-bar", "expo-secure-store"],
+    "plugins": [["expo-router", { "asyncRoutes": false }], "expo-status-bar", "expo-secure-store"],
     "experiments": { "typedRoutes": false }
   }
 }

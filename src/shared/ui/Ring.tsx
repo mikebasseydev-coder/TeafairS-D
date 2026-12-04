@@ -3,7 +3,7 @@
 // carries the meaning; the ring is never the only signal.
 import { View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
-import { useTheme } from "@/shared/ui";
+import { useTheme } from "./theme";
 
 export function Ring({ value, size = 56, stroke = 6, label }: { value: number; size?: number; stroke?: number; label: string }) {
   const { colors } = useTheme();

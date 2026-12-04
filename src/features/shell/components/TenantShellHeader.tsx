@@ -9,7 +9,7 @@ import { TenantSwitcherSheet } from "./TenantSwitcherSheet";
 
 type Open = "switch" | "account" | null;
 
-export function TenantShellHeader({ onChangePin }: { onChangePin: () => void }) {
+export function TenantShellHeader({ onChangePin, onOpenQueue }: { onChangePin: () => void; onOpenQueue?: () => void }) {
   const membership = useActiveMembership();
   const canSwitch = useMemberships().length > 1;
   const pending = useQueueStatusStore(selectPending);
@@ -25,6 +25,7 @@ export function TenantShellHeader({ onChangePin }: { onChangePin: () => void }) 
         onAccount={() => setOpen("account")}
         pending={pending}
         attention={attention}
+        onOpenQueue={onOpenQueue}
       />
       <TenantSwitcherSheet visible={open === "switch"} onClose={close} />
       <AccountSheet visible={open === "account"} onClose={close} onChangePin={onChangePin} />

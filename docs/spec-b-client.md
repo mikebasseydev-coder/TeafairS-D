@@ -974,6 +974,7 @@ System functions (never a client): `auth-verify-claims`, `send-auth-email`,
 | support (A3/A5) | `claim_ticket`, `reply_ticket`, `update_ticket_status`, `set_ticket_priority`, `assign_ticket`, `redact_ticket_customer_data` | the ticket's handlers (A3) | App, Web |
 | tenant tickets (A7) | `open_tenant_ticket`, `reply_tenant_ticket`, `claim_tenant_ticket`, `release_tenant_ticket`, `assign_tenant_ticket`, `update_tenant_ticket_status` | TENANT_ADMIN, CSM, `MONVELO_OPERATOR` | Web |
 | chat (A4) | `list_my_chat_channels`, `get_or_create_direct_channel`, `post_chat_message`, `mark_chat_read`, `hide_chat_message` | staff; ZSM moderates | App |
+| chat (B5) | `get_chat_inbox`, `get_chat_thread` | ZSM, TM, ASM, DSM, DSA: the rooms and a room's newest messages in the active tenant only (`my_chat_channel_ids` spans every tenant), names never contacts; the app reads chat only through these | App |
 | monvelo, field activation (ZSA scope, ASA scope) | `get_monvelo_field_dashboard`, `monvelo_field_partners_near`, `pair_monvelo_shop_agent`, `unpair_monvelo_shop_agent`, `nominate_monvelo_agent`, `close_monvelo_nomination`, `request_monvelo_financing`, `cancel_monvelo_financing`, `list_monvelo_claim_holds`, `get_monvelo_claim_hold`, `decide_monvelo_claim_hold`, `get_lender_reconciliation_summary`, `report_monvelo_loss` | ZSA, ASA (see the notes below); `report_monvelo_loss` also the LM or CSM for GIT; never ASM | App |
 | monvelo, TM (TM scope) | `get_monvelo_tm_oversight`, `get_monvelo_portfolio`, `set_monvelo_supply_day`, `approve_monvelo_financing`, `request_monvelo_financing`, `cancel_monvelo_financing` | the territory's TM | App |
 | monvelo, agent members | `pledge_monvelo_funds`, `monvelo_supply_days_near`, `monvelo_open_offers`, `get_monvelo_offer_cover`, `claim_monvelo_financing`, `get_monvelo_agent_exposure`, `get_lender_reconciliation_summary`, `accept_monvelo_agent_terms` | ACTIVE members of the agent (liquidity partners for pledges, so for everything that follows) | App |
@@ -1219,7 +1220,8 @@ before it closes.
 | **B2** Auth and onboarding | email OTP screens, invitation list (accept/decline), PIN set and change | an invited user signs in with a code, accepts, and lands on the PIN gate; a weak PIN (`7777`, `1234`, `6543`) is refused before sending; a wrong current PIN shows the attempts left; a decline leaves "No access yet"; an unknown email sees the access message |
 | **B3** Tenancy and shells | tenant switcher, every shell of §10, the header | a user with two memberships switches and the previous tenant's lists are gone; each role lands on its shell; tablet shows two columns where the shell has a list and a detail; the switch is refused while the queue holds entries |
 | **B4a** Field-manager dashboard (approved by the user 2026-12-03) | `get_field_manager_dashboard` and `assert_live_membership` (migration `20261203120000`, pgTAP 087); the `dashboard-read` gateway with the 60 s Redis cache; invalidation after `order-dispatch`, `order-delivery-confirm`, `process-payment` and `web-checkout` succeed; the live home for ZSM, TM, ASM and DSA and the read-only summary for CSM and TENANT_ADMIN; the tenant switcher as separate buttons | each role's home shows its seven tiles with "Updated Xs ago"; a tile whose key is missing shows its own error while its neighbours render; offline the tiles say "Unavailable offline"; the period buttons refetch; the read-only summary has no actions |
-| **B5** Queue, A5 and realtime | the queue and Needs attention; the fulfilment wrappers (`order-dispatch`, `order-delivery-pin`, `order-delivery-photo`, `order-delivery-confirm`); the Monvelo funding wrapper (`monvelo-fund`, `MONVELO_CHECKOUT_LOST`); the realtime client | offline (context set offline) a chat post queues, then lands once with the same key when back online; a `P0001` lands in Needs attention with the database copy; a dependent entry waits for its parent; a wrong delivery code shows 422 copy and the next entry uses a new key; a chat message from a second user appears live; after a tenant switch no event from the old tenant arrives |
+| **B5** Queue and team chat (go-ahead 2026-12-04) | the queue engine and its MMKV store in `src/shared/network/queue/` (`queue-model`, `registry`, `queue-store`, `engine`, `use-offline-queue`); `get_chat_inbox` and `get_chat_thread` (migration `20261207120000`, pgTAP 091: the active tenant only); the `queue` feature (Needs attention at `/queue`, opened from the header's queue button and the B4c "Waiting to send" tile); the `chat` feature (rooms, a room, the composer through the queue; `/chat-room` on a phone); gallery "Queue and chat previews" (`/queue-preview`, `/chat-preview`); `scripts/check-deps.mjs` (`pnpm test:deps`) | offline (context set offline) a chat post queues, then lands once with the same key when back online, also through a transient 503; a `P0001` lands in Needs attention with the database copy; a dependent entry waits for its parent, and one written behind a refused entry needs attention at once; discard lets the next go; the header counts what waits and clears when it lands; at 360 dp nothing is cut |
+| **B5b** A5 and realtime | the fulfilment wrappers (`order-dispatch`, `order-delivery-pin`, `order-delivery-photo`, `order-delivery-confirm`); the Monvelo funding wrapper (`monvelo-fund`, `MONVELO_CHECKOUT_LOST`); the realtime client | a wrong delivery code shows 422 copy and the next entry uses a new key; a chat message from a second user appears live; after a tenant switch no event from the old tenant arrives |
 
 | **B4b** Monvelo credit and exposure (go-ahead 2026-12-03) | `get_monvelo_portfolio` (migration `20261204120000`, pgTAP 088); the live, uncached Monvelo tab for ZSA/ASA (`get_monvelo_field_dashboard`), TM (`get_monvelo_portfolio` + `get_monvelo_tm_oversight`) and CSM / TENANT_ADMIN (`get_monvelo_portfolio`, a second read-only tab); the B4b gallery samples | each view reads live with no cache; offline every tile says "Unavailable offline" with no figure, and it reads again when back; the period buttons refetch; no lender, shop or contact is shown |
 | **B4c** Field agent Today (go-ahead 2026-12-04) | `get_field_agent_today` (migration `20261205120000`, pgTAP 089); the ZSA/ASA Today tab: today's route (stops checked in), trade orders placed today, shops covered, Monvelo's holds tile (composed in `src/app`, the field feature imports no other domain), "Waiting to send" from the device's queue counts; `useLiveRead` moved to `src/shared/network/`; the B4c gallery samples (`/field-preview`) | the day reads live with no cache; offline every server tile says "Unavailable offline" while the queue still counts; a tile whose slice is missing fails alone; no route today is an answer, not an error; no shop, owner, phone or buyer is shown; at 360 dp nothing is cut |
@@ -1241,6 +1243,42 @@ passwordless sign-in is only for third-party shop owners and POS owners
 means password sign-in for staff; it is open, for its own decision and
 slice. Shops carry no area, so an ASA's "Shops covered" is their area's
 territory, and the tile says so.
+
+**B5 rulings (user, 2026-12-04):**
+
+- **Scope.** B5 is the queue and team chat: the engine, Needs attention,
+  live counts in the header and in B4c's "Waiting to send", and a minimal
+  chat so a real write goes through the queue. The A5 fulfilment wrappers,
+  `monvelo-fund` and realtime move to **B5b**, on their own go-ahead.
+- **Feature imports.** A feature may import only the barrels of the three
+  core features, `auth`, `tenant` and `shell`. No domain feature (field,
+  restock, monvelo, chat, queue, dashboard, gallery …) imports another, and
+  no feature reaches into another's internals. Routes in `src/app` compose
+  features. `src/shared` never imports a feature.
+- **The queue lives in shared.** The engine and its persisted entries are
+  `src/shared/network/queue/` (§8), since every feature enqueues; the
+  `queue` feature holds the Needs attention screen and its own small store
+  for screen state (which discard is being confirmed).
+- **Stores keep the `store/` folder** (`src/features/<f>/store/<name>-store.ts`,
+  §5.1). A feature with no store says why in a `// Stateless: <reason>` line
+  in its `index.ts`: field, restock, monvelo and gallery do.
+- **Shared UI.** Reusable pieces live in `src/shared/ui/`: the tile parts
+  (`TileCaption`, `TileFigure`, `TileRow`, `TileListRow`, `ShareBar`),
+  `Ring`, `AreaTrend`, `IconDisc`, `useNow`; the formatters in
+  `src/shared/format.ts`.
+- **`pnpm test:deps`** (`scripts/check-deps.mjs`, the TypeScript compiler
+  API, no new dependency) fails on a runtime import cycle, a cross-feature
+  import against the rule above, one component name declared in two
+  features, an orphan file under `src/` (Expo Router routes, tests and
+  `.d.ts` aside), and a feature with neither a store nor a `Stateless:`
+  line. It joins typecheck, lint and the unit tests on every slice.
+- **Chat reads are tenant-scoped.** A4's `my_chat_channel_ids()` spans every
+  tenant the person belongs to, so the app reads chat only through
+  `get_chat_inbox` and `get_chat_thread`, which keep to the JWT's tenant and
+  return names, never contacts. Posting is A4's `post_chat_message`, queued.
+- **The web export is one bundle** (`expo-router` `asyncRoutes: false`), as
+  the native build already is, so a screen opened offline never needs a
+  chunk from the network.
 
 **B4d rulings (user, 2026-12-04):** the buyer home is for RETAIL_SHOP_OWNER,
 and for a POS_AGENT only while they own a registered shop

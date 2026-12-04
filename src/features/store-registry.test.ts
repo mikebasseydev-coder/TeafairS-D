@@ -4,15 +4,17 @@ import "@/features/auth";
 import "@/features/tenant";
 import "@/features/shell";
 import "@/features/dashboard";
-import "@/shared";
+import "@/features/chat";
+import "@/features/queue";
+import "@/shared/network/queue/queue-store";
 
-describe("the reset registry knows every B2 and B3 store", () => {
+describe("the reset registry knows every store with state (B2 to B5)", () => {
   it("session scope", () => {
     expect(registeredResets("session")).toEqual(
       expect.arrayContaining(["auth.session", "tier3.auth.otp", "tenant.tenant", "tenant.invitations", "tier3.tenant.pin-entry", "shell.prefs"]),
     );
   });
   it("tenant scope", () => {
-    expect(registeredResets("tenant")).toEqual(expect.arrayContaining(["tenant.pin-status", "tier3.tenant.pin-entry", "tier3.auth.otp", "shell.nav", "network.queue-status", "dashboard.home"]));
+    expect(registeredResets("tenant")).toEqual(expect.arrayContaining(["tenant.pin-status", "tier3.tenant.pin-entry", "tier3.auth.otp", "shell.nav", "network.queue-status", "dashboard.home", "network.queue", "chat.composer", "queue.attention"]));
   });
 });

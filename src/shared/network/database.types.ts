@@ -3936,6 +3936,12 @@ isOneToOne: false
 "get_buyer_restock":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"get_chat_inbox":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_chat_thread":
+{ Args: { "p_channel_id": string,"p_limit"?: number }; Returns: Json
+                           },
 "get_field_agent_today":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },

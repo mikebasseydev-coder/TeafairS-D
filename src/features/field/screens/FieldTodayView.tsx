@@ -2,13 +2,13 @@
 // takes a live read (or a gallery sample shaped like one), the device's queue
 // counts and Monvelo's holds tile, and draws Bento tiles that own their state.
 // Counts only: no shop, owner, phone or buyer appears here (NDPA).
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 import { ScrollView, View } from "react-native";
 import type { LiveRead } from "@/shared/network/live-read";
 import { OFFLINE, tileState } from "@/shared/network/live-read";
 import type { SemanticTone } from "@/shared/tokens";
-import { Badge, BentoGrid, BentoTile, Text } from "@/shared/ui";
-import { count, naira, readAgo } from "../format";
+import { Badge, BentoGrid, BentoTile, Button, Text, TileCaption, TileFigure } from "@/shared/ui";
+import { count, naira, readAgo } from "@/shared/format";
 import { ROUTE_STATUS_WORDS, scopeWords, type TodayRoute, type TodayView } from "../services/today-reply";
 
 export type TodayRead = Pick<LiveRead<TodayView>, "view" | "error" | "loading" | "offline" | "receivedAt" | "refresh">;
@@ -19,41 +19,32 @@ const ROUTE_TONE: Record<keyof typeof ROUTE_STATUS_WORDS, SemanticTone> = {
   COMPLETED: "success",
 };
 
-const Caption = ({ children, testID }: { children: ReactNode; testID?: string }) => (
-  <Text variant="caption" color="muted" testID={testID}>
-    {children}
-  </Text>
-);
 
-const Figure = ({ value, testID }: { value: string; testID?: string }) => (
-  <Text variant="display" tabular testID={testID}>
-    {value}
-  </Text>
-);
 
 function RouteBody({ route }: { route: TodayRoute }) {
-  if (!route.assigned) return <Caption>No route is planned for you today.</Caption>;
+  if (!route.assigned) return <TileCaption>No route is planned for you today.</TileCaption>;
   return (
     <View style={{ gap: 8 }}>
       <View className="flex-row flex-wrap items-center" style={{ gap: 8 }}>
-        <Figure value={`${count(route.visited)} of ${count(route.stops)}`} testID="route-progress" />
+        <TileFigure value={`${count(route.visited)} of ${count(route.stops)}`} testID="route-progress" />
         <Badge tone={ROUTE_TONE[route.status]} label={ROUTE_STATUS_WORDS[route.status]} testID="route-status" />
       </View>
-      <Caption>stops checked in, inside each stop&apos;s geofence</Caption>
+      <TileCaption>stops checked in, inside each stop&apos;s geofence</TileCaption>
     </View>
   );
 }
 
 /** "Waiting to send": the device's own queue, so it reads offline too. */
-export function QueueTile({ pending, attention }: { pending: number; attention: number }) {
+export function QueueTile({ pending, attention, onOpen }: { pending: number; attention: number; onOpen?: () => void }) {
   return (
     <BentoTile title="Waiting to send" span="1x1" state={{ status: "ready" }} testID="tile-queue">
-      <Figure value={count(pending)} testID="queue-pending" />
+      <TileFigure value={count(pending)} testID="queue-pending" />
       {attention > 0 ? (
         <Badge tone="danger" label={`${count(attention)} need${attention === 1 ? "s" : ""} attention`} testID="queue-attention" />
       ) : (
-        <Caption>{pending > 0 ? "saved on this phone, sent when online" : "everything is sent"}</Caption>
+        <TileCaption>{pending > 0 ? "saved on this phone, sent when online" : "everything is sent"}</TileCaption>
       )}
+      {onOpen && pending + attention > 0 ? <Button variant="secondary" label="See what's waiting" onPress={onOpen} testID="queue-open" /> : null}
     </BentoTile>
   );
 }
@@ -64,10 +55,12 @@ export type FieldTodayViewProps = {
   /** Monvelo's holds tile, composed by the route (src/app), placed in this grid. */
   holds: ReactElement;
   queue: { pending: number; attention: number };
+  /** Opens Needs attention (B5); the route pushes /queue. */
+  onOpenQueue?: () => void;
   testID?: string;
 };
 
-export function FieldTodayView({ read, now, holds, queue, testID = "field-today" }: FieldTodayViewProps) {
+export function FieldTodayView({ read, now, holds, queue, onOpenQueue, testID = "field-today" }: FieldTodayViewProps) {
   const v = read.view;
   const s = <V,>(x: V | null | undefined) => tileState(read, x);
   const line = read.offline ? OFFLINE : read.receivedAt ? readAgo(read.receivedAt, now) : read.loading ? "Loading…" : "";
@@ -80,7 +73,7 @@ export function FieldTodayView({ read, now, holds, queue, testID = "field-today"
             <Text variant="heading" accessibilityRole="header">
               Today
             </Text>
-            <Caption testID="today-scope">{scopeWords(v?.scope ?? null)}</Caption>
+            <TileCaption testID="today-scope">{scopeWords(v?.scope ?? null)}</TileCaption>
           </View>
           <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
             <Text variant="caption" color="muted" testID="today-read">
@@ -103,21 +96,21 @@ export function FieldTodayView({ read, now, holds, queue, testID = "field-today"
           <BentoTile title="Orders today" span="1x1" state={s(v?.orders_today)} onRetry={read.refresh} testID="tile-orders-today">
             {v?.orders_today ? (
               <>
-                <Figure value={count(v.orders_today.count)} />
-                <Caption>{naira(v.orders_today.total)} booked</Caption>
+                <TileFigure value={count(v.orders_today.count)} />
+                <TileCaption>{naira(v.orders_today.total)} booked</TileCaption>
               </>
             ) : null}
           </BentoTile>
           <BentoTile title="Shops covered" span="1x1" state={s(v?.shops_covered)} onRetry={read.refresh} testID="tile-shops-covered">
             {v?.shops_covered ? (
               <>
-                <Figure value={count(v.shops_covered.count)} />
-                <Caption>in your {v.shops_covered.in}</Caption>
+                <TileFigure value={count(v.shops_covered.count)} />
+                <TileCaption>in your {v.shops_covered.in}</TileCaption>
               </>
             ) : null}
           </BentoTile>
           {holds}
-          <QueueTile pending={queue.pending} attention={queue.attention} />
+          <QueueTile pending={queue.pending} attention={queue.attention} onOpen={onOpenQueue} />
         </BentoGrid>
       </View>
     </ScrollView>

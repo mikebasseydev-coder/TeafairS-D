@@ -21,3 +21,8 @@ export { ChoiceButtons, CHOICE_GAP, type ChoiceButtonsProps, type ChoiceOption }
 export { ListDetail, isTwoPane, TWO_PANE_MIN_WIDTH, type ListDetailProps } from "./ListDetail";
 export { webData } from "./web-data";
 export { LIST_ROW_HEIGHT, BENTO_GAP, BENTO_ROW_HEIGHT, bentoColumns, skeletonRowCount } from "./sizes";
+export { TileCaption, TileFigure, TileRow, TileListRow, ShareBar, type TileFigureProps, type TileListRowProps, type ShareBarProps } from "./TileParts";
+export { Ring } from "./Ring";
+export { AreaTrend, TrendLegend, smoothPath } from "./AreaTrend";
+export { IconDisc, type GlyphName } from "./Glyph";
+export { useNow } from "./use-now";

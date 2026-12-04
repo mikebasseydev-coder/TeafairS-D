@@ -6,8 +6,8 @@
 import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { ROLE_LABEL } from "@/features/tenant";
-import { Badge, BentoGrid, BentoTile, Card, ChoiceButtons, EmptyState, ListRow, Text, useTheme } from "@/shared/ui";
-import { count, dayLabel, naira, percentFromBps, readAgo } from "../common/format";
+import { Badge, BentoGrid, BentoTile, Card, ChoiceButtons, EmptyState, ListRow, ShareBar, Text, TileCaption, TileFigure, TileRow } from "@/shared/ui";
+import { count, dayLabel, naira, percentFromBps, readAgo } from "@/shared/format";
 import { OFFLINE, isMonveloOff, tileState, type LiveRead } from "../common/live-read";
 import { STATUS_WORDS, openPipeline, type FieldView, type OversightView, type PortfolioView } from "../common/replies";
 
@@ -20,56 +20,12 @@ export type MonveloPeriod = (typeof MONVELO_PERIODS)[number]["key"];
 
 type Read<T> = Pick<LiveRead<T>, "view" | "error" | "loading" | "offline" | "receivedAt" | "refresh">;
 
-// Words wrap on as many lines as they take, never an ellipsis (Redmi 14C,
-// 360 dp, 2026-12-03); the Bento row grows to fit them.
-const Caption = ({ children, testID }: { children: ReactNode; testID?: string }) => (
-  <Text variant="caption" color="muted" testID={testID}>
-    {children}
-  </Text>
-);
 
-const Figure = ({ value }: { value: string }) => (
-  <Text variant="display" tabular numberOfLines={1} adjustsFontSizeToFit>
-    {value}
-  </Text>
-);
 
-/** One line of a tile: words on the left (wrapping), the figure on the right, whole. */
-function Row({ label, value, testID }: { label: string; value: string; testID?: string }) {
-  return (
-    <View className="flex-row items-center justify-between" style={{ gap: 8, minHeight: 24 }} testID={testID}>
-      <Text variant="caption" color="muted" className="flex-1">
-        {label}
-      </Text>
-      <Text variant="label" tabular className="shrink-0">
-        {value}
-      </Text>
-    </View>
-  );
-}
 
-/** A share as a bar with its words beside it; never colour alone. */
-function ShareBar({ label, bps }: { label: string; bps: number }) {
-  const { colors } = useTheme();
-  return (
-    <View style={{ gap: 4 }} accessible accessibilityLabel={`${label}: ${percentFromBps(bps)} of the exposure`}>
-      <View className="flex-row justify-between" style={{ gap: 8 }}>
-        <Text variant="caption" color="muted" className="flex-1">
-          {label}
-        </Text>
-        <Text variant="caption" tabular className="shrink-0 font-semibold">
-          {percentFromBps(bps)}
-        </Text>
-      </View>
-      <View className="overflow-hidden rounded-full" style={{ height: 8, backgroundColor: colors.skeleton }}>
-        <View style={{ width: `${Math.min(100, bps / 100)}%`, height: 8, backgroundColor: colors.action }} />
-      </View>
-    </View>
-  );
-}
 
 /** Title, scope, the period buttons and the read line, shared by the three views. */
-function Header<T>({
+function MonveloHeader<T>({
   title,
   scope,
   read,
@@ -93,7 +49,7 @@ function Header<T>({
         <Text variant="heading" accessibilityRole="header">
           {title}
         </Text>
-        <Caption testID="monvelo-scope">{scope}</Caption>
+        <TileCaption testID="monvelo-scope">{scope}</TileCaption>
       </View>
       {period && onPeriod ? (
         <ChoiceButtons options={MONVELO_PERIODS} value={period} onChange={onPeriod} label="Period" testIDPrefix="period" />
@@ -130,22 +86,22 @@ function MonveloOff({ testID }: { testID: string }) {
 
 function PipelineRows({ rows }: { rows: NonNullable<PortfolioView["pipeline"]> }) {
   const open = openPipeline(rows);
-  if (!open.length) return <Caption>No open requests.</Caption>;
+  if (!open.length) return <TileCaption>No open requests.</TileCaption>;
   return (
     <View style={{ gap: 2 }}>
       {open.map((r) => (
-        <Row key={r.status} label={`${STATUS_WORDS[r.status] ?? r.status} · ${count(r.count)}`} value={naira(r.principal)} testID={`pipeline-${r.status}`} />
+        <TileRow key={r.status} label={`${STATUS_WORDS[r.status] ?? r.status} · ${count(r.count)}`} value={naira(r.principal)} testID={`pipeline-${r.status}`} />
       ))}
     </View>
   );
 }
 
 function PledgeRows({ rows }: { rows: NonNullable<PortfolioView["pledged"]> }) {
-  if (!rows.length) return <Caption>No pledges for today or the next supply day.</Caption>;
+  if (!rows.length) return <TileCaption>No pledges for today or the next supply day.</TileCaption>;
   return (
     <View style={{ gap: 2 }}>
       {rows.map((p) => (
-        <Row key={p.supply_date} label={`${dayLabel(p.supply_date)} · ${naira(p.remaining)} left`} value={naira(p.pledged)} />
+        <TileRow key={p.supply_date} label={`${dayLabel(p.supply_date)} · ${naira(p.remaining)} left`} value={naira(p.pledged)} />
       ))}
     </View>
   );
@@ -160,28 +116,28 @@ function PortfolioTiles({ read }: { read: Read<PortfolioView> }) {
       <BentoTile title="Open exposure" span="2x2" state={s(v?.exposure)} onRetry={read.refresh} testID="tile-exposure">
         {v?.exposure ? (
           <View style={{ gap: 8 }}>
-            <Figure value={naira(v.exposure.total)} />
-            <Caption>
+            <TileFigure fit value={naira(v.exposure.total)} />
+            <TileCaption>
               {count(v.exposure.financings)} financing{v.exposure.financings === 1 ? "" : "s"} carry exposure · refunds due count nothing
-            </Caption>
-            <Row label="Funded, awaiting delivery" value={naira(v.exposure.awaiting_delivery)} />
-            <Row label="Delivered, repayment due" value={naira(v.exposure.delivered)} />
+            </TileCaption>
+            <TileRow label="Funded, awaiting delivery" value={naira(v.exposure.awaiting_delivery)} />
+            <TileRow label="Delivered, repayment due" value={naira(v.exposure.delivered)} />
           </View>
         ) : null}
       </BentoTile>
       <BentoTile title="Overdue" span="1x1" state={s(v?.overdue)} onRetry={read.refresh} testID="tile-overdue">
         {v?.overdue ? (
           <>
-            <Figure value={count(v.overdue.count)} />
-            {v.overdue.count > 0 ? <Badge tone="warning" label={`${naira(v.overdue.outstanding)} owed`} /> : <Caption>nothing past due</Caption>}
+            <TileFigure fit value={count(v.overdue.count)} />
+            {v.overdue.count > 0 ? <Badge tone="warning" label={`${naira(v.overdue.outstanding)} owed`} /> : <TileCaption>nothing past due</TileCaption>}
           </>
         ) : null}
       </BentoTile>
       <BentoTile title="Refund due" span="1x1" state={s(v?.refund_due)} onRetry={read.refresh} testID="tile-refund">
         {v?.refund_due ? (
           <>
-            <Figure value={count(v.refund_due.count)} />
-            <Caption>{v.refund_due.count > 0 ? `${naira(v.refund_due.principal)} to return` : "none waiting"}</Caption>
+            <TileFigure fit value={count(v.refund_due.count)} />
+            <TileCaption>{v.refund_due.count > 0 ? `${naira(v.refund_due.principal)} to return` : "none waiting"}</TileCaption>
           </>
         ) : null}
       </BentoTile>
@@ -191,9 +147,9 @@ function PortfolioTiles({ read }: { read: Read<PortfolioView> }) {
       <BentoTile title="This period" span="2x1" state={s(v?.window)} onRetry={read.refresh} testID="tile-period">
         {v?.window ? (
           <View style={{ gap: 2 }}>
-            <Row label={`Raised · ${count(v.window.raised)}`} value={naira(v.window.raised_principal)} />
-            <Row label={`Repaid · ${count(v.window.repaid_on_time)} on time, ${count(v.window.repaid_late)} late`} value={naira(v.window.repaid_principal)} />
-            <Row label="Funded" value={count(v.window.funded)} />
+            <TileRow label={`Raised · ${count(v.window.raised)}`} value={naira(v.window.raised_principal)} />
+            <TileRow label={`Repaid · ${count(v.window.repaid_on_time)} on time, ${count(v.window.repaid_late)} late`} value={naira(v.window.repaid_principal)} />
+            <TileRow label="Funded" value={count(v.window.funded)} />
           </View>
         ) : null}
       </BentoTile>
@@ -204,15 +160,15 @@ function PortfolioTiles({ read }: { read: Read<PortfolioView> }) {
         {v?.lenders ? (
           v.lenders.shares.length ? (
             <View style={{ gap: 6 }}>
-              <Caption>
+              <TileCaption>
                 {count(v.lenders.count)} lender{v.lenders.count === 1 ? "" : "s"} · names withheld
-              </Caption>
+              </TileCaption>
               {v.lenders.shares.slice(0, 3).map((l) => (
-                <ShareBar key={l.rank} label={`Lender ${l.rank}`} bps={l.share_bps} />
+                <ShareBar key={l.rank} label={`Lender ${l.rank}`} fraction={l.share_bps / 10_000} valueText={percentFromBps(l.share_bps)} of="of the exposure" />
               ))}
             </View>
           ) : (
-            <Caption>No lender carries exposure.</Caption>
+            <TileCaption>No lender carries exposure.</TileCaption>
           )
         ) : null}
       </BentoTile>
@@ -235,7 +191,7 @@ export function PortfolioScreenView({ read, now, period, onPeriod, testID = "mon
   const terr = v?.territories ?? [];
   return (
     <Page testID={testID}>
-      <Header
+      <MonveloHeader
         title="Monvelo portfolio"
         scope={v?.scope?.label ? `${v.scope.label} · every territory` : "Every territory"}
         read={read}
@@ -277,7 +233,7 @@ export function TmScreenView({ read, oversight, now, period, onPeriod, testID = 
   const agentState = tileState(oversight, agents);
   return (
     <Page testID={testID}>
-      <Header title="Monvelo oversight" scope={read.view?.scope?.label ? `${read.view.scope.label} territory` : "Your territory"} read={read} now={now} period={period} onPeriod={onPeriod} />
+      <MonveloHeader title="Monvelo oversight" scope={read.view?.scope?.label ? `${read.view.scope.label} territory` : "Your territory"} read={read} now={now} period={period} onPeriod={onPeriod} />
       <PortfolioTiles read={read} />
       <BentoGrid testID="oversight-bento">
         <BentoTile title="Field agents" span="2x2" state={agentState} onRetry={oversight.refresh} testID="tile-field-agents">
@@ -296,7 +252,7 @@ export function TmScreenView({ read, oversight, now, period, onPeriod, testID = 
                 ))}
               </View>
             ) : (
-              <Caption>No ZSA or ASA works in this territory yet.</Caption>
+              <TileCaption>No ZSA or ASA works in this territory yet.</TileCaption>
             )
           ) : null}
         </BentoTile>
@@ -315,23 +271,23 @@ export function FieldScreenView({ read, now, testID = "monvelo-field" }: FieldSc
   const scope = v?.role === "ZSA" ? "Your zone" : v?.role === "ASA" ? "Your area" : "Your beat";
   return (
     <Page testID={testID}>
-      <Header title="Monvelo today" scope={v?.next_supply_date ? `${scope} · next supply ${dayLabel(v.next_supply_date)}, requests close 15:00 the day before` : scope} read={read} now={now} />
+      <MonveloHeader title="Monvelo today" scope={v?.next_supply_date ? `${scope} · next supply ${dayLabel(v.next_supply_date)}, requests close 15:00 the day before` : scope} read={read} now={now} />
       <BentoGrid testID="field-bento">
         <BentoTile title="Holds to decide" span="1x1" state={s(v?.holds_awaiting_you)} onRetry={read.refresh} testID="tile-holds">
           {v?.holds_awaiting_you != null ? (
             <>
-              <Figure value={count(v.holds_awaiting_you)} />
-              {v.holds_awaiting_you > 0 ? <Badge tone="warning" label="15 min to decide" /> : <Caption>nothing held</Caption>}
+              <TileFigure fit value={count(v.holds_awaiting_you)} />
+              {v.holds_awaiting_you > 0 ? <Badge tone="warning" label="15 min to decide" /> : <TileCaption>nothing held</TileCaption>}
             </>
           ) : null}
         </BentoTile>
         <BentoTile title="Shops enrolled" span="1x1" state={s(v?.shops)} onRetry={read.refresh} testID="tile-shops">
           {v?.shops ? (
             <>
-              <Figure value={count(v.shops.enrolled)} />
-              <Caption>
+              <TileFigure fit value={count(v.shops.enrolled)} />
+              <TileCaption>
                 {count(v.shops.paired)} paired · {count(v.shops.unpaired)} unpaired
-              </Caption>
+              </TileCaption>
             </>
           ) : null}
         </BentoTile>
@@ -344,26 +300,26 @@ export function FieldScreenView({ read, now, testID = "monvelo-field" }: FieldSc
         <BentoTile title="Partners recruited" span="1x1" state={s(v?.my_recruits)} onRetry={read.refresh} testID="tile-recruits">
           {v?.my_recruits ? (
             <>
-              <Figure value={count(v.my_recruits.total)} />
-              <Caption>
+              <TileFigure fit value={count(v.my_recruits.total)} />
+              <TileCaption>
                 {count(v.my_recruits.active)} active · {count(v.my_recruits.pending)} pending
-              </Caption>
+              </TileCaption>
             </>
           ) : null}
         </BentoTile>
         <BentoTile title="Nominations open" span="1x1" state={s(v?.nominations_open)} onRetry={read.refresh} testID="tile-nominations">
           {v?.nominations_open != null ? (
             <>
-              <Figure value={count(v.nominations_open)} />
-              <Caption>from shop owners</Caption>
+              <TileFigure fit value={count(v.nominations_open)} />
+              <TileCaption>from shop owners</TileCaption>
             </>
           ) : null}
         </BentoTile>
         <BentoTile title="Pairings · 30 days" span="2x1" state={s(v?.my_pairings_30d)} onRetry={read.refresh} testID="tile-pairings">
           {v?.my_pairings_30d ? (
             <View style={{ gap: 2 }}>
-              <Row label="Shops you paired" value={count(v.my_pairings_30d.paired)} />
-              <Row label="Pairings you ended" value={count(v.my_pairings_30d.unpaired)} />
+              <TileRow label="Shops you paired" value={count(v.my_pairings_30d.paired)} />
+              <TileRow label="Pairings you ended" value={count(v.my_pairings_30d.unpaired)} />
             </View>
           ) : null}
         </BentoTile>

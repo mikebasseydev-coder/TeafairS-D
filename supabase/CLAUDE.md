@@ -35,7 +35,7 @@ the authority; this file is the working summary.
 | A8. Monvelo cover (GIT, stock cover, loss claims, declarations, insurer webhook, onboarding terms) | done (merged into local main) |
 | Admin provisioning and batch loads (`provision_tenant`, `upsert_tenant_skus`, `post_opening_stock`) | done (local) |
 | Monvelo (A6) §23: field scope and dashboard, TM oversight, partner codes and kinds, 200 m radius, pairing, 15:00 cutoff for next-day supply, owner codes by email | done (local) |
-| 4. Client offline queue | Spec B approved 2026-11-27 (`docs/spec-b-client.md`); slice B4 |
+| 4. Client offline queue | Spec B slice B5 built locally (2026-12-04): the queue in `src/shared/network/queue/`, team chat; tenant-scoped chat reads (migration `20261207120000`, pgTAP 091) |
 
 Linked to remote project `vwmjyfjdwrohfizljxrq`. Per the 2026-10-15 push
 (GitHub `main` at `42dd15b`), the remote has the 29 migrations up to
@@ -681,6 +681,24 @@ All six are `authenticated`; none takes a tenant id.
   internal), bcrypt cost 10 (what `verify_pin` reads). A PIN never enters the
   idempotency request, a reply, an error or an audit row. Each membership has
   its own PIN. A forgotten PIN has no reset path yet.
+
+### Tenant-scoped chat reads for the app (B5, 2026-12-04)
+
+Migration `20261207120000_chat_reads_b5`, pgTAP 091, local only. A4's
+`my_chat_channel_ids()` spans every tenant a person belongs to, so the app
+reads chat only through two STABLE SECURITY DEFINER reads that keep to the
+JWT's tenant, after `assert_tenant_role(ZSM, TM, ASM, DSM, DSA)`:
+
+- `get_chat_inbox()`: the caller's rooms in the active tenant, with a title
+  (Announcements, "<zone> zone", "<territory> territory", or the other
+  person's name), `can_post`, the last message time and unread (at most 100).
+- `get_chat_thread(channel, limit default 50)`: the latest messages, oldest
+  first, the limit clamped to 1..100; a hidden message's body is null; a
+  room outside the tenant or the caller's rooms is 42501.
+
+Neither returns a phone, an email or a profile id. Posting stays A4's
+`post_chat_message` (sent through the app's offline queue, so its
+idempotency key is made at enqueue and reused on every retry).
 
 ### Admin provisioning and batch loads (2026-11-27)
 

@@ -21,7 +21,9 @@ export async function cutElements(region: Locator): Promise<string[]> {
       const wide = el.scrollWidth > el.clientWidth + 1;
       const tall = el.scrollHeight > el.clientHeight + 1;
       const clipsX = cs.overflowX !== "visible";
-      const clipsY = cs.overflowY !== "visible";
+      // a list that scrolls down is not cut (every line can be reached); one that hides its overflow is.
+      // Sideways stays strict: on a phone, content off to the side is as good as cut.
+      const clipsY = cs.overflowY === "hidden" || cs.overflowY === "clip";
       const clamped = (cs as unknown as { webkitLineClamp?: string }).webkitLineClamp;
       if (cs.textOverflow === "ellipsis" && wide) bad.push(`ellipsis ${name(el)}`);
       else if (clamped && clamped !== "none" && tall) bad.push(`line clamp ${name(el)}`);

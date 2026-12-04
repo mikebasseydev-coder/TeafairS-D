@@ -33,6 +33,8 @@
   "file_monvelo_insurance_claim",
   "get_buyer_active_orders",
   "get_buyer_restock",
+  "get_chat_inbox",
+  "get_chat_thread",
   "get_field_agent_today",
   "get_field_manager_dashboard",
   "get_lender_reconciliation_summary",

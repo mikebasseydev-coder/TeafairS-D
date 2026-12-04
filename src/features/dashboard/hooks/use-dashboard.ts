@@ -7,7 +7,7 @@
 // over `adb reverse` the local stack answers with every radio off. Going
 // offline drops every figure (nothing stale shows), and no request is sent
 // until the device is back; a reply still in flight then is discarded.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useClaims } from "@/features/auth";
 import { useDeviceOffline } from "@/shared/network/connectivity";
 import { networkError } from "@/shared/network/errors";
@@ -57,12 +57,3 @@ export function useDashboard(bucket: Bucket) {
   return { entry, refresh: load, deviceOffline };
 }
 
-/** A clock for "Updated Xs ago", ticking every 10 s while the screen is open. */
-export function useNow(intervalMs = 10_000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
-}

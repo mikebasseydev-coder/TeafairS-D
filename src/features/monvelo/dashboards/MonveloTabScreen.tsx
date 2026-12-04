@@ -2,22 +2,15 @@
 // field dashboard, the TM the territory's portfolio and oversight, CSM and
 // TENANT_ADMIN the tenant's portfolio. The read key carries the tenant, so a
 // switch starts afresh and never shows the previous tenant's figures.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useActiveRole, useClaims } from "@/features/auth";
+import { useNow } from "@/shared/ui";
 import { useLiveRead } from "../common/live-read";
 import { readFieldDashboard, readPortfolio, readTmOversight } from "../common/services";
 import { FieldScreenView, PortfolioScreenView, TmScreenView, type MonveloPeriod } from "./MonveloViews";
 
 export const MONVELO_DASHBOARD_ROLES = ["ZSA", "ASA", "TM", "CLIENT_SERVICE_MANAGER", "TENANT_ADMIN"] as const;
 
-function useNow(intervalMs = 10_000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
-}
 
 function FieldTab() {
   const { activeTenantId } = useClaims();

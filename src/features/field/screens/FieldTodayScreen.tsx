@@ -4,26 +4,18 @@
 // holds tile and hands it in. The read key carries the
 // tenant, so a tenant switch starts afresh and never shows the previous
 // tenant's figures.
-import { useEffect, useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { useClaims } from "@/features/auth";
 import { selectAttention, selectPending, useQueueStatusStore } from "@/shared/network/queue/queue-status-store";
+import { useNow } from "@/shared/ui";
 import { useLiveRead } from "@/shared/network/live-read";
 import { readFieldToday } from "../services/today-service";
 import { FieldTodayView } from "./FieldTodayView";
 
-function useNow(intervalMs = 10_000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
-}
-
-export function FieldTodayScreen({ holds, testID = "tab-today" }: { holds: ReactElement; testID?: string }) {
+export function FieldTodayScreen({ holds, onOpenQueue, testID = "tab-today" }: { holds: ReactElement; onOpenQueue?: () => void; testID?: string }) {
   const { activeTenantId } = useClaims();
   const read = useLiveRead(activeTenantId ? `field-today:${activeTenantId}` : null, readFieldToday);
   const pending = useQueueStatusStore(selectPending);
   const attention = useQueueStatusStore(selectAttention);
-  return <FieldTodayView read={read} now={useNow()} holds={holds} queue={{ pending, attention }} testID={testID} />;
+  return <FieldTodayView read={read} now={useNow()} holds={holds} queue={{ pending, attention }} onOpenQueue={onOpenQueue} testID={testID} />;
 }

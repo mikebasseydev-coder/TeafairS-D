@@ -7,14 +7,27 @@ import { useEffect, useState } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { Badge, BentoGrid, BentoTile, Card, ChoiceButtons, Emblem, ListRow, Screen, Text, ThemeProvider, bentoColumns } from "@/shared/ui";
+import {
+  AreaTrend,
+  Badge,
+  BentoGrid,
+  BentoTile,
+  Card,
+  ChoiceButtons,
+  Emblem,
+  IconDisc,
+  ListRow,
+  Ring,
+  Screen,
+  Text,
+  ThemeProvider,
+  TrendLegend,
+  bentoColumns,
+} from "@/shared/ui";
 import { THEMES, type ThemeName } from "@/shared/tokens";
-import { AreaTrend, TrendLegend } from "../components/AreaTrend";
-import { IconDisc } from "../components/Glyph";
 import { PipelineBar } from "../components/PipelineBar";
-import { Ring } from "../components/Ring";
 import { BUCKETS, FIXTURES, type Bucket } from "../fixtures";
-import { count, deltaWords, naira } from "../format";
+import { count, deltaWords, naira } from "@/shared/format";
 import { greetingFor } from "../greeting";
 
 const READY = { status: "ready" } as const;
@@ -32,7 +45,7 @@ function useGreeting(): string {
   return g;
 }
 
-function Header() {
+function GreetingHeader() {
   const greeting = useGreeting();
   return (
     <View className="flex-row items-center" style={{ gap: 12 }} testID="dashboard-header">
@@ -77,7 +90,7 @@ function Dashboard({ theme, onTheme }: { theme: ThemeName; onTheme: (t: ThemeNam
   return (
     <Screen testID="dashboard">
       <StatusBar style={theme === "dark" ? "light" : "dark"} />
-      <Header />
+      <GreetingHeader />
 
       <View style={{ gap: 8 }}>
         <ChoiceButtons options={BUCKETS} value={bucket} onChange={setBucket} label="Period" testIDPrefix="bucket" />

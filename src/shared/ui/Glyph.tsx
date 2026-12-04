@@ -2,7 +2,7 @@
 // (canvas on dark) drawn with its on-action-strong colour.
 import { View } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { useTheme } from "@/shared/ui";
+import { useTheme } from "./theme";
 
 const PATHS = {
   truck: "M3 7h10v8H3zM13 10h4l3 3v2h-7M6.5 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM16.5 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z",

@@ -1,5 +1,5 @@
 import { ASA_TODAY_FIXTURE, NO_ROUTE_FIXTURE, ZSA_TODAY_FIXTURE } from "../fixtures";
-import { naira, readAgo } from "../format";
+import { naira, readAgo } from "@/shared/format";
 import { parseToday, scopeWords } from "./today-reply";
 
 describe("parseToday (B4c)", () => {

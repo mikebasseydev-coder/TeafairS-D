@@ -17,6 +17,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "test:unit": "jest",
+    "test:deps": "node scripts/check-deps.mjs",
+    "test:deps:self": "node --test scripts/check-deps.test.mjs",
     "test:app": "playwright test -c playwright.app.config.ts",
     "gen:db": "node scripts/gen-db-types.mjs",
     "harvest": "node scripts/harvest-ui.js",

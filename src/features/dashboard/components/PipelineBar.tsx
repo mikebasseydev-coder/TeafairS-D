@@ -3,7 +3,7 @@
 import { View } from "react-native";
 import { Text, ToneIcon, useTheme } from "@/shared/ui";
 import type { Stage as PipelineStage } from "../services/dashboard-view";
-import { count } from "../format";
+import { count } from "@/shared/format";
 
 export function PipelineBar({ stages }: { stages: PipelineStage[] }) {
   const { tones, colors } = useTheme();

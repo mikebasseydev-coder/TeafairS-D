@@ -13,6 +13,8 @@ export type ShellHeaderProps = {
   onAccount: () => void;
   pending: number;
   attention: number;
+  /** Opens Needs attention (B5): the route pushes /queue. */
+  onOpenQueue?: () => void;
 };
 
 /**
@@ -44,7 +46,7 @@ function HeaderButton({ label, accessibilityLabel, onPress, testID }: { label: s
  */
 export const HEADER_STACK_BELOW = 600;
 
-export function ShellHeader({ title, subtitle, onSwitch, onAccount, pending, attention }: ShellHeaderProps) {
+export function ShellHeader({ title, subtitle, onSwitch, onAccount, pending, attention, onOpenQueue }: ShellHeaderProps) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const stacked = width < HEADER_STACK_BELOW;
@@ -80,10 +82,18 @@ export function ShellHeader({ title, subtitle, onSwitch, onAccount, pending, att
       </View>
       {stacked ? names : null}
       {pending > 0 || attention > 0 ? (
-        <View className="flex-row flex-wrap" style={{ gap: 8 }} testID="shell-queue">
+        <Pressable
+          onPress={onOpenQueue}
+          disabled={!onOpenQueue}
+          accessibilityRole="button"
+          accessibilityLabel={`Changes on this phone: ${pending} waiting to send, ${attention} needing attention`}
+          className="flex-row flex-wrap items-center self-start rounded-lg border border-control bg-surface"
+          style={{ gap: 8, minHeight: 48, paddingHorizontal: 8, paddingVertical: 6 }}
+          testID="shell-queue"
+        >
           {pending > 0 ? <Badge tone="pending" label={`${pending} waiting to send`} testID="shell-pending" /> : null}
           {attention > 0 ? <Badge tone="danger" label={`${attention} need${attention === 1 ? "s" : ""} attention`} testID="shell-attention" /> : null}
-        </View>
+        </Pressable>
       ) : null}
     </View>
   );

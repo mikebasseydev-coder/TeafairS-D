@@ -4,7 +4,8 @@
 import { useState } from "react";
 import { View } from "react-native";
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from "react-native-svg";
-import { Text, useTheme } from "@/shared/ui";
+import { Text } from "./Text";
+import { useTheme } from "./theme";
 
 type Pt = [number, number];
 

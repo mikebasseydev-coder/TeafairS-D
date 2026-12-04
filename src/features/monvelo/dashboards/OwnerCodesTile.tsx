@@ -5,12 +5,12 @@
 // the owner's email and when the soonest expires. Never a code: the database
 // keeps only its hash, and the code goes to the owner's verified email (A6
 // §23.6; ruling 2026-12-04: status only).
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { z } from "zod";
 import { useClaims } from "@/features/auth";
 import { networkError, type Result } from "@/shared/network/errors";
 import { rpc } from "@/shared/network/rpc";
-import { Badge, BentoTile, Text, type BentoSpan } from "@/shared/ui";
+import { Badge, BentoTile, Text, useNow, type BentoSpan } from "@/shared/ui";
 import { tileState, useLiveRead, type LiveRead } from "../common/live-read";
 
 const reply = z.object({
@@ -74,21 +74,12 @@ export function OwnerCodesTileView({ read, now, span = "2x1", testID = "tile-del
   );
 }
 
-/** The clock for "expires in N min", ticking every 30 s. */
-function useNow(intervalMs = 30_000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
-}
 
 /** The live tile: the active tenant's codes, never cached. */
 export function MonveloOwnerCodesTile(props: TileProps) {
   const { activeTenantId } = useClaims();
   const read = useLiveRead(activeTenantId ? `owner-codes:${activeTenantId}` : null, readOwnerCodes);
-  return <OwnerCodesTileView read={read} now={useNow()} {...props} />;
+  return <OwnerCodesTileView read={read} now={useNow(30_000)} {...props} />;
 }
 
 export type OwnerCodesSampleState = "live" | "offline" | "none";

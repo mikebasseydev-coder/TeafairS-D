@@ -4,13 +4,13 @@
 // tiles that own their state. The owner's own orders only; no buyer, shop
 // contact or code appears here (NDPA). The list is read-only: reorders go
 // through the shop's field agent (ruling 2026-12-04).
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 import { ScrollView, View } from "react-native";
 import type { LiveRead } from "@/shared/network/live-read";
 import { OFFLINE, tileState } from "@/shared/network/live-read";
 import type { SemanticTone } from "@/shared/tokens";
-import { Badge, BentoGrid, BentoTile, Text } from "@/shared/ui";
-import { count, day, naira, qty, readAgo, updatedAgo } from "../format";
+import { Badge, BentoGrid, BentoTile, Text, TileCaption, TileListRow } from "@/shared/ui";
+import { count, day, naira, qty, readAgo, updatedAgo } from "@/shared/format";
 import { STAGE_WORDS, type ActiveView, type RestockView, type Stage } from "../services/restock-reply";
 
 type ReadOf<V> = Pick<LiveRead<V>, "view" | "error" | "loading" | "offline" | "receivedAt" | "refresh">;
@@ -19,28 +19,7 @@ export type RestockRead = ReadOf<RestockView>;
 
 const STAGE_TONE: Record<Stage, SemanticTone> = { PENDING: "neutral", PAID: "info", IN_TRANSIT: "brand" };
 
-const Caption = ({ children, testID }: { children: ReactNode; testID?: string }) => (
-  <Text variant="caption" color="muted" testID={testID}>
-    {children}
-  </Text>
-);
 
-/** One line of a tile's list: words on the left (they wrap), a figure kept whole on the right. */
-function Row({ left, right, sub, testID }: { left: ReactNode; right?: ReactNode; sub?: string; testID?: string }) {
-  return (
-    <View style={{ gap: 2 }} testID={testID}>
-      {/* a rule of its own: a border-t class draws a full box on Android */}
-      <View className="bg-hairline" style={{ height: 1, marginBottom: 6 }} />
-      <View className="flex-row items-start" style={{ gap: 8 }}>
-        <View className="flex-1" style={{ minWidth: 0 }}>
-          {typeof left === "string" ? <Text variant="label">{left}</Text> : left}
-        </View>
-        {right != null ? <View style={{ flexShrink: 0 }}>{right}</View> : null}
-      </View>
-      {sub ? <Caption>{sub}</Caption> : null}
-    </View>
-  );
-}
 
 const lines = (n: number) => `${count(n)} line${n === 1 ? "" : "s"}`;
 
@@ -70,9 +49,9 @@ export function RestockHomeView({ active, restock, now, codes, testID = "restock
             <Text variant="heading" accessibilityRole="header">
               Restock
             </Text>
-            <Caption testID="restock-shops">
+            <TileCaption testID="restock-shops">
               {shops == null ? "Your shops" : shops === 0 ? "No shop is registered to you" : `Your ${count(shops)} shop${shops === 1 ? "" : "s"}`}
-            </Caption>
+            </TileCaption>
           </View>
           <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
             <Text variant="caption" color="muted" testID="restock-read">
@@ -88,9 +67,9 @@ export function RestockHomeView({ active, restock, now, codes, testID = "restock
                 <Text variant="display" tabular testID="active-count">
                   {count(orders.count)}
                 </Text>
-                {orders.count === 0 ? <Caption>Nothing on its way. Your field agent places your next order.</Caption> : null}
+                {orders.count === 0 ? <TileCaption>Nothing on its way. Your field agent places your next order.</TileCaption> : null}
                 {orders.orders.map((o) => (
-                  <Row
+                  <TileListRow
                     key={o.ref}
                     testID={`active-${o.ref}`}
                     left={<Text variant="label">Order {o.ref}</Text>}
@@ -98,7 +77,7 @@ export function RestockHomeView({ active, restock, now, codes, testID = "restock
                     sub={`${naira(o.total)} · ${lines(o.items)} · placed ${day(o.placed_at)}`}
                   />
                 ))}
-                {orders.count > orders.orders.length ? <Caption>and {count(orders.count - orders.orders.length)} more</Caption> : null}
+                {orders.count > orders.orders.length ? <TileCaption>and {count(orders.count - orders.orders.length)} more</TileCaption> : null}
               </View>
             ) : null}
           </BentoTile>
@@ -106,9 +85,9 @@ export function RestockHomeView({ active, restock, now, codes, testID = "restock
           <BentoTile title="Buy again" span="2x1" state={cached(r?.buy_again)} onRetry={restock.refresh} testID="tile-buy-again">
             {r?.buy_again ? (
               <View style={{ gap: 8 }}>
-                {r.buy_again.length === 0 ? <Caption>Nothing ordered yet.</Caption> : null}
+                {r.buy_again.length === 0 ? <TileCaption>Nothing ordered yet.</TileCaption> : null}
                 {r.buy_again.map((b) => (
-                  <Row
+                  <TileListRow
                     key={b.sku}
                     testID={`again-${b.sku}`}
                     left={b.name}
@@ -120,17 +99,17 @@ export function RestockHomeView({ active, restock, now, codes, testID = "restock
                     sub={`last time ${qty(b.last_qty)} on ${day(b.last_ordered_on)} · price a unit today`}
                   />
                 ))}
-                <Caption>Ask your field agent to reorder.</Caption>
-                <Caption testID="restock-updated">{updated}</Caption>
+                <TileCaption>Ask your field agent to reorder.</TileCaption>
+                <TileCaption testID="restock-updated">{updated}</TileCaption>
               </View>
             ) : null}
           </BentoTile>
           <BentoTile title="Recent invoices" span="2x1" state={cached(r?.invoices)} onRetry={restock.refresh} testID="tile-invoices">
             {r?.invoices ? (
               <View style={{ gap: 8 }}>
-                {r.invoices.length === 0 ? <Caption>No delivered order yet.</Caption> : null}
+                {r.invoices.length === 0 ? <TileCaption>No delivered order yet.</TileCaption> : null}
                 {r.invoices.map((i) => (
-                  <Row
+                  <TileListRow
                     key={i.ref}
                     testID={`invoice-${i.ref}`}
                     left={<Text variant="label">Order {i.ref}</Text>}

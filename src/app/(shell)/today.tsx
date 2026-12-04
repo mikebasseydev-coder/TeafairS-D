@@ -3,6 +3,7 @@
 // Monvelo's holds tile, composed here because the field feature imports no
 // other domain feature (Spec B §3, A6 §15). Any other role on this shell
 // keeps the placeholder.
+import { useRouter } from "expo-router";
 import { useActiveRole } from "@/features/auth";
 import { FIELD_TODAY_ROLES, FieldTodayScreen } from "@/features/field";
 import { MonveloHoldsTile } from "@/features/monvelo";
@@ -10,8 +11,9 @@ import { ShellTabScreen } from "@/features/shell";
 
 export default function TodayTab() {
   const role = useActiveRole();
+  const router = useRouter();
   if (role && (FIELD_TODAY_ROLES as readonly string[]).includes(role)) {
-    return <FieldTodayScreen testID="tab-today" holds={<MonveloHoldsTile span="1x1" />} />;
+    return <FieldTodayScreen testID="tab-today" holds={<MonveloHoldsTile span="1x1" />} onOpenQueue={() => router.push("/queue")} />;
   }
   return <ShellTabScreen tab="today" />;
 }

@@ -31,7 +31,7 @@ export default function ShellLayout() {
   const bar = shell.tabs.length > 1;
   return (
     <View className="flex-1 bg-canvas" testID={`shell-${shell.kind}`}>
-      <TenantShellHeader onChangePin={() => router.push("/pin-change")} />
+      <TenantShellHeader onChangePin={() => router.push("/pin-change")} onOpenQueue={() => router.push("/queue")} />
       <Tabs key={shell.kind} style={{ flex: 1 }}>
         <TabSlot />
         <TabList

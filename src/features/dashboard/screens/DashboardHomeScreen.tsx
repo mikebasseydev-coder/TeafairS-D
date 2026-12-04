@@ -8,13 +8,28 @@ import { useState, type ReactNode } from "react";
 import { ScrollView, View, useWindowDimensions } from "react-native";
 import { ROLE_LABEL, useActiveMembership } from "@/features/tenant";
 import type { AppError } from "@/shared/network/errors";
-import { Badge, BentoGrid, BentoTile, Button, Card, ChoiceButtons, ListRow, Text, bentoColumns, type TileState } from "@/shared/ui";
-import { AreaTrend, TrendLegend } from "../components/AreaTrend";
-import { IconDisc } from "../components/Glyph";
+import {
+  AreaTrend,
+  Badge,
+  BentoGrid,
+  BentoTile,
+  Button,
+  Card,
+  ChoiceButtons,
+  IconDisc,
+  ListRow,
+  Text,
+  TileCaption,
+  TileFigure,
+  TrendLegend,
+  bentoColumns,
+  useNow,
+  type TileState,
+} from "@/shared/ui";
 import { PipelineBar } from "../components/PipelineBar";
-import { count, deltaWords, naira, updatedAgo } from "../format";
+import { count, deltaWords, naira, updatedAgo } from "@/shared/format";
 import { greetingFor } from "../greeting";
-import { useDashboard, useNow } from "../hooks/use-dashboard";
+import { useDashboard } from "../hooks/use-dashboard";
 import { DASHBOARD_BUCKETS, deltaPct, type Bucket, type DashboardView } from "../services/dashboard-reply";
 import { BUCKET_COPY, activeCount, pipelineStages, tileLayout, trend, waitingWords, type TileKey } from "../services/dashboard-view";
 
@@ -35,22 +50,7 @@ function stateOf<T>(view: DashboardView | null, value: T | null | undefined, loa
   return view ? { status: "error", message: MISSING } : { status: "loading", hasData: false };
 }
 
-function Figure({ icon, value }: { icon?: Parameters<typeof IconDisc>[0]["name"]; value: string }) {
-  return (
-    <View className="flex-row items-center" style={{ gap: 8 }}>
-      {icon ? <IconDisc name={icon} size={32} /> : null}
-      <Text variant="display" tabular numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
-    </View>
-  );
-}
 
-const Caption = ({ children }: { children: ReactNode }) => (
-  <Text variant="caption" color="muted" numberOfLines={2}>
-    {children}
-  </Text>
-);
 
 export type DashboardHomeScreenProps = {
   /** The read-only summary (CSM, TENANT_ADMIN): no actions, and TeafairWeb for the work. */
@@ -91,9 +91,9 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
                   <Text variant="display" tabular numberOfLines={1} adjustsFontSizeToFit>
                     {naira(s.total)}
                   </Text>
-                  <Caption>
+                  <TileCaption>
                     {count(s.orders)} orders · {d === null ? `nothing ${copy.previous} to compare` : deltaWords(d, copy.previous)}
-                  </Caption>
+                  </TileCaption>
                 </View>
               </View>
             ) : null}
@@ -114,8 +114,8 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
           <BentoTile key={key} title="Awaiting dispatch" span={span} state={stateOf(view, a, loading, error, offline)} onRetry={refresh} testID="tile-dispatch">
             {a ? (
               <>
-                <Figure icon="truck" value={count(a.count)} />
-                {a.overdue > 0 ? <Badge tone="warning" label={`${a.overdue} over 24 h`} /> : <Caption>paid, not yet sent</Caption>}
+                <TileFigure fit leading={<IconDisc name="truck" size={32} />} value={count(a.count)} />
+                {a.overdue > 0 ? <Badge tone="warning" label={`${a.overdue} over 24 h`} /> : <TileCaption>paid, not yet sent</TileCaption>}
               </>
             ) : null}
           </BentoTile>
@@ -127,8 +127,8 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
           <BentoTile key={key} title="Waiting on you" span={span} state={stateOf(view, w, loading, error, offline)} onRetry={refresh} testID="tile-waiting">
             {w ? (
               <>
-                <Figure icon="check" value={count(w.total)} />
-                <Caption>{waitingWords(w)}</Caption>
+                <TileFigure fit leading={<IconDisc name="check" size={32} />} value={count(w.total)} />
+                <TileCaption>{waitingWords(w)}</TileCaption>
               </>
             ) : null}
           </BentoTile>
@@ -140,8 +140,8 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
           <BentoTile key={key} title="Low stock" span={span} state={stateOf(view, l, loading, error, offline)} onRetry={refresh} testID="tile-lowstock">
             {l ? (
               <>
-                <Figure value={count(l.count)} />
-                {l.count > 0 ? <Badge tone="warning" label="Under 1 carton" /> : <Caption>every product above a carton</Caption>}
+                <TileFigure fit value={count(l.count)} />
+                {l.count > 0 ? <Badge tone="warning" label="Under 1 carton" /> : <TileCaption>every product above a carton</TileCaption>}
               </>
             ) : null}
           </BentoTile>
@@ -153,10 +153,10 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
           <BentoTile key={key} title="Open tickets" span={span} state={stateOf(view, t, loading, error, offline)} onRetry={refresh} testID="tile-tickets">
             {t ? (
               <>
-                <Figure icon="ticket" value={count(t.open + t.in_progress)} />
-                <Caption>
+                <TileFigure fit leading={<IconDisc name="ticket" size={32} />} value={count(t.open + t.in_progress)} />
+                <TileCaption>
                   {t.open} open · {t.in_progress} in progress
-                </Caption>
+                </TileCaption>
               </>
             ) : null}
           </BentoTile>
@@ -168,10 +168,10 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
           <BentoTile key={key} title="Team" span={span} state={stateOf(view, t, loading, error, offline)} onRetry={refresh} testID="tile-team">
             {t ? (
               <>
-                <Figure icon="people" value={count(activeCount(t.active_by_role))} />
-                <Caption>
+                <TileFigure fit leading={<IconDisc name="people" size={32} />} value={count(activeCount(t.active_by_role))} />
+                <TileCaption>
                   {t.field_reps.booking} of {t.field_reps.total} field reps booked · {t.invited} invited
-                </Caption>
+                </TileCaption>
               </>
             ) : null}
           </BentoTile>
