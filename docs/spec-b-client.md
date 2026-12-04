@@ -967,6 +967,7 @@ System functions (never a client): `auth-verify-claims`, `send-auth-email`,
 | stock | `post_opening_stock`, `record_stock_receipt`, `record_stock_transfer`, `record_stock_adjustment`, `record_order_return` | CSM or LM + STOCK decision (`record_order_return` cites the order) | Web (LM may also use App for returns, Spec C) |
 | web referral (POS) | `upsert_web_referral_code`, `set_web_pos_venue`, `pos_order_lookup` | POS agent, ZSM | App |
 | field (Spec C) | `place_trade_order` | ZSA, ASA or TM, on their beat | App |
+| field, today (B4c) | `get_field_agent_today` | ZSA and ASA: their own route and trade orders today, the shops covered in scope; counts only, read live and uncached | App |
 | support (A3/A5) | `claim_ticket`, `reply_ticket`, `update_ticket_status`, `set_ticket_priority`, `assign_ticket`, `redact_ticket_customer_data` | the ticket's handlers (A3) | App, Web |
 | tenant tickets (A7) | `open_tenant_ticket`, `reply_tenant_ticket`, `claim_tenant_ticket`, `release_tenant_ticket`, `assign_tenant_ticket`, `update_tenant_ticket_status` | TENANT_ADMIN, CSM, `MONVELO_OPERATOR` | Web |
 | chat (A4) | `list_my_chat_channels`, `get_or_create_direct_channel`, `post_chat_message`, `mark_chat_read`, `hide_chat_message` | staff; ZSM moderates | App |
@@ -1217,11 +1218,24 @@ before it closes.
 | **B5** Queue, A5 and realtime | the queue and Needs attention; the fulfilment wrappers (`order-dispatch`, `order-delivery-pin`, `order-delivery-photo`, `order-delivery-confirm`); the Monvelo funding wrapper (`monvelo-fund`, `MONVELO_CHECKOUT_LOST`); the realtime client | offline (context set offline) a chat post queues, then lands once with the same key when back online; a `P0001` lands in Needs attention with the database copy; a dependent entry waits for its parent; a wrong delivery code shows 422 copy and the next entry uses a new key; a chat message from a second user appears live; after a tenant switch no event from the old tenant arrives |
 
 | **B4b** Monvelo credit and exposure (go-ahead 2026-12-03) | `get_monvelo_portfolio` (migration `20261204120000`, pgTAP 088); the live, uncached Monvelo tab for ZSA/ASA (`get_monvelo_field_dashboard`), TM (`get_monvelo_portfolio` + `get_monvelo_tm_oversight`) and CSM / TENANT_ADMIN (`get_monvelo_portfolio`, a second read-only tab); the B4b gallery samples | each view reads live with no cache; offline every tile says "Unavailable offline" with no figure, and it reads again when back; the period buttons refetch; no lender, shop or contact is shown |
+| **B4c** Field agent Today (go-ahead 2026-12-04) | `get_field_agent_today` (migration `20261205120000`, pgTAP 089); the ZSA/ASA Today tab: today's route (stops checked in), trade orders placed today, shops covered, Monvelo's holds tile (composed in `src/app`, the field feature imports no other domain), "Waiting to send" from the device's queue counts; `useLiveRead` moved to `src/shared/network/`; the B4c gallery samples (`/field-preview`) | the day reads live with no cache; offline every server tile says "Unavailable offline" while the queue still counts; a tile whose slice is missing fails alone; no route today is an answer, not an error; no shop, owner, phone or buyer is shown; at 360 dp nothing is cut |
 
 **Renumbered 2026-12-03 (user ruling D1):** the dashboard is B4, built as
 B4a first; B4b (Monvelo credit and exposure, uncached), B4c (ZSA/ASA daily
 execution, the INFORMAL_STOCKIST home) and B4d (the SHOP_OWNER and POS_OWNER
-buyer home) each wait for their own go-ahead. The queue, the A5 wrappers and
+buyer home) each wait for their own go-ahead.
+
+**B4c rulings (user, 2026-12-04):** the ZSA/ASA tiles are today's route,
+trade orders placed today, shops covered, holds to decide and "Waiting to
+send", read live and uncached. **The INFORMAL_STOCKIST home is deferred:**
+`tenant_role_enum` has no such role, and only Teafair roles are used; it
+waits for a role ruling and its own migration (warehouses of kind
+`STOCKIST` with a `manager_id` already exist). **Sign-in is unchanged:**
+every role still signs in by emailed code (2026-11-25). The user's rule that
+passwordless sign-in is only for third-party shop owners and POS owners
+means password sign-in for staff; it is open, for its own decision and
+slice. Shops carry no area, so an ASA's "Shops covered" is their area's
+territory, and the tile says so. The queue, the A5 wrappers and
 realtime are now **B5**: where §1–§10 and the notes below say "B4" for
 them, read B5.
 

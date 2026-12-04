@@ -21,6 +21,8 @@ export const APP_RPCS = [
   "pos_order_lookup",
   // field (Spec C)
   "place_trade_order",
+  // field, today (B4c)
+  "get_field_agent_today",
   // support (A3/A5)
   "claim_ticket",
   "reply_ticket",

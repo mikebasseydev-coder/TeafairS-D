@@ -31,6 +31,7 @@
   "enrol_monvelo_shop",
   "file_contact_report",
   "file_monvelo_insurance_claim",
+  "get_field_agent_today",
   "get_field_manager_dashboard",
   "get_lender_reconciliation_summary",
   "get_monvelo_agent_exposure",

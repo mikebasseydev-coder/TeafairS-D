@@ -1,7 +1,8 @@
 // The B1 primitives gallery (Spec B §11): every shared/ui primitive in the
 // theme chosen here, at phone and tablet widths. It is a verification surface,
 // not a product screen, and imports nothing but `shared` (it links to the
-// /dashboard-preview and /monvelo-preview routes by path, not by import).
+// /dashboard-preview, /monvelo-preview and /field-preview routes by path,
+// not by import).
 import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -109,6 +110,7 @@ function Gallery({ theme, onTheme }: { theme: ThemeName; onTheme: (t: ThemeName)
       <View style={{ gap: 8 }}>
         <Button label="Open dashboard preview" variant="accent" onPress={() => router.push("/dashboard-preview")} testID="open-dashboard-preview" />
         <Button label="Open Monvelo dashboards (B4b)" variant="secondary" onPress={() => router.push("/monvelo-preview")} testID="open-monvelo-preview" />
+        <Button label="Open field Today (B4c)" variant="secondary" onPress={() => router.push("/field-preview")} testID="open-field-preview" />
       </View>
 
       <Section title="Theme">

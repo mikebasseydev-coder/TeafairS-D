@@ -177,3 +177,54 @@ export async function addAsaMembership(profileId: string, territoryId: string, a
     await db.end();
   }
 }
+
+/**
+ * B4c: one field agent's day in a territory: today's IN_PROGRESS route with
+ * `stops` stops, `visited` of them checked in inside their geofence, trade
+ * orders placed today (written directly, triggers off, as pgTAP 087 does), and
+ * `shops` shops covered in the territory. Names and phones are test-only.
+ */
+export async function fieldDay(
+  profileId: string,
+  territoryId: string,
+  opts: { stops?: number; visited?: number; orders?: number[]; shops?: number } = {},
+): Promise<void> {
+  const { stops = 5, visited = 2, orders = [42000, 100000], shops = 3 } = opts;
+  const db = sql();
+  try {
+    await db.begin(async (tx) => {
+      const [route] = await tx<{ id: string }[]>`
+        insert into public.routes (tenant_id, territory_id, assigned_staff_id, route_date, status)
+        values (${TEAFAIR_TENANT_ID}, ${territoryId}, ${profileId}, (now() at time zone 'Africa/Lagos')::date, 'IN_PROGRESS')
+        returning id`;
+      for (let i = 1; i <= stops; i++) {
+        const [wp] = await tx<{ id: string }[]>`
+          insert into public.route_waypoints (tenant_id, route_id, seq, landmark_name, location)
+          values (${TEAFAIR_TENANT_ID}, ${route.id}, ${i}, ${"PW stop " + i},
+                  extensions.st_setsrid(extensions.st_makepoint(${3.3 + i / 100}, 6.6), 4326))
+          returning id`;
+        if (i <= visited) {
+          await tx`insert into public.field_check_ins (tenant_id, route_id, waypoint_id, user_id, location, captured_at, within_geofence)
+                   values (${TEAFAIR_TENANT_ID}, ${route.id}, ${wp.id}, ${profileId},
+                           extensions.st_setsrid(extensions.st_makepoint(${3.3 + i / 100}, 6.6), 4326), now(), true)`;
+        }
+      }
+      for (let i = 0; i < shops; i++) {
+        const [shop] = await tx<{ id: string }[]>`
+          insert into public.retail_shops (shop_name, contact_phone, density_category, location)
+          values (${"PW shop " + randomUUID().slice(0, 8)}, ${"+23480" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0")},
+                  'MARKET_SQUARE', extensions.st_setsrid(extensions.st_makepoint(3.35, 6.6), 4326))
+          returning id`;
+        await tx`insert into public.tenant_shop_coverage (tenant_id, retail_shop_id, territory_id, assigned_by)
+                 values (${TEAFAIR_TENANT_ID}, ${shop.id}, ${territoryId}, ${profileId})`;
+      }
+      await tx`set local session_replication_role = replica`;
+      for (const total of orders) {
+        await tx`insert into public.orders (tenant_id, channel, agent_id, teafair_agent_id, territory_id, total_amount, status)
+                 values (${TEAFAIR_TENANT_ID}, 'FIELD_SALES', ${profileId}, ${profileId}, ${territoryId}, ${total}, 'PENDING')`;
+      }
+    });
+  } finally {
+    await db.end();
+  }
+}

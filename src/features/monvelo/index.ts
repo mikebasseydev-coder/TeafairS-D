@@ -4,3 +4,5 @@
 export { FinancingStatus, financingTone, financingLabel } from "./components/financing-tone";
 export { MonveloTabScreen, MONVELO_DASHBOARD_ROLES } from "./dashboards/MonveloTabScreen";
 export { MonveloPreviewScreen } from "./dashboards/MonveloPreviewScreen";
+// B4c: the field agent's Today home places this tile in its own grid
+export { MonveloHoldsTile, MonveloHoldsTileSample, type HoldsSampleState } from "./dashboards/HoldsTile";

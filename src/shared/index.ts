@@ -6,6 +6,7 @@ export { gateway } from "./network/gateway";
 export { APP_RPCS, type AppRpcName } from "./network/rpc-map";
 export { GATEWAY_NAMES, gatewaySchemas, type GatewayName, type GatewayBody } from "./network/gateways";
 export { fromGateway, fromPostgrest, networkError, type AppError, type Result } from "./network/errors";
+export { LIVE_POLL_MS, OFFLINE, tileState, useLiveRead, type LiveRead } from "./network/live-read";
 export { queueTone, queueLabel, type QueueStatus } from "./network/queue/queue-tone";
 export { useQueueStatusStore, selectPending, selectAttention, type QueueCounts } from "./network/queue/queue-status-store";
 export { registerReset, runResets, type ResetScope } from "./storage/reset-registry";

@@ -8,8 +8,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 8099;
 const FAKE_RESEND_PORT = 8097;
-// the specs that run against the local stack and its Auth hooks (B2, B3, B4a)
-const AUTH_SPECS = /b(?:[23]|4[ab])-[a-z-]+\.spec\.ts/;
+// the specs that run against the local stack and its Auth hooks (B2, B3, B4a–B4c)
+const AUTH_SPECS = /b(?:[23]|4[abc])-[a-z-]+\.spec\.ts/;
 const PHONE = { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, isMobile: false };
 const TABLET = { ...devices["Desktop Chrome"], viewport: { width: 768, height: 1024 }, isMobile: false };
 

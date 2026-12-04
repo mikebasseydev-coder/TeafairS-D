@@ -3924,6 +3924,9 @@ isOneToOne: false
 "geojson_to_multipolygon":
 { Args: { "p_geojson": Json }; Returns: unknown
                            },
+"get_field_agent_today":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_field_manager_dashboard":
 { Args: { "p_bucket"?: string }; Returns: Json
                            },
