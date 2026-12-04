@@ -158,8 +158,15 @@ test("360 dp: the Deliveries sample has one title, counted sections, and its las
   await page.goto("/deliveries-preview");
   const preview = page.getByTestId("deliveries-preview");
   await expect(preview.getByText("Deliveries", { exact: true })).toHaveCount(1);
-  await expect(preview.getByTestId("deliveries-dispatch-head")).toHaveText("To dispatch (2)");
-  await expect(preview.getByTestId("deliveries-deliver-head")).toHaveText("Out for delivery (2)");
+  // each section head: its title, a count chip, a muted note
+  await expect(preview.getByTestId("deliveries-dispatch-head-title")).toHaveText("To dispatch");
+  await expect(preview.getByTestId("deliveries-dispatch-head-count")).toHaveText("2");
+  await expect(preview.getByTestId("deliveries-deliver-head-title")).toHaveText("Out for delivery");
+  await expect(preview.getByTestId("deliveries-deliver-head-count")).toHaveText("2");
+  await expect(preview.getByTestId("deliveries-deliver-head")).toContainText("Awaiting handoff");
+  // a delivery's card carries its code state's tone bar along the top
+  await expect(preview.getByTestId("deliver-TF-B3N8TZ-accent")).toBeVisible();
+  await expect(preview.getByTestId("dispatch-button-TF-K7M2QX")).toHaveText(/Dispatch order/);
   // the code state sits on the dispatch time's line
   const time = (await preview.getByText(/^Dispatched \d/).first().boundingBox())!;
   const badge = (await preview.getByTestId("code-state-TF-B3N8TZ").boundingBox())!;

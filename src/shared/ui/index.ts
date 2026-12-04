@@ -8,6 +8,7 @@ export { Field, CODE_FIELD_WIDTH, type FieldProps } from "./Field";
 export { PinPad, type PinPadProps } from "./PinPad";
 export { OtpInput, type OtpInputProps } from "./OtpInput";
 export { Card } from "./Card";
+export { CountChip, SectionHead, type SectionHeadProps } from "./SectionHead";
 export { Sheet, type SheetProps } from "./Sheet";
 export { ListRow, type ListRowProps } from "./ListRow";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
@@ -24,7 +25,7 @@ export { LIST_ROW_HEIGHT, BENTO_GAP, BENTO_ROW_HEIGHT, bentoColumns, skeletonRow
 export { TileCaption, TileFigure, TileRow, TileListRow, ShareBar, type TileFigureProps, type TileListRowProps, type ShareBarProps } from "./TileParts";
 export { Ring } from "./Ring";
 export { AreaTrend, TrendLegend, smoothPath } from "./AreaTrend";
-export { IconDisc, type GlyphName } from "./Glyph";
+export { Glyph, IconDisc, type GlyphName } from "./Glyph";
 export { useNow } from "./use-now";
 export { QueueButton, type QueueButtonProps } from "./QueueButton";
 export { useKeyboardOverlap, type MeasurableView } from "./use-keyboard-overlap";

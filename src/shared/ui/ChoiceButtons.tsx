@@ -12,10 +12,29 @@
 // never wrapping a word. Each pill shows 36 dp tall and keeps its full width;
 // its touch target is still the 48 dp minimum around it.
 import { Pressable, ScrollView, View } from "react-native";
+import type { SemanticTone } from "@/shared/tokens";
 import { Text } from "./Text";
 import { useTheme } from "./theme";
 
-export type ChoiceOption<K extends string> = { key: K; label: string; sublabel?: string; disabled?: boolean };
+export type ChoiceOption<K extends string> = {
+  key: K;
+  label: string;
+  sublabel?: string;
+  disabled?: boolean;
+  /** A strip only: a status dot before the label (the label still says it). */
+  dot?: SemanticTone;
+};
+
+// Each tone's dot class is written out so NativeWind sees it.
+const DOT: Record<SemanticTone, string> = {
+  neutral: "bg-tone-neutral",
+  brand: "bg-tone-brand",
+  success: "bg-tone-success",
+  warning: "bg-tone-warning",
+  danger: "bg-tone-danger",
+  info: "bg-tone-info",
+  pending: "bg-tone-pending",
+};
 
 export type ChoiceButtonsProps<K extends string> = {
   options: readonly ChoiceOption<K>[];
@@ -67,12 +86,13 @@ export function ChoiceButtons<K extends string>({ options, value, onChange, labe
               style={{ flexShrink: 0, minHeight: Math.max(MIN_CHOICE_HEIGHT, metrics.minTouch) }}
             >
               <View
-                className={`items-center justify-center rounded-full border ${on ? "border-action bg-action" : "border-control bg-surface"} ${
+                className={`flex-row items-center justify-center rounded-full border ${on ? "border-action-strong bg-action-strong" : "border-control bg-surface"} ${
                   o.disabled && !on ? "opacity-60" : ""
                 }`}
-                style={{ minHeight: STRIP_PILL_HEIGHT, paddingHorizontal: STRIP_PILL_PADDING }}
+                style={{ minHeight: STRIP_PILL_HEIGHT, paddingHorizontal: STRIP_PILL_PADDING, gap: 6 }}
               >
-                <Text variant="label" color={on ? "on-action" : "ink"} numberOfLines={1}>
+                {o.dot ? <View className={`rounded-full ${DOT[o.dot]}`} style={{ width: 8, height: 8 }} importantForAccessibility="no" /> : null}
+                <Text variant="label" color={on ? "on-action-strong" : "ink"} numberOfLines={1}>
                   {o.label}
                 </Text>
               </View>

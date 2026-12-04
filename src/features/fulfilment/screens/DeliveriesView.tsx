@@ -11,7 +11,20 @@ import { ScrollView, View } from "react-native";
 import type { AppError } from "@/shared/network/errors";
 import { queueTone, type QueueStatus } from "@/shared/network/queue/queue-tone";
 import { lagosTime, naira } from "@/shared/format";
-import { Badge, Banner, Button, Card, EmptyState, Field, SkeletonList, Text, TileCaption, useKeyboardOverlap, type MeasurableView } from "@/shared/ui";
+import {
+  Badge,
+  Banner,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  SectionHead,
+  SkeletonList,
+  Text,
+  TileCaption,
+  useKeyboardOverlap,
+  type MeasurableView,
+} from "@/shared/ui";
 import { codeState, isCode, refusalWords, type FulfilmentQueue, type OutForDelivery, type ToDispatch } from "../services/fulfilment-reply";
 
 export type DeliveriesSection = "all" | "dispatch" | "deliver";
@@ -57,20 +70,26 @@ function DispatchCard({ o, p }: { o: ToDispatch; p: DeliveriesViewProps }) {
     <Card testID={`dispatch-${o.public_reference}`}>
       <View style={{ gap: 8 }}>
         <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
-          <Text variant="heading">{o.public_reference}</Text>
-          <Text variant="label" tabular>
+          <Text variant="heading" tabular style={{ letterSpacing: 0.5 }}>
+            {o.public_reference}
+          </Text>
+          <Text variant="heading" tabular>
             {naira(o.total_amount)}
           </Text>
         </View>
-        <TileCaption>
-          {o.line_count} line{o.line_count === 1 ? "" : "s"} · paid, placed {lagosTime(o.placed_at)}
-        </TileCaption>
+        <View className="flex-row flex-wrap items-center" style={{ gap: 8 }}>
+          <TileCaption>
+            {o.line_count} line{o.line_count === 1 ? "" : "s"}
+          </TileCaption>
+          <Badge tone="success" label="Paid" />
+        </View>
+        <TileCaption>Placed {lagosTime(o.placed_at)}</TileCaption>
         {q ? (
           <View className="flex-row">
             <Badge tone={queueTone[q]} label={QUEUED_WORDS[q]} testID={`dispatch-queued-${o.public_reference}`} />
           </View>
         ) : (
-          <Button label="Dispatch" onPress={() => p.onDispatch(o)} testID={`dispatch-button-${o.public_reference}`} />
+          <Button label="Dispatch order" icon="truck" arrow onPress={() => p.onDispatch(o)} testID={`dispatch-button-${o.public_reference}`} />
         )}
         <Note note={p.notes[o.order_id]} testID={`dispatch-note-${o.public_reference}`} />
       </View>
@@ -84,11 +103,13 @@ function DeliverCard({ o, p }: { o: OutForDelivery; p: DeliveriesViewProps }) {
   const busy = p.busy[o.order_id];
   const online = !p.offline;
   return (
-    <Card testID={`deliver-${o.public_reference}`}>
+    <Card testID={`deliver-${o.public_reference}`} accent={state.tone}>
       <View style={{ gap: 8 }}>
         <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
-          <Text variant="heading">{o.public_reference}</Text>
-          <Text variant="label" tabular>
+          <Text variant="heading" tabular style={{ letterSpacing: 0.5 }}>
+            {o.public_reference}
+          </Text>
+          <Text variant="heading" tabular>
             {naira(o.total_amount)}
           </Text>
         </View>
@@ -178,9 +199,7 @@ export function DeliveriesView(p: DeliveriesViewProps) {
 
         {p.view && showDispatch ? (
           <View style={{ gap: 8 }} testID="deliveries-dispatch">
-            <Text variant="heading" testID="deliveries-dispatch-head">
-              To dispatch ({dispatch.length})
-            </Text>
+            <SectionHead title="To dispatch" count={dispatch.length} note="Paid, ready for the rider" testID="deliveries-dispatch-head" />
             {dispatch.length === 0 ? (
               <TileCaption>No paid web order is waiting for dispatch.</TileCaption>
             ) : (
@@ -191,9 +210,7 @@ export function DeliveriesView(p: DeliveriesViewProps) {
 
         {p.view && showDeliver ? (
           <View style={{ gap: 8 }} testID="deliveries-deliver">
-            <Text variant="heading" testID="deliveries-deliver-head">
-              Out for delivery ({deliver.length})
-            </Text>
+            <SectionHead title="Out for delivery" count={deliver.length} note="Awaiting handoff" testID="deliveries-deliver-head" />
             {deliver.length === 0 ? (
               <TileCaption>Nothing is out for delivery in your area.</TileCaption>
             ) : (
