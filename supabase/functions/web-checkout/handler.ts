@@ -14,12 +14,16 @@ import { clientIp } from "../_shared/commerce/client-ip.ts";
 import { normalizePhone } from "../_shared/core/phone.ts";
 import type { VerifyTurnstile } from "../_shared/commerce/turnstile.ts";
 import type { InitializeTransaction } from "../_shared/payments/paystack.ts";
+import type { RedisClient } from "../_shared/cache/redis.ts";
+import { invalidateDashboardsFor } from "../_shared/cache/dashboard-invalidation.ts";
 
 export type WebCheckoutDeps = PublicGatewayDeps & {
   verifyTurnstile: VerifyTurnstile;
   initializeTransaction: InitializeTransaction;
   newReference: () => string;
   callbackUrl: string;
+  /** B4a: clears the tenant's dashboard cache after an order is placed. */
+  redis?: RedisClient;
 };
 
 const schema = z.object({
@@ -113,7 +117,7 @@ export function createWebCheckoutHandler(deps: WebCheckoutDeps): (req: Request) 
       }
       : null;
 
-    return await rpc("place_web_order", {
+    const placed = await rpc<{ order_id?: string } & Record<string, unknown>>("place_web_order", {
       p_idempotency_key: body.idempotency_key,
       p_code: body.code ?? null,
       p_lga_id: body.lga_id,
@@ -128,5 +132,8 @@ export function createWebCheckoutHandler(deps: WebCheckoutDeps): (req: Request) 
       p_phone_verification_token: body.phone_verification_token,
       p_checkout: checkout && { ...checkout, split },
     });
+    // B4a: a new PENDING order moves the tenant's pipeline; the order is committed
+    if (placed?.order_id) await invalidateDashboardsFor(deps.redis, rpc, { orderId: placed.order_id });
+    return placed;
   }, deps);
 }

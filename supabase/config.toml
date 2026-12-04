@@ -64,8 +64,9 @@ enabled = true
 schema_paths = []
 
 [db.seed]
-# If enabled, seeds the database after migrations during a db reset.
-enabled = true
+# Off: there is no seed.sql. The local RTM fixture is supabase/seed.ts, run by
+# `pnpm db:seed` (or `pnpm db:fresh` = reset + seed) after the reset.
+enabled = false
 # Specifies an ordered list of seed files to load during db reset.
 # Supports glob patterns relative to supabase directory: "./seeds/*.sql"
 sql_paths = ["./seed.sql"]
@@ -518,6 +519,14 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.order-dispatch]
+verify_jwt = false
+
+# B4a: the field-manager dashboard through the 60 s Redis cache (user gateway)
+[functions.dashboard-read]
+verify_jwt = false
+
+# B4d: the shop owner's buy again and invoices through the 60 s Redis cache (user gateway)
+[functions.restock-read]
 verify_jwt = false
 
 [functions.order-delivery-pin]

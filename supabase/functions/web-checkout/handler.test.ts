@@ -3,6 +3,7 @@ import type { Rpc } from "../_shared/core/db.ts";
 import { GatewayError } from "../_shared/core/errors.ts";
 import type { InitializeRequest, InitializeTransaction } from "../_shared/payments/paystack.ts";
 import { createWebCheckoutHandler } from "./handler.ts";
+import { createMemoryRedisAdapter, createRedisClient, type RedisClient, redisKeys } from "../_shared/cache/redis.ts";
 
 const ORIGIN = "https://teafairweb.com";
 const KEY = "c0000000-0000-0000-0000-000000000001";
@@ -10,6 +11,7 @@ const QUOTE = {
   total: 5580, currency: "NGN",
   split: { web_pos_partner_id: "p1", subaccount_code: "ACCT_grace01", commission_bps: 150, partner_share: 83.7 },
 };
+const DASH_TENANT = "7eaf0000-0000-4000-8000-000000000001";
 const TOKEN = "A".repeat(43);
 const LGA = "d0000000-0000-0000-0000-000000000009";
 const PLACED = { order_id: "o1", public_reference: "TF-7K3Q9X", total: 5580 };
@@ -18,6 +20,7 @@ type Opts = {
   human?: boolean | Error;
   quote?: unknown | Error;
   initFails?: boolean;
+  redis?: RedisClient;
 };
 
 function setup(opts: Opts = {}) {
@@ -26,6 +29,7 @@ function setup(opts: Opts = {}) {
   const turnstileCalls: Array<[string, string | null]> = [];
   const rpc: Rpc = <T>(fn: string, args: Record<string, unknown>) => {
     rpcCalls.push([fn, args]);
+    if (fn === "dashboard_cache_tenants") return Promise.resolve([DASH_TENANT] as T);
     const result = fn === "quote_web_order" ? (opts.quote ?? QUOTE) : PLACED;
     return result instanceof Error ? Promise.reject(result) : Promise.resolve(result as T);
   };
@@ -45,6 +49,7 @@ function setup(opts: Opts = {}) {
     initializeTransaction,
     newReference: () => "TFW-FIXED",
     callbackUrl: "https://teafairweb.com/checkout/complete",
+    redis: opts.redis,
   });
   return { handler, rpcCalls, inits, turnstileCalls };
 }
@@ -238,4 +243,29 @@ Deno.test("an IPv6 client address reaches the consent record (R19)", async () =>
   assertEquals(res.status, 200);
   await res.body?.cancel();
   assertEquals(rpcCalls[1][1].p_client_ip, "2001:db8::42");
+});
+
+// B4a: the tenant's 60 s dashboard cache is cleared only after the RPC succeeded
+async function cachedDashboard(tenant = DASH_TENANT) {
+  const adapter = createMemoryRedisAdapter();
+  const redis = createRedisClient(adapter, { warn: () => {} });
+  const key = redisKeys.dashboard(tenant, "20000000-0000-0000-0000-000000000003", "TM", "today");
+  await redis.setCachedJson(key, { generated_at: "x" });
+  return { redis, cached: () => adapter.keys().includes(key) };
+}
+
+Deno.test("a placed order clears its tenant's dashboard cache, looked up by the order", async () => {
+  const { redis, cached } = await cachedDashboard();
+  const { handler, rpcCalls } = setup({ redis });
+  assertEquals((await post(handler, order())).status, 200);
+  assertEquals(cached(), false);
+  assertEquals(rpcCalls.at(-1), ["dashboard_cache_tenants", { p_order_id: "o1", p_paystack_reference: null }]);
+});
+
+Deno.test("a refused checkout leaves the dashboard cache alone", async () => {
+  const { redis, cached } = await cachedDashboard();
+  const { handler, rpcCalls } = setup({ redis, initFails: true });
+  assertEquals((await post(handler, order())).status, 502);
+  assertEquals(cached(), true);
+  assertEquals(rpcCalls.some(([fn]) => fn === "dashboard_cache_tenants"), false);
 });

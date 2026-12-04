@@ -33,7 +33,9 @@ the authority; this file is the working summary.
 | Monvelo deferred minors: live supply-day end, zone-scoped ZSM nomination reads | done (local) |
 | A7. Tenant support tickets and ticket emails (outbox, `email-outbox-send`) | done (local) |
 | A8. Monvelo cover (GIT, stock cover, loss claims, declarations, insurer webhook, onboarding terms) | done (merged into local main) |
-| 4. Client offline queue | needs Spec B |
+| Admin provisioning and batch loads (`provision_tenant`, `upsert_tenant_skus`, `post_opening_stock`) | done (local) |
+| Monvelo (A6) §23: field scope and dashboard, TM oversight, partner codes and kinds, 200 m radius, pairing, 15:00 cutoff for next-day supply, owner codes by email | done (local) |
+| 4. Client offline queue | Spec B slice B5 built locally (2026-12-04): the queue in `src/shared/network/queue/`, team chat; tenant-scoped chat reads (migration `20261207120000`, pgTAP 091); B5b: Deliveries and funding reads (migration `20261208120000`, pgTAP 092) and tenant-scoped realtime |
 
 Linked to remote project `vwmjyfjdwrohfizljxrq`. Per the 2026-10-15 push
 (GitHub `main` at `42dd15b`), the remote has the 29 migrations up to
@@ -617,6 +619,134 @@ functions `send-auth-sms` and `send-auth-email`, local only. From the
    Twilio must not be bought for this.
 6. Meta: the `teafair_otp` authentication template is now also the sign-in
    code. With no SMS fallback, a number not on WhatsApp cannot sign in.
+
+### Email-first sign-in (user decision 2026-11-25)
+
+Migration `20261125120000_auth_email_first`, pgTAP 082 (002 and 004 updated),
+the changed `send-auth-email`, local only. Meta's WhatsApp templates and the
+Nigerian sender-ID approvals are not in place, so every persona signs in by
+email (a 6-digit code or a password). **This supersedes the "verified phones
+only" and "magic links refused" lines of the auth hardening section above.**
+
+- `profiles.phone_number` is nullable; a profile holds an email, a phone or
+  both (`profiles_contact_present`). `handle_new_user` takes both from
+  GoTrue's own columns (never metadata, H1); a confirmed email or phone change
+  in `auth.users` follows into `profiles` (`on_auth_user_contact_changed`).
+- `invite_tenant_user`, `add_monvelo_member`, `appoint_zone_manager` and
+  `appoint_client_service_manager` take `p_contact` (was `p_phone_number`;
+  same types, order and grants): a confirmed email or a confirmed phone
+  (`resolve_verified_account`). Errors never echo the contact. A phone keeps
+  the idempotency key `phone_number`, so old keys still replay.
+- `send-auth-email` now sends the sign-in code for GoTrue's `magiclink` and
+  `email` actions: **the code only, never a link**, and only when
+  `auth_email_context(user)` (service role, after the hook signature; listed
+  in the R46 guard) allows the person: a platform role, an ACTIVE or INVITED
+  membership, an ACTIVE Monvelo agent membership, or a registered shop. Its
+  `audience` picks the copy: TEAM (platform and tenant staff, who win),
+  MONVELO, TRADE. Anyone else gets the hook's 403. Reauthentication is still
+  refused. The Monvelo read sits in `is_monvelo_agent_member` (internal) so
+  045's domain guard holds.
+- `send-auth-sms` is unchanged and parked. The shop owner's OTP code still
+  goes to a verified phone and fails closed without one. **Superseded for
+  Monvelo by A6 §23.6:** the consent, policy, delivery and repayment codes go
+  to the owner's verified email.
+- **Deploy:** push the migration, then deploy `send-auth-email` straight
+  after (the old hook refuses sign-in codes). The Send Email hook must be
+  re-enabled in the dashboard with a correct `SEND_EMAIL_HOOK_SECRET`. Email
+  OTP expiry is `otp_expiry = 3600` locally; set it shorter on the remote.
+
+### Onboarding: invitations and the membership PIN (2026-11-25)
+
+Migration `20261125130000_auth_onboarding_invitations_pin`, pgTAP 083, local
+only. Before it, an INVITED member could sign in but never get a tenant (the
+claims hook counts ACTIVE only), and nothing wrote `tenant_users.pin_hash`.
+All six are `authenticated`; none takes a tenant id.
+
+- `list_my_invitations()`: the caller's INVITED memberships in ACTIVE
+  tenants, with the tenant's name and code and the post's place names.
+- `accept_tenant_invitation(key, tenant_user_id)`: INVITED -> ACTIVE; primary
+  when the caller has no ACTIVE primary, so the refreshed token carries it.
+  Replies `refresh_session: true`. Another person's id, an unknown one and a
+  used one are all P0001 "invitation not found"; an inactive tenant is P0001.
+- `decline_tenant_invitation(key, tenant_user_id)`: INVITED -> DISABLED. The
+  unique `(tenant_id, profile_id)` means re-inviting a decliner needs a
+  re-enable path (not built).
+- `get_my_pin_status()` (a read; exempt in 004's contract check):
+  `{tenant_user_id, pin_set, locked_until}` for the active membership.
+- `set_tenant_pin(key, new_pin)`: the first PIN only. `change_tenant_pin(key,
+  current_pin, new_pin)`: shares `verify_pin`'s 5 attempts and 15-minute lock;
+  a wrong or locked current PIN is a reply `{changed:false,
+  attempts_remaining, locked_until}` (A5 R5), so use a fresh key per attempt.
+- PINs: four digits, not one digit repeated, not a run (`pin_policy_refusal`,
+  internal), bcrypt cost 10 (what `verify_pin` reads). A PIN never enters the
+  idempotency request, a reply, an error or an audit row. Each membership has
+  its own PIN. A forgotten PIN has no reset path yet.
+
+### Tenant-scoped chat reads for the app (B5, 2026-12-04)
+
+Migration `20261207120000_chat_reads_b5`, pgTAP 091, local only. A4's
+`my_chat_channel_ids()` spans every tenant a person belongs to, so the app
+reads chat only through two STABLE SECURITY DEFINER reads that keep to the
+JWT's tenant, after `assert_tenant_role(ZSM, TM, ASM, DSM, DSA)`:
+
+- `get_chat_inbox()`: the caller's rooms in the active tenant, with a title
+  (Announcements, "<zone> zone", "<territory> territory", or the other
+  person's name), `can_post`, the last message time and unread (at most 100).
+- `get_chat_thread(channel, limit default 50)`: the latest messages, oldest
+  first, the limit clamped to 1..100; a hidden message's body is null; a
+  room outside the tenant or the caller's rooms is 42501.
+
+Neither returns a phone, an email or a profile id. Posting stays A4's
+`post_chat_message` (sent through the app's offline queue, so its
+idempotency key is made at enqueue and reused on every retry).
+
+### Deliveries and funding reads for the app (B5b, 2026-12-04)
+
+Migration `20261208120000_fulfilment_funding_reads_b5b`, pgTAP 092, local
+only. Two STABLE SECURITY DEFINER reads, `authenticated`:
+
+- `get_fulfilment_queue()`: LM, ZSM, TM, DSM (`assert_tenant_role`, the JWT
+  tenant). Paid web orders the caller may dispatch (A5
+  `fulfilment_can_dispatch`) and orders in transit they may deliver
+  (`fulfilment_delivery_path`), at most 50 each: reference, total, line
+  count, code sent, resends today, a live lock, the ZSM lock, and whether
+  tracking is set. Never a buyer contact, the code, its hash or the tracking
+  text.
+- `get_monvelo_agent_claims()`: an ACTIVE member of an ACTIVE agent (42501
+  otherwise, tenant staff included): that agent's live CLAIMED financings
+  (reference, brand, principal, supply date, expiry, `fundable`). Never the
+  shop. Funding stays `monvelo-fund`, a fresh key per attempt.
+
+### Admin provisioning and batch loads (2026-11-27)
+
+Migration `20261127120000_admin_provisioning_batches`, pgTAP 084, local only.
+These are the TeafairWeb admin contracts in `docs/spec-b-client.md` §2. All
+three are `authenticated`, none takes a tenant id, and each holds the 049
+citation guard.
+
+- `provision_tenant(key, name, preferred_code default null)`: for a
+  PLATFORM_SUPER_ADMIN. The code is normalised to the tenants CHECK
+  `^[A-Z0-9_]{2,16}$`: upper case, every other run of characters one `_`, at
+  most 13 characters. A collision appends `_02` … `_99`, under an advisory
+  lock. It creates the default `tenant_settings`; the insert triggers add the
+  chat channel and the FOOD and COSMETICS categories. Audited on the new
+  tenant.
+- `upsert_tenant_skus(key, decision_id, items)`: the CSM, citing a CATALOGUE
+  decision; the batch form of `upsert_catalogue_product`. It takes 1 to 500
+  items, each `sku_code` `^[A-Z0-9_-]{3,40}$` and unique in the batch, with
+  positive whole pack factors. The whole batch is validated before the first
+  write, so a refusal writes nothing. An unchanged item is `skipped` and gets
+  no audit row. Replies `{created, updated, skipped}`.
+- `post_opening_stock(key, decision_id, warehouse_id, items, reference default null)`:
+  the CSM or the LM, citing a STOCK decision. It works only on a warehouse
+  with no movement yet, and later stock is `record_stock_receipt`. Each line
+  is a RECEIPT movement plus a batch increment, never an overwrite.
+  `reason` is `opening stock: <reference>`. The reference is a GRN-style
+  token (`^[A-Za-z0-9][A-Za-z0-9 _./-]{0,79}$`), so it cannot carry an email
+  or a `+` phone number.
+- Deviation from the request that prompted it: the request gave the
+  catalogue and stock loads to ZSM/ASM without a decision. A6 §16.4 and 049
+  keep them with the CSM (and the LM for stock), always citing a decision.
 
 ### Domain separation (A6 §15)
 
@@ -1213,6 +1343,48 @@ calls, as amended, and the material rulings are recorded in A6 §19.
   REPAID_LATE, and the TENANT_ADMIN's reads. It moves time as postgres through
   `DB_URL`.
 
+### Monvelo (A6) §23: field activation, partners, pairing, cutoff, email codes (2026-11-27)
+
+Migrations `20261127130000`-`20261127130300`, pgTAP 085 and 086, local only.
+The rulings, invariants and calls are A6 §23; read it before touching any
+of these.
+
+- **Field scope:** `my_monvelo_field_area_ids()` (ZSA: the zone's areas; ASA:
+  its area) and `my_monvelo_field_agent_ids()`. Field agents read partners in
+  scope plus their own recruits (no longer every ACTIVE agent) and every
+  financing in scope. `my_monvelo_territory_ids()` is TM-only (ASM removed).
+- **Reads:** `get_monvelo_field_dashboard()` (ZSA/ASA),
+  `monvelo_field_partners_near(shop, radius)` (ZSA/ASA, liquidity partners),
+  `get_monvelo_tm_oversight(p_days)` (TM; counts only, never a partner). The
+  two jsonb reads are exempt in 004.
+- **Partners:** `monvelo_agents.partner_kind` (`LIQUIDITY_PARTNER` or
+  `RETAIL_INDEPENDENT_PARTNER`, via `p_agent.partner_kind` at registration)
+  and `partner_code` (`MP-` + 8 base32), both immutable. Table triggers keep
+  pledges and pairings for liquidity partners only.
+- **Radius:** `offer_radius_m` is 200 m.
+- **Pairing:** `pair_monvelo_shop_agent` and `unpair_monvelo_shop_agent`
+  (ZSA own zone, ASA own area; reason 10..500 to unpair; unpairing ends the
+  open offers' exclusive window), history in `monvelo_shop_pairings`;
+  a RECRUITED nomination records a `NOMINATION` pairing.
+- **Cutoff:** a request is for `monvelo_request_supply_date()` (today + 1)
+  and only before `monvelo_order_cutoff_at(supply_date)` (15:00 Lagos the
+  day before); the TM's approval closes at the same instant. A financed trade
+  order's reservations are held through the supply date (`stock_hold_order`;
+  a RESERVED row may now take a later expiry, nothing else).
+- **Email codes:** the four owner codes go to the verified sign-in email
+  (`destination_email`); the gateways send through Resend
+  (`_shared/monvelo/code-email.ts`; `RESEND_API_KEY` now required by
+  `monvelo-shop-consent`, `monvelo-confirm-delivery` and
+  `monvelo-confirm-repayment`; optional `MONVELO_EMAIL_FROM`). A request
+  needs the owner's verified email, not phone.
+- **Tests written before §23** pin same-day supply, a 23:59:59.999999
+  cutoff and 1,000 m in their own transaction, and give each verified-phone
+  fixture a verified email. So does the Step 2 integration flow (through
+  `DB_URL`; `db reset` afterwards).
+- **Deploy:** set `RESEND_API_KEY` (and `MONVELO_EMAIL_FROM`) for the three
+  gateways and deploy them straight after the push: the old gateways read
+  `destination_phone`, which the RPCs no longer return.
+
 ### Addendum A7 (tenant support tickets and ticket emails)
 
 Migrations `20261031121500_tenant_support_tickets` and
@@ -1480,6 +1652,21 @@ with it and with `SUPABASE_SERVICE_ROLE_KEY` unset. Only then disable the
 legacy keys. Locally the CLI may inject only the legacy keys, so that path is
 the one the integration run proves.
 
+### Redis (user decision 2026-12-02)
+
+The rules are in the root `CLAUDE.md`, "Redis architecture and guardrails".
+In short: `_shared/cache/redis.ts` is the only Redis code (Upstash REST,
+never TCP); Redis holds the 60 s dashboard cache, idempotency locks and rate
+limits only, never a record; keys come from `redisKeys` (tenant id in every
+tenant key, emails and phones hashed); caches fail open within 150 ms, locks
+and limits return `degraded` on a Redis failure; invalidation is a key
+deletion from the mutation's Edge Function, never from SQL. Live consumers:
+`send-auth-email` (5 codes per address per 15 min), `process-payment` (the
+`idem:paystack` lock on charge.success) and the message router (5 SMS per
+number per 15 min before KudiSMS). Locally the sidecar is
+`docker-compose.redis.yml` (`pnpm dev:redmi` wires it); unset variables
+mean no Redis, which every caller survives.
+
 ## Layout
 
 ```
@@ -1488,7 +1675,7 @@ supabase/
 ├── migrations/        hand-written, ordered — Supabase CLI owns all DDL
 ├── tests/database/    pgTAP, run by `supabase test db`
 └── functions/         Edge Functions — one flat directory per function
-    └── _shared/       core/ (gateway kernel, public-gateway, phone) · auth/ · commerce/ · payments/ · monvelo/ · messaging/ · storage/ · support/ · fulfilment/
+    └── _shared/       core/ (gateway kernel, public-gateway, phone) · auth/ · cache/ (Redis) · commerce/ · payments/ · monvelo/ · messaging/ · storage/ · support/ · fulfilment/
 ```
 
 Code is grouped by domain: `auth`, `rtm-core`, `commerce` (the web
@@ -1604,11 +1791,18 @@ one responsibility per file. Third-party versions appear only in
 
 ```bash
 supabase functions serve --env-file supabase/functions/.env     # serve locally
-deno test --allow-env --allow-read supabase/functions/         # unit tests (+ R46 guards)
+deno test --node-modules-dir=none --allow-env --allow-read supabase/functions/   # unit tests (+ R46 guards)
 supabase status -o env > supabase/.env.test.local               # then:
-deno test --allow-net --allow-env --env-file=supabase/.env.test.local \
+deno test --node-modules-dir=none --allow-net --allow-env --env-file=supabase/.env.test.local \
   --env-file=supabase/functions/.env supabase/functions/_tests/gateway.integration.ts
 ```
+
+**`--node-modules-dir=none` is required** on every `deno test` and `deno check`.
+The repo-level tooling uses pnpm, which creates a root `node_modules` beside
+`package.json`. Without the flag, Deno looks for the functions' `npm:` imports
+(`@sentry/deno`, `postgres`, …) there and fails before any test runs. The flag
+keeps Deno on its own cache, so the functions stay out of pnpm's install. There
+is deliberately no `deno.json`, so deploy bundling is unchanged.
 
 Before the integration run: `supabase db reset` wipes Vault, so run
 `select vault.create_secret('<GATEWAY_SECRET>', 'gateway_secret');` (A5, R16),

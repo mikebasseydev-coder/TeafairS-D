@@ -5,6 +5,7 @@ import { turnstileVerifier } from "../_shared/commerce/turnstile.ts";
 import { paystackInitializer } from "../_shared/payments/paystack.ts";
 import { createWebCheckoutHandler } from "./handler.ts";
 import { observe } from "../_shared/core/observability.ts";
+import { createRedisClientFromEnv } from "../_shared/cache/redis.ts";
 
 // public-flavoured (A1 §5): anonymous callers, gated by Turnstile; RPCs are service_role only
 Deno.serve(observe("web-checkout", createWebCheckoutHandler({
@@ -20,4 +21,5 @@ Deno.serve(observe("web-checkout", createWebCheckoutHandler({
   }),
   newReference: () => `TFW-${crypto.randomUUID()}`,
   callbackUrl: requireEnv("WEB_CHECKOUT_CALLBACK_URL"),
+  redis: createRedisClientFromEnv(),
 })));

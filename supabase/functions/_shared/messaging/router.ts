@@ -6,6 +6,7 @@ import { traced } from "../core/observability.ts";
 import type { Rpc } from "../core/db.ts";
 import { serviceRpc } from "../core/db.ts";
 import type { SmsSender } from "../core/sms.ts";
+import { createRedisClientFromEnv, parseRateLimit, type RateLimitResult, redisKeys } from "../cache/redis.ts";
 import { smsSenderFromEnv } from "../core/sms.ts";
 import {
   sendWhatsAppTemplate,
@@ -55,6 +56,18 @@ export class MessageDeliveryError extends Error {
   }
 }
 
+/**
+ * The number reached its SMS allowance (Redis rl:sms:phone:{sha256 prefix});
+ * KudiSMS was not called. A MessageDeliveryError, so every existing handler
+ * still treats it as "not sent"; OTP gateways answer it with 429.
+ */
+export class MessageRateLimitedError extends MessageDeliveryError {
+  constructor(readonly retryAfterSeconds: number) {
+    super("SMS allowance for this number reached");
+    this.name = "MessageRateLimitedError";
+  }
+}
+
 /** Provider error code only: Meta's error.code, or a fixed word. Never raw error text. */
 function whatsAppErrorCode(e: unknown): string {
   if (e instanceof WhatsAppError && e.code) return e.code;
@@ -68,6 +81,8 @@ export function createMessageRouter(deps: {
   sms: SmsSender;
   log: (entry: DeliveryLogEntry) => Promise<void>;
   timeoutMs?: number;
+  /** Counts an SMS to the number before KudiSMS is called; absent or Redis down: no limit. */
+  smsRateLimit?: (to: string) => Promise<RateLimitResult>;
 }): MessageSender {
   const sendWhatsApp = deps.sendWhatsApp ?? sendWhatsAppTemplate;
   const timeoutMs = deps.timeoutMs ?? 15000;
@@ -113,6 +128,11 @@ export function createMessageRouter(deps: {
     }
 
     if (msg.whatsappOnly) throw new MessageDeliveryError("WhatsApp delivery failed");
+    const allowance = deps.smsRateLimit ? await deps.smsRateLimit(to) : null;
+    if (allowance && !allowance.allowed) {
+      await record("SMS", "FAILED");
+      throw new MessageRateLimitedError(allowance.retryAfterSeconds);
+    }
     try {
       await traced("sms.send", "message.send", { channel: "SMS", purpose: msg.purpose }, () => deps.sms(to, msg.smsText));
     } catch {
@@ -126,7 +146,11 @@ export function createMessageRouter(deps: {
 
 /** Live wiring: env config, KudiSMS fallback, and the service-only delivery log RPC. */
 export function messageRouterFromEnv(rpc: Rpc = serviceRpc()): MessageSender {
+  // SMS per number, "<count>/<seconds>" (default 5 per 15 minutes); no Redis: off
+  const [smsLimit, smsWindow] = parseRateLimit(Deno.env.get("SMS_RATE_LIMIT"), [5, 900]);
+  const redis = createRedisClientFromEnv();
   return createMessageRouter({
+    smsRateLimit: async (to) => redis.checkRateLimit(await redisKeys.rateLimitSms(to), smsLimit, smsWindow),
     whatsapp: whatsAppConfigFromEnv(),
     sms: smsSenderFromEnv(),
     log: async (e) => {
