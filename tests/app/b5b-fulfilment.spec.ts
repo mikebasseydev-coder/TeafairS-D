@@ -9,7 +9,7 @@
 // are pgTAP 092's; the keys and realtime cleanup are the unit tests'.
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { setPin, signIn } from "./support/flows";
-import { SMALL_PHONE, expectNothingCut } from "./support/layout";
+import { SMALL_PHONE, cutElements, expectNothingCut } from "./support/layout";
 import { addMembership, chatTerritory, createPerson, ensureGatewaySecret, orderStatus, postAs, testTerritory, webOrdersForFulfilment } from "./support/stack";
 
 test.describe.configure({ mode: "serial" });
@@ -123,6 +123,60 @@ test("360 dp: the Deliveries and Fundings samples with nothing cut", async ({ pa
   await expect(page.getByTestId("fund-MV-K7M2QXBA")).toHaveText("Open payment page");
   await page.getByTestId("state-offline").click();
   await expect(page.getByTestId("fundings-offline")).toContainText("never queued");
+});
+
+// Redmi 14C, 360 dp (user, 2026-12-04): every preview's state pills sit on
+// one line each, scroll sideways, show 36 dp tall with a 48 dp touch target
+// and 8 dp apart; the Deliveries sample has no second title, counts its
+// sections, and its last card's buttons clear the bottom edge.
+for (const route of ["deliveries", "fundings", "chat", "queue", "restock", "field", "monvelo"]) {
+  test(`360 dp: the ${route} preview's state pills never wrap`, async ({ page }) => {
+    await page.setViewportSize(SMALL_PHONE);
+    await page.goto(`/${route}-preview`);
+    const strip = page.getByTestId("state-strip");
+    await expect(strip).toBeVisible();
+    const radios = await strip.getByRole("radio").all();
+    expect(radios.length).toBeGreaterThanOrEqual(4);
+    const boxes = [];
+    for (const r of radios) {
+      const touch = (await r.boundingBox())!;
+      const pill = (await r.locator(":scope > div").first().boundingBox())!;
+      expect(touch.height).toBeGreaterThanOrEqual(48);
+      // one line: a wrapped label would make the pill taller than 36 dp
+      expect(Math.round(pill.height)).toBe(36);
+      boxes.push(touch);
+    }
+    for (let i = 1; i < boxes.length; i++) expect(Math.round(boxes[i].x - (boxes[i - 1].x + boxes[i - 1].width))).toBe(8);
+    // the first pill starts 16 dp in from the screen edge
+    expect(Math.round(boxes[0].x)).toBe(16);
+    expect(await cutElements(page.getByTestId(`${route}-preview`))).toEqual([]);
+  });
+}
+
+test("360 dp: the Deliveries sample has one title, counted sections, and its last buttons clear the bottom", async ({ page }) => {
+  await page.setViewportSize(SMALL_PHONE);
+  await page.goto("/deliveries-preview");
+  const preview = page.getByTestId("deliveries-preview");
+  await expect(preview.getByText("Deliveries", { exact: true })).toHaveCount(1);
+  await expect(preview.getByTestId("deliveries-dispatch-head")).toHaveText("To dispatch (2)");
+  await expect(preview.getByTestId("deliveries-deliver-head")).toHaveText("Out for delivery (2)");
+  // the code state sits on the dispatch time's line
+  const time = (await preview.getByText(/^Dispatched \d/).first().boundingBox())!;
+  const badge = (await preview.getByTestId("code-state-TF-B3N8TZ").boundingBox())!;
+  expect(Math.abs(time.y + time.height / 2 - (badge.y + badge.height / 2))).toBeLessThan(8);
+  // Confirm and Resend side by side, each 48 dp or more
+  const confirm = (await preview.getByTestId("confirm-TF-B3N8TZ").boundingBox())!;
+  const resend = (await preview.getByTestId("resend-TF-B3N8TZ").boundingBox())!;
+  expect(Math.abs(confirm.y - resend.y)).toBeLessThan(1);
+  expect(Math.min(confirm.height, resend.height)).toBeGreaterThanOrEqual(48);
+  // scrolled to the end, the last card's buttons end at least 24 dp above the window's bottom
+  await preview.getByTestId("deliveries").evaluate((el) => {
+    const s = el.querySelector("div") ?? el;
+    el.scrollTop = el.scrollHeight;
+    s.scrollTop = s.scrollHeight;
+  });
+  const after = (await preview.getByTestId("resend-TF-B3N8TZ").boundingBox())!;
+  expect(after.y + after.height).toBeLessThanOrEqual(SMALL_PHONE.height - 24 + 1);
 });
 
 test("a TM opens Deliveries from Home", async ({ page }) => {

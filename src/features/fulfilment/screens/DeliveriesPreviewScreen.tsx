@@ -43,7 +43,7 @@ export function DeliveriesPreviewScreen() {
           <Text variant="label">Deliveries</Text>
           <Badge tone="neutral" label="Preview data" testID="preview-badge" />
         </View>
-        <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" />
+        <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" direction="strip" bleed={12} />
       </View>
       <DeliveriesView
         view={view}
@@ -61,6 +61,7 @@ export function DeliveriesPreviewScreen() {
         onConfirm={noop}
         onResend={noop}
         onRefresh={noop}
+        showTitle={false}
         safeBottom={insets.bottom}
       />
     </View>

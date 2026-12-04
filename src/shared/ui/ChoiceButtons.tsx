@@ -6,7 +6,12 @@
 // line (the tenant switcher: the tenant's name, then the role). Never a joined
 // pill track and never a dropdown. Every button is at least the theme's
 // minimum touch height.
-import { Pressable, View } from "react-native";
+//
+// A strip (Redmi 14C, user 2026-12-04) is for a row too long for a 360 dp
+// phone, such as a preview's states: one line of pills that scrolls sideways,
+// never wrapping a word. Each pill shows 36 dp tall and keeps its full width;
+// its touch target is still the 48 dp minimum around it.
+import { Pressable, ScrollView, View } from "react-native";
 import { Text } from "./Text";
 import { useTheme } from "./theme";
 
@@ -19,15 +24,64 @@ export type ChoiceButtonsProps<K extends string> = {
   /** Read by screen readers as the group's name. */
   label: string;
   testIDPrefix: string;
-  direction?: "row" | "column";
+  direction?: "row" | "column" | "strip";
+  /** A strip only: the parent's side padding, so the strip runs edge to edge and its first pill starts 16 dp in. */
+  bleed?: number;
 };
 
 export const CHOICE_GAP = 8;
 /** Never under 48 dp, whatever the theme (B4b, user 2026-12-03); daylight's own minimum may be larger. */
 export const MIN_CHOICE_HEIGHT = 48;
+/** A strip pill's visible height and side padding; its touch target stays MIN_CHOICE_HEIGHT. */
+export const STRIP_PILL_HEIGHT = 36;
+export const STRIP_PILL_PADDING = 14;
+export const STRIP_INSET = 16;
 
-export function ChoiceButtons<K extends string>({ options, value, onChange, label, testIDPrefix, direction = "row" }: ChoiceButtonsProps<K>) {
+export function ChoiceButtons<K extends string>({ options, value, onChange, label, testIDPrefix, direction = "row", bleed = 0 }: ChoiceButtonsProps<K>) {
   const { metrics } = useTheme();
+  if (direction === "strip") {
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        accessibilityRole="radiogroup"
+        accessibilityLabel={label}
+        style={{ marginHorizontal: -bleed, flexGrow: 0 }}
+        contentContainerStyle={{ paddingHorizontal: STRIP_INSET, gap: CHOICE_GAP, alignItems: "center" }}
+        testID={`${testIDPrefix}-strip`}
+      >
+        {options.map((o) => {
+          const on = o.key === value;
+          return (
+            <Pressable
+              key={o.key}
+              testID={`${testIDPrefix}-${o.key}`}
+              accessibilityRole="radio"
+              accessibilityLabel={o.label}
+              accessibilityState={{ selected: on, checked: on, disabled: !!o.disabled }}
+              aria-checked={on}
+              aria-disabled={!!o.disabled}
+              disabled={o.disabled}
+              onPress={() => onChange(o.key)}
+              className="justify-center"
+              style={{ flexShrink: 0, minHeight: Math.max(MIN_CHOICE_HEIGHT, metrics.minTouch) }}
+            >
+              <View
+                className={`items-center justify-center rounded-full border ${on ? "border-action bg-action" : "border-control bg-surface"} ${
+                  o.disabled && !on ? "opacity-60" : ""
+                }`}
+                style={{ minHeight: STRIP_PILL_HEIGHT, paddingHorizontal: STRIP_PILL_PADDING }}
+              >
+                <Text variant="label" color={on ? "on-action" : "ink"} numberOfLines={1}>
+                  {o.label}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    );
+  }
   const row = direction === "row";
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} className={row ? "flex-row" : ""} style={{ gap: CHOICE_GAP }}>

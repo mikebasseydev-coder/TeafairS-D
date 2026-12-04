@@ -104,7 +104,7 @@ export function QueuePreviewScreen() {
           <Text variant="label">Offline queue</Text>
           <Badge tone="neutral" label="Preview data" testID="preview-badge" />
         </View>
-        <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" />
+        <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" direction="strip" bleed={12} />
       </View>
       <QueueView
         items={items}

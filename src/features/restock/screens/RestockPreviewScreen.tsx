@@ -53,7 +53,7 @@ export function RestockPreviewScreen({ codesSample }: { codesSample: CodesSample
           <Text variant="label">Shop owner restock</Text>
           <Badge tone="neutral" label="Preview data" testID="preview-badge" />
         </View>
-        <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" />
+        <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" direction="strip" bleed={12} />
       </View>
       <RestockHomeView active={active} restock={restock} now={now} codes={codes} />
     </View>

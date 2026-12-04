@@ -46,7 +46,7 @@ export function FundingsPreviewScreen() {
           <Text variant="label">Agent fundings</Text>
           <Badge tone="neutral" label="Preview data" testID="preview-badge" />
         </View>
-        <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" />
+        <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" direction="strip" bleed={12} />
       </View>
       <FundingsView
         view={state === "offline" ? null : state === "empty" ? { claims: [] } : claims(now)}

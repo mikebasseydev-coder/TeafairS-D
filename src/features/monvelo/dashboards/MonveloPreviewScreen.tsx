@@ -57,7 +57,7 @@ export function MonveloPreviewScreen() {
           <Badge tone="neutral" label="Preview data" testID="preview-badge" />
         </View>
         <ChoiceButtons options={VIEWS} value={which} onChange={setWhich} label="Dashboard" testIDPrefix="sample" />
-        <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" />
+        <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" direction="strip" bleed={12} />
       </View>
       {which === "field" ? (
         <FieldScreenView read={sample(state, f.field, f.fieldBroken, now)} now={now} />

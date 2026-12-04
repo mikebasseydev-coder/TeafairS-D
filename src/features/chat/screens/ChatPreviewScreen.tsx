@@ -50,7 +50,7 @@ export function ChatPreviewScreen() {
           <Text variant="label">Team chat</Text>
           <Badge tone="neutral" label="Preview data" testID="preview-badge" />
         </View>
-        <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" />
+        <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" direction="strip" bleed={12} />
       </View>
       {state === "rooms" ? (
         <ChatInboxView inbox={{ ...base, view: f.inbox }} onOpen={() => setState("live")} today={new Date(now + 3_600_000).toISOString().slice(0, 10)} />

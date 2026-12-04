@@ -58,7 +58,7 @@ export function FieldPreviewScreen({ holdsSample }: { holdsSample: HoldsSample }
           <Badge tone="neutral" label="Preview data" testID="preview-badge" />
         </View>
         <ChoiceButtons options={ROLES} value={role} onChange={setRole} label="Role" testIDPrefix="sample" />
-        <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" />
+        <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" direction="strip" bleed={12} />
       </View>
       <FieldTodayView read={read} now={now} holds={holdsSample(state === "offline" ? "offline" : "live")} queue={queue} />
     </View>

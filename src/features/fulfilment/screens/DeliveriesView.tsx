@@ -2,12 +2,16 @@
 // confirm with the buyer's four-digit code. Pure: the live screen and the
 // gallery samples hand it everything. Dispatch is queued (it waits offline);
 // the code and a resend need a connection, so offline their buttons are off
-// and say why.
+// and say why. At 360 dp (Redmi 14C, user 2026-12-04): the section heads
+// carry their counts, a delivery's code state sits beside its dispatch time,
+// the code box is compact, and the list ends 24 dp above the system bar (and
+// above the soft keyboard, which edge-to-edge Android does not make room for).
+import { useRef } from "react";
 import { ScrollView, View } from "react-native";
 import type { AppError } from "@/shared/network/errors";
 import { queueTone, type QueueStatus } from "@/shared/network/queue/queue-tone";
 import { lagosTime, naira } from "@/shared/format";
-import { Badge, Banner, Button, Card, EmptyState, Field, SkeletonList, Text, TileCaption } from "@/shared/ui";
+import { Badge, Banner, Button, Card, EmptyState, Field, SkeletonList, Text, TileCaption, useKeyboardOverlap, type MeasurableView } from "@/shared/ui";
 import { codeState, isCode, refusalWords, type FulfilmentQueue, type OutForDelivery, type ToDispatch } from "../services/fulfilment-reply";
 
 export type DeliveriesSection = "all" | "dispatch" | "deliver";
@@ -33,6 +37,8 @@ export type DeliveriesViewProps = {
   onResend: (o: OutForDelivery) => void;
   onRefresh: () => void;
   onBack?: () => void;
+  /** Off where the screen's own header already names it (the gallery sample). */
+  showTitle?: boolean;
   safeTop?: number;
   safeBottom?: number;
   testID?: string;
@@ -86,16 +92,16 @@ function DeliverCard({ o, p }: { o: OutForDelivery; p: DeliveriesViewProps }) {
             {naira(o.total_amount)}
           </Text>
         </View>
-        <TileCaption>
-          Dispatched {lagosTime(o.dispatched_at)}
-          {o.delivered_via === "COURIER" ? " · you deliver as the warehouse courier" : ""}
-        </TileCaption>
-        <View className="flex-row">
+        <View className="flex-row flex-wrap items-center" style={{ gap: 8 }}>
+          <TileCaption>Dispatched {lagosTime(o.dispatched_at)}</TileCaption>
           <Badge tone={state.tone} label={state.words} testID={`code-state-${o.public_reference}`} />
         </View>
+        {o.delivered_via === "COURIER" ? <TileCaption>You deliver as the warehouse courier.</TileCaption> : null}
         <Field
           label="Delivery code"
           hint="The four digits the buyer reads out"
+          variant="code"
+          placeholder="••••"
           value={code}
           onChangeText={(s) => p.onCode(o.order_id, s.replace(/\D/g, "").slice(0, 4))}
           keyboardType="number-pad"
@@ -137,58 +143,69 @@ export function DeliveriesView(p: DeliveriesViewProps) {
   const dispatch = p.view?.to_dispatch ?? [];
   const deliver = p.view?.out_for_delivery ?? [];
   const title = p.section === "dispatch" ? "Dispatch" : "Deliveries";
+  const frame = useRef<MeasurableView>(null);
+  const keyboard = useKeyboardOverlap(frame);
+  const showTitle = p.showTitle ?? true;
   return (
-    <ScrollView
-      className="flex-1 bg-canvas"
-      contentContainerStyle={{ padding: 16, paddingTop: (p.safeTop ?? 0) + 16, paddingBottom: (p.safeBottom ?? 0) + 48, gap: 16 }}
-      keyboardShouldPersistTaps="handled"
-      testID={p.testID ?? "deliveries"}
-    >
-      <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
-        <Text variant="title">{title}</Text>
-        {p.onBack ? <Button label="Back" variant="secondary" onPress={p.onBack} testID="deliveries-back" /> : null}
-      </View>
-      {p.offline ? (
-        <Banner
-          tone="warning"
-          title="Unavailable offline"
-          message="A dispatch you send now waits in this phone's queue. Delivery codes need a connection."
-          testID="deliveries-offline"
-        />
-      ) : null}
-      {p.error && !p.offline ? (
-        <Banner tone="danger" title={refusalWords(p.error)} action={{ label: "Try again", onPress: p.onRefresh }} testID="deliveries-error" />
-      ) : null}
-      {(p.delivered ?? []).map((ref) => (
-        <Banner key={ref} tone="success" title={`${ref} delivered.`} testID={`delivered-${ref}`} />
-      ))}
-      {p.loading && !p.view ? <SkeletonList rows={3} testID="deliveries-loading" /> : null}
+    <View ref={frame} onLayout={keyboard.onLayout} className="flex-1 bg-canvas">
+      <ScrollView
+        className="flex-1 bg-canvas"
+        contentContainerStyle={{ padding: 16, paddingTop: (p.safeTop ?? 0) + 16, paddingBottom: (p.safeBottom ?? 0) + 24 + keyboard.overlap, gap: 16 }}
+        keyboardShouldPersistTaps="handled"
+        testID={p.testID ?? "deliveries"}
+      >
+        {showTitle || p.onBack ? (
+          <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
+            {showTitle ? <Text variant="title">{title}</Text> : <View />}
+            {p.onBack ? <Button label="Back" variant="secondary" onPress={p.onBack} testID="deliveries-back" /> : null}
+          </View>
+        ) : null}
+        {p.offline ? (
+          <Banner
+            tone="warning"
+            title="Unavailable offline"
+            message="A dispatch you send now waits in this phone's queue. Delivery codes need a connection."
+            testID="deliveries-offline"
+          />
+        ) : null}
+        {p.error && !p.offline ? (
+          <Banner tone="danger" title={refusalWords(p.error)} action={{ label: "Try again", onPress: p.onRefresh }} testID="deliveries-error" />
+        ) : null}
+        {(p.delivered ?? []).map((ref) => (
+          <Banner key={ref} tone="success" title={`${ref} delivered.`} testID={`delivered-${ref}`} />
+        ))}
+        {p.loading && !p.view ? <SkeletonList rows={3} testID="deliveries-loading" /> : null}
 
-      {p.view && showDispatch ? (
-        <View style={{ gap: 8 }} testID="deliveries-dispatch">
-          <Text variant="heading">To dispatch</Text>
-          {dispatch.length === 0 ? (
-            <TileCaption>No paid web order is waiting for dispatch.</TileCaption>
-          ) : (
-            dispatch.map((o) => <DispatchCard key={o.order_id} o={o} p={p} />)
-          )}
-        </View>
-      ) : null}
+        {p.view && showDispatch ? (
+          <View style={{ gap: 8 }} testID="deliveries-dispatch">
+            <Text variant="heading" testID="deliveries-dispatch-head">
+              To dispatch ({dispatch.length})
+            </Text>
+            {dispatch.length === 0 ? (
+              <TileCaption>No paid web order is waiting for dispatch.</TileCaption>
+            ) : (
+              dispatch.map((o) => <DispatchCard key={o.order_id} o={o} p={p} />)
+            )}
+          </View>
+        ) : null}
 
-      {p.view && showDeliver ? (
-        <View style={{ gap: 8 }} testID="deliveries-deliver">
-          <Text variant="heading">Out for delivery</Text>
-          {deliver.length === 0 ? (
-            <TileCaption>Nothing is out for delivery in your area.</TileCaption>
-          ) : (
-            deliver.map((o) => <DeliverCard key={o.order_id} o={o} p={p} />)
-          )}
-        </View>
-      ) : null}
+        {p.view && showDeliver ? (
+          <View style={{ gap: 8 }} testID="deliveries-deliver">
+            <Text variant="heading" testID="deliveries-deliver-head">
+              Out for delivery ({deliver.length})
+            </Text>
+            {deliver.length === 0 ? (
+              <TileCaption>Nothing is out for delivery in your area.</TileCaption>
+            ) : (
+              deliver.map((o) => <DeliverCard key={o.order_id} o={o} p={p} />)
+            )}
+          </View>
+        ) : null}
 
-      {p.view && dispatch.length === 0 && deliver.length === 0 ? (
-        <EmptyState title="All caught up" message="Paid web orders and deliveries in your scope will appear here." testID="deliveries-empty" />
-      ) : null}
-    </ScrollView>
+        {p.view && dispatch.length === 0 && deliver.length === 0 ? (
+          <EmptyState title="All caught up" message="Paid web orders and deliveries in your scope will appear here." testID="deliveries-empty" />
+        ) : null}
+      </ScrollView>
+    </View>
   );
 }

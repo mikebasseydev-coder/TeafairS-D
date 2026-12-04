@@ -24,10 +24,13 @@ export async function cutElements(region: Locator): Promise<string[]> {
       // a list that scrolls down is not cut (every line can be reached); one that hides its overflow is.
       // Sideways stays strict: on a phone, content off to the side is as good as cut.
       const clipsY = cs.overflowY === "hidden" || cs.overflowY === "clip";
+      // a pill strip (a preview's states, user 2026-12-04) scrolls sideways on purpose:
+      // every pill is whole and reachable; a pill that ellipsises is still caught below
+      const strip = el.getAttribute("role") === "radiogroup" && (el.getAttribute("data-testid") ?? "").endsWith("-strip");
       const clamped = (cs as unknown as { webkitLineClamp?: string }).webkitLineClamp;
       if (cs.textOverflow === "ellipsis" && wide) bad.push(`ellipsis ${name(el)}`);
       else if (clamped && clamped !== "none" && tall) bad.push(`line clamp ${name(el)}`);
-      else if (clipsX && wide) bad.push(`clipped across ${name(el)}`);
+      else if (clipsX && wide && !strip) bad.push(`clipped across ${name(el)}`);
       else if (clipsY && tall) bad.push(`clipped below ${name(el)}`);
     }
     return bad;
