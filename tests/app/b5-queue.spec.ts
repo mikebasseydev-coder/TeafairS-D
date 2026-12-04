@@ -6,10 +6,10 @@
 // parent; plus the header's queue button, the gallery samples and 360 dp
 // with nothing cut. Tenant isolation and replays on the server are pgTAP
 // 091's; the queue's decisions are the unit tests'.
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import { setPin, signIn } from "./support/flows";
 import { SMALL_PHONE, expectNothingCut } from "./support/layout";
-import { addMembership, chatTerritory, createPerson, directRoomWithLeaver, messagesWithBody } from "./support/stack";
+import { addMembership, chatTerritory, createPerson, directRoomWithLeaver, fillRoom, messagesWithBody } from "./support/stack";
 
 test.describe.configure({ mode: "serial" });
 
@@ -28,13 +28,13 @@ function recordPosts(page: Page): { key: string; body: string }[] {
 async function tmOnChat<T = undefined>(
   page: Page,
   label: string,
-  before?: (s: { personId: string; territoryId: string; tuId: string }) => Promise<T>,
+  before?: (s: { personId: string; territoryId: string; tuId: string; roomId: string }) => Promise<T>,
 ) {
   const person = await createPerson(label);
   const room = await chatTerritory(label);
   const tuId = await addMembership(person.id, "TM", { territoryId: room.territoryId });
   // a web reload drops the session, so every fixture is made before signing in
-  const extra = before ? await before({ personId: person.id, territoryId: room.territoryId, tuId }) : undefined;
+  const extra = before ? await before({ personId: person.id, territoryId: room.territoryId, tuId, roomId: room.roomId }) : undefined;
   await signIn(page, person.email);
   await setPin(page);
   await page.getByTestId("tabbar-chat").click();
@@ -188,4 +188,73 @@ test("360 dp live: the rooms, a room and Needs attention, nothing cut", async ({
   await expectNothingCut(page.getByTestId("queue"));
   await context.setOffline(false);
   await expect(page.getByTestId("queue-empty")).toBeVisible({ timeout: 30_000 });
+});
+
+/** Every badge in `region`: at least 26 dp tall, and its words inside its rounded border. */
+async function expectBadgesWhole(region: Locator) {
+  const bad = await region.evaluate((root) => {
+    const out: string[] = [];
+    for (const b of Array.from(root.querySelectorAll('[role="text"][aria-label]')) as HTMLElement[]) {
+      const box = b.getBoundingClientRect();
+      if (box.height < 25.5) out.push(`${b.getAttribute("aria-label")}: ${box.height} dp tall`);
+      for (const child of Array.from(b.querySelectorAll("*")) as HTMLElement[]) {
+        const r = child.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        if (r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5 || r.left < box.left - 0.5 || r.right > box.right + 0.5)
+          out.push(`${b.getAttribute("aria-label")}: "${(child.textContent ?? "").trim()}" spills out of its pill`);
+      }
+    }
+    return out;
+  });
+  expect(bad).toEqual([]);
+}
+
+test("B5a, 360 dp: the room's own queue button, the queued message in view, the composer on screen, badges whole", async ({ page, context }) => {
+  await page.setViewportSize(SMALL_PHONE);
+  // a long room: before the fix, a new message landed below the fold, under the composer
+  const { room } = await tmOnChat(page, "b5a-redmi", (s) => fillRoom(s.roomId, s.personId, 30));
+  await openRoom(page, room.roomId);
+  await expect(page.getByTestId("chat-messages")).toContainText("Earlier message 30", { timeout: 20_000 });
+  const roomView = page.getByTestId("chat-room");
+  await expect(roomView).toBeVisible();
+  // the room has its own header (a pushed route has no shell header)
+  await expect(page.getByTestId("room-queue")).toHaveCount(0);
+
+  await context.setOffline(true);
+  await write(page, "Queued below thirty others");
+  const status = page.locator('[data-testid^="queued-status-"]');
+  await expect(status).toHaveText("Waiting to send");
+  await expect(status).toBeInViewport();
+  await expect(page.getByTestId("room-pending")).toHaveText("1 waiting to send");
+  const button = page.getByTestId("room-queue");
+  expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
+  // the composer and Send stay on screen, below the messages
+  await expect(page.getByTestId("chat-send")).toBeInViewport();
+  const composer = (await page.getByLabel("Message", { exact: true }).boundingBox())!;
+  expect(composer.y + composer.height).toBeLessThanOrEqual(SMALL_PHONE.height);
+  await expectBadgesWhole(roomView);
+  await expectNothingCut(roomView);
+
+  // the room's queue button opens Needs attention
+  await button.click();
+  await expect(page.getByTestId("queue-waiting")).toContainText("Queued below thirty others");
+  await expectBadgesWhole(page.getByTestId("queue"));
+  await context.setOffline(false);
+  await expect(page.getByTestId("queue-empty")).toBeVisible({ timeout: 30_000 });
+});
+
+test("B5a, 360 dp: the Needs attention samples' badges stay inside their pills", async ({ page }) => {
+  await page.setViewportSize(SMALL_PHONE);
+  await page.goto("/queue-preview");
+  for (const st of ["both", "waiting", "offline"]) {
+    await page.getByTestId(`state-${st}`).click();
+    await expectBadgesWhole(page.getByTestId("queue-preview"));
+  }
+  await page.goto("/chat-preview");
+  for (const st of ["rooms", "offline", "attention"]) {
+    await page.getByTestId(`state-${st}`).click();
+    await expectBadgesWhole(page.getByTestId("chat-preview"));
+  }
+  await page.getByTestId("state-offline").click();
+  await expect(page.getByTestId("room-pending")).toHaveText("1 waiting to send");
 });

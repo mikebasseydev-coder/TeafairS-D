@@ -74,6 +74,34 @@ export function importsOf(file, text) {
   return { sf, imports: out };
 }
 
+/**
+ * Code that loads a screen later, in a chunk of its own: an `import()` call
+ * or `lazy(...)` / `React.lazy(...)`. A `typeof import("x")` type and a
+ * plain require() are not loads; they are in the one bundle.
+ */
+export function lazyLoadsOf(sf) {
+  const out = [];
+  const visit = (node) => {
+    if (ts.isCallExpression(node)) {
+      const c = node.expression;
+      const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+      if (c.kind === ts.SyntaxKind.ImportKeyword) out.push({ line, what: "import()" });
+      else if ((ts.isIdentifier(c) && c.text === "lazy") || (ts.isPropertyAccessExpression(c) && c.name.text === "lazy" && ts.isIdentifier(c.expression) && c.expression.text === "React"))
+        out.push({ line, what: "React.lazy()" });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return out;
+}
+
+/** expo-router's asyncRoutes as app.json sets it, or undefined when it is not set. */
+export function asyncRoutesOf(appJson) {
+  const plugins = appJson?.expo?.plugins ?? [];
+  for (const p of plugins) if (Array.isArray(p) && p[0] === "expo-router") return p[1]?.asyncRoutes;
+  return undefined;
+}
+
 /** Component names a .tsx file declares at its top level: PascalCase functions and arrow consts. */
 export function componentsOf(sf) {
   const names = [];
@@ -264,6 +292,17 @@ export function checkDeps(root) {
       if (!hasStore && !stateless) add("store", existsSync(barrel) ? barrel : dir, `the ${feat} feature has no store/ and its barrel gives no "// Stateless: <why>" line`);
     }
 
+  // 6. one bundle, loaded at once (user, 2026-12-04): no screen arrives later in a chunk of its own
+  for (const [f, { sf }] of parsed) {
+    if (isTest(f)) continue;
+    for (const l of lazyLoadsOf(sf)) add("eager", f, `line ${l.line}: ${l.what} loads code in a chunk of its own; import it statically so every screen is in the one bundle`);
+  }
+  const appJsonPath = join(root, "app.json");
+  if (existsSync(appJsonPath)) {
+    const v = asyncRoutesOf(JSON.parse(readFileSync(appJsonPath, "utf8")));
+    if (v !== false) add("eager", appJsonPath, `expo-router asyncRoutes is ${JSON.stringify(v)}; set ["expo-router", { "asyncRoutes": false }] so no route is split into a chunk`);
+  }
+
   return { files: files.length, problems };
 }
 
@@ -272,10 +311,10 @@ function main() {
   const root = resolve(process.argv[2] ?? join(here, ".."));
   const { files, problems } = checkDeps(root);
   if (problems.length === 0) {
-    console.log(`test:deps: ${files} files, no cycle, no cross-feature import, no stray UI, no orphan, every feature's state accounted for`);
+    console.log(`test:deps: ${files} files, no cycle, no cross-feature import, no stray UI, no orphan, every feature's state accounted for, one eager bundle`);
     return;
   }
-  const order = ["cycle", "feature", "ui", "orphan", "store"];
+  const order = ["cycle", "feature", "ui", "orphan", "store", "eager"];
   for (const rule of order) {
     const mine = problems.filter((p) => p.rule === rule);
     if (!mine.length) continue;

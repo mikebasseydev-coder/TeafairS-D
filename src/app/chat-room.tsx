@@ -11,5 +11,5 @@ export default function ChatRoomRoute() {
   const unlocked = usePinUnlocked();
   const back = useCallback(() => (router.canGoBack() ? router.back() : router.replace("/chat")), [router]);
   if (ready && (route !== "pin" || !unlocked)) return <Redirect href="/" />;
-  return <ChatRoomScreen onBack={back} />;
+  return <ChatRoomScreen onBack={back} onOpenQueue={() => router.push("/queue")} />;
 }

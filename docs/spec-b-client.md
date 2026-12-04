@@ -1280,6 +1280,32 @@ territory, and the tile says so.
   the native build already is, so a screen opened offline never needs a
   chunk from the network.
 
+**B5a Redmi 14C fixes (2026-12-04).** The app is edge-to-edge on Android
+(`edgeToEdgeEnabled`), so the window neither shrinks for the keyboard nor
+keeps clear of the system bars; a pushed route (outside the shell) must do
+both itself.
+
+- **The queue on a pushed screen.** `/chat-room` has no shell header, so the
+  room shows the shared `QueueButton` (`src/shared/ui`) in its own header,
+  and its message list scrolls to the newest message whenever its content
+  or size changes, so a message just queued is never below the fold.
+- **The keyboard.** `useKeyboardOverlap` measures the view's bottom in the
+  window and the keyboard's top from the keyboard event, and the room pads
+  its bottom by the larger of that overlap and the bottom inset. No
+  `KeyboardAvoidingView`: on Android without a behavior it did nothing.
+- **The system bars.** `/chat-room` pads its header by the top inset and its
+  composer by the bottom inset; `/queue` pads its list by the bottom inset.
+- **The badge.** Its height comes from padding round a fixed 16 dp line with
+  no Android font padding (`BADGE_FRAME`: at least 26 by 26 dp), never from
+  font metrics, so its words stay inside the pill.
+- **Guards.** Unit tests on `src/shared/ui/native-frame.ts` (the overlap
+  arithmetic, the queue words, the frame's room for its line); the 360 dp
+  Playwright checks in `tests/app/b5-queue.spec.ts` (the room's queue button,
+  the queued message in view under 30 earlier ones, the composer on screen,
+  every badge's words inside its pill); `pnpm test:deps` refuses `import()`,
+  `React.lazy` and any `app.json` without `asyncRoutes: false`, so every
+  screen is in the one eagerly loaded bundle on web and native.
+
 **B4d rulings (user, 2026-12-04):** the buyer home is for RETAIL_SHOP_OWNER,
 and for a POS_AGENT only while they own a registered shop
 (`retail_shops.owner_id`; the plan's "SHOP_OWNER and POS_OWNER" are not

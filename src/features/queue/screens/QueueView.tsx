@@ -32,6 +32,8 @@ export type QueueViewProps = {
   onConfirmDiscard: (id: string) => void;
   onCancelDiscard: () => void;
   onBack?: () => void;
+  /** The route's bottom safe-area inset (edge-to-edge): the last card stays above the gesture or navigation bar. */
+  safeBottom?: number;
   testID?: string;
 };
 
@@ -95,7 +97,7 @@ export function QueueView(p: QueueViewProps) {
   const attention = p.items.filter((i) => i.status === "TERMINAL");
   const waiting = p.items.filter((i) => i.status === "PENDING" || i.status === "IN_FLIGHT");
   return (
-    <ScrollView className="flex-1 bg-canvas" contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }} testID={p.testID ?? "queue"}>
+    <ScrollView className="flex-1 bg-canvas" contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: (p.safeBottom ?? 0) + 48 }} testID={p.testID ?? "queue"}>
       <View className="flex-row flex-wrap items-center" style={{ gap: 8 }}>
         {p.onBack ? <Button variant="secondary" label="Back" onPress={p.onBack} testID="queue-back" /> : null}
         <Text variant="title" accessibilityRole="header">

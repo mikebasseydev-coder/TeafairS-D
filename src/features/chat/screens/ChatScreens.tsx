@@ -3,6 +3,8 @@
 // /chat-room), so Back and the system back gesture return to the list.
 import { useCallback, useEffect } from "react";
 import { View, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { selectAttention, selectPending, useQueueStatusStore } from "@/shared/network/queue/queue-status-store";
 import { useClaims } from "@/features/auth";
 import { useLiveRead } from "@/shared/network/live-read";
 import { EmptyState, ListDetail, SkeletonList, isTwoPane, useNow } from "@/shared/ui";
@@ -11,16 +13,18 @@ import { useChatRoom } from "../hooks/use-chat-room";
 import { readInbox } from "../services/chat-service";
 import { useChatStore, type OpenRoom } from "../store/chat-store";
 import { ChatInboxView } from "./ChatInboxView";
-import { ChatThreadView } from "./ChatThreadView";
+import { ChatThreadView, type ChatThreadViewProps } from "./ChatThreadView";
 
 export const INBOX_POLL_MS = 15_000;
 
 /** Today in Lagos (UTC+1, no daylight saving). */
 const lagosDay = (now: number) => new Date(now + 60 * 60 * 1000).toISOString().slice(0, 10);
 
-function RoomPane({ room, onBack, testID }: { room: OpenRoom; onBack?: () => void; testID?: string }) {
+type Frame = Pick<ChatThreadViewProps, "safeTop" | "safeBottom" | "queue">;
+
+function RoomPane({ room, onBack, testID, frame }: { room: OpenRoom; onBack?: () => void; testID?: string; frame?: Frame }) {
   const props = useChatRoom(room);
-  return <ChatThreadView {...props} onBack={onBack} testID={testID} />;
+  return <ChatThreadView {...props} {...frame} onBack={onBack} testID={testID} />;
 }
 
 /** The Chat tab. `onOpenRoom` is the route's: on a phone it pushes /chat-room. */
@@ -50,14 +54,34 @@ export function ChatTabScreen({ onOpenRoom, testID = "tab-chat" }: { onOpenRoom:
   );
 }
 
-/** A room on its own screen (phone). With no room open it goes back to the list. */
-export function ChatRoomScreen({ onBack }: { onBack: () => void }) {
+/**
+ * A room on its own screen (phone). With no room open it goes back to the
+ * list. A pushed route has no shell header, so the room keeps clear of the
+ * system bars itself and shows the phone's queue in its own header.
+ */
+export function ChatRoomScreen({ onBack, onOpenQueue }: { onBack: () => void; onOpenQueue?: () => void }) {
   const bound = useChatBinding();
   const open = useChatStore((s) => s.open);
+  const insets = useSafeAreaInsets();
+  const pending = useQueueStatusStore(selectPending);
+  const attention = useQueueStatusStore(selectAttention);
   useEffect(() => {
     if (bound && !open) onBack();
   }, [bound, open, onBack]);
-  if (!bound) return <SkeletonList rows={4} testID="chat-room-loading" />;
+  if (!bound)
+    return (
+      <View style={{ paddingTop: insets.top }}>
+        <SkeletonList rows={4} testID="chat-room-loading" />
+      </View>
+    );
   if (!open) return null;
-  return <RoomPane key={open.id} room={open} onBack={onBack} testID="chat-room" />;
+  return (
+    <RoomPane
+      key={open.id}
+      room={open}
+      onBack={onBack}
+      testID="chat-room"
+      frame={{ safeTop: insets.top, safeBottom: insets.bottom, queue: { pending, attention, onOpen: onOpenQueue } }}
+    />
+  );
 }

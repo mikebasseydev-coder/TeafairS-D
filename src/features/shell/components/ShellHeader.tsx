@@ -3,7 +3,7 @@
 // Presentational: the data and the actions come in as props.
 import { Pressable, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Badge, Emblem, Text } from "@/shared/ui";
+import { Emblem, QueueButton, Text } from "@/shared/ui";
 
 export type ShellHeaderProps = {
   title: string;
@@ -82,18 +82,7 @@ export function ShellHeader({ title, subtitle, onSwitch, onAccount, pending, att
       </View>
       {stacked ? names : null}
       {pending > 0 || attention > 0 ? (
-        <Pressable
-          onPress={onOpenQueue}
-          disabled={!onOpenQueue}
-          accessibilityRole="button"
-          accessibilityLabel={`Changes on this phone: ${pending} waiting to send, ${attention} needing attention`}
-          className="flex-row flex-wrap items-center self-start rounded-lg border border-control bg-surface"
-          style={{ gap: 8, minHeight: 48, paddingHorizontal: 8, paddingVertical: 6 }}
-          testID="shell-queue"
-        >
-          {pending > 0 ? <Badge tone="pending" label={`${pending} waiting to send`} testID="shell-pending" /> : null}
-          {attention > 0 ? <Badge tone="danger" label={`${attention} need${attention === 1 ? "s" : ""} attention`} testID="shell-attention" /> : null}
-        </Pressable>
+        <QueueButton pending={pending} attention={attention} onPress={onOpenQueue} />
       ) : null}
     </View>
   );

@@ -49,6 +49,7 @@ export function QueueScreen({ onBack }: { onBack?: () => void }) {
         }}
         onCancelDiscard={cancelDiscard}
         onBack={onBack}
+        safeBottom={insets.bottom}
       />
     </View>
   );

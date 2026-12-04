@@ -4,12 +4,13 @@
 // draft. Offline, the server's messages are "Unavailable offline" (nothing
 // is cached on the phone), while the composer keeps working: a message
 // waits on the phone and sends itself when the device is back online.
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { useRef, type ComponentRef } from "react";
+import { ScrollView, View } from "react-native";
 import type { LiveRead } from "@/shared/network/live-read";
 import { OFFLINE } from "@/shared/network/live-read";
 import { queueTone, type QueueStatus } from "@/shared/network/queue/queue-tone";
 import { lagosTime } from "@/shared/format";
-import { Badge, Banner, Button, Field, SkeletonList, Text, TileCaption } from "@/shared/ui";
+import { Badge, Banner, Button, Field, QueueButton, SkeletonList, Text, TileCaption, useKeyboardOverlap, type MeasurableView } from "@/shared/ui";
 import { MAX_BODY, type ChatMessage, type ChatThread } from "../services/chat-reply";
 
 export type ThreadRead = Pick<LiveRead<ChatThread>, "view" | "error" | "loading" | "offline" | "refresh">;
@@ -40,6 +41,15 @@ export type ChatThreadViewProps = {
   onDiscard: (id: string) => void;
   /** A phone shows the room as its own screen, with a way back. */
   onBack?: () => void;
+  /**
+   * On its own screen the room sits under the status bar and above the
+   * gesture or navigation bar (edge-to-edge): the route's safe-area insets.
+   * Inside the shell (a tablet pane) the shell already keeps clear of them.
+   */
+  safeTop?: number;
+  safeBottom?: number;
+  /** The phone's queue, shown in the room's header: a pushed route has no shell header. */
+  queue?: { pending: number; attention: number; onOpen?: () => void };
   testID?: string;
 };
 
@@ -104,9 +114,18 @@ export function ChatThreadView(p: ChatThreadViewProps) {
   const v = thread.view;
   const tooLong = p.draft.length > MAX_BODY;
   const canSend = p.canPost && p.draft.trim().length > 0 && !tooLong;
+  const box = useRef<MeasurableView>(null);
+  const keyboard = useKeyboardOverlap(box);
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  // the composer sits above the keyboard when it is open, else above the system bar
+  const bottom = Math.max(p.safeBottom ?? 0, keyboard.overlap);
   return (
-    <KeyboardAvoidingView className="flex-1 bg-canvas" behavior={Platform.OS === "ios" ? "padding" : undefined} testID={p.testID ?? "chat-thread"}>
-      <View className="border-b border-hairline bg-surface" style={{ paddingHorizontal: 12, paddingVertical: 8, gap: 8 }}>
+    <View ref={box} onLayout={keyboard.onLayout} className="flex-1 bg-canvas" style={{ paddingBottom: bottom }} testID={p.testID ?? "chat-thread"}>
+      <View
+        className="border-b border-hairline bg-surface"
+        style={{ paddingHorizontal: 12, paddingTop: (p.safeTop ?? 0) + 8, paddingBottom: 8, gap: 8 }}
+        testID="chat-header"
+      >
         <View className="flex-row flex-wrap items-center" style={{ gap: 8 }}>
           {p.onBack ? <Button variant="secondary" label="Back" onPress={p.onBack} testID="chat-back" /> : null}
           <View className="flex-1" style={{ minWidth: 160, gap: 2 }}>
@@ -116,12 +135,22 @@ export function ChatThreadView(p: ChatThreadViewProps) {
             <TileCaption>{p.kindWords}</TileCaption>
           </View>
         </View>
+        {p.queue ? <QueueButton pending={p.queue.pending} attention={p.queue.attention} onPress={p.queue.onOpen} prefix="room" /> : null}
         {thread.offline ? (
           <Banner tone="warning" title="You're offline" message="New messages wait on this phone and send when you're back online." testID="chat-offline" />
         ) : null}
       </View>
 
-      <ScrollView className="flex-1" contentContainerStyle={{ padding: 12, gap: 8 }} testID="chat-messages">
+      <ScrollView
+        ref={list}
+        className="flex-1"
+        contentContainerStyle={{ padding: 12, gap: 8 }}
+        // the newest message, and one just queued, stay in view, also when the keyboard opens
+        onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
+        onLayout={() => list.current?.scrollToEnd({ animated: false })}
+        keyboardShouldPersistTaps="handled"
+        testID="chat-messages"
+      >
         {thread.offline ? (
           <TileCaption testID="chat-thread-offline">{OFFLINE}</TileCaption>
         ) : thread.error && !v ? (
@@ -158,6 +187,6 @@ export function ChatThreadView(p: ChatThreadViewProps) {
           <TileCaption testID="chat-read-only">Only zone managers post announcements.</TileCaption>
         )}
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }

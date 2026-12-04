@@ -326,3 +326,16 @@ export async function messagesWithBody(roomId: string, body: string): Promise<nu
     await db.end();
   }
 }
+
+/** B5a: `n` earlier messages from `senderId` in a room, so a new one lands below the fold on a phone. */
+export async function fillRoom(roomId: string, senderId: string, n: number, tenantId = TEAFAIR_TENANT_ID): Promise<void> {
+  const db = sql();
+  try {
+    await db`
+      insert into public.chat_messages (tenant_id, channel_id, sender_id, body, created_at)
+      select ${tenantId}, ${roomId}, ${senderId}, 'Earlier message ' || g, now() - make_interval(mins => ${n} - g)
+        from generate_series(1, ${n}) g`;
+  } finally {
+    await db.end();
+  }
+}

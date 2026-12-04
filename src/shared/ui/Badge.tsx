@@ -4,6 +4,7 @@ import { View } from "react-native";
 import type { SemanticTone } from "@/shared/tokens";
 import { Text } from "./Text";
 import { ToneIcon } from "./ToneIcon";
+import { BADGE_FRAME } from "./native-frame";
 import { useTheme } from "./theme";
 
 export const TONE_CLASSES: Record<SemanticTone, { box: string; text: string }> = {
@@ -26,11 +27,25 @@ export function Badge({ tone, label, testID }: BadgeProps) {
       testID={testID}
       accessibilityRole="text"
       accessibilityLabel={label}
-      className={`flex-row items-center self-start rounded-full px-2 py-0.5 ${c.box}`}
-      style={{ borderWidth: metrics.badgeBorder, gap: 4 }}
+      className={`flex-row items-center justify-center self-start rounded-full ${c.box}`}
+      style={{
+        borderWidth: metrics.badgeBorder,
+        gap: 4,
+        minHeight: BADGE_FRAME.minHeight,
+        minWidth: BADGE_FRAME.minWidth,
+        paddingHorizontal: BADGE_FRAME.paddingHorizontal,
+        paddingVertical: BADGE_FRAME.paddingVertical,
+        maxWidth: "100%",
+      }}
     >
-      <ToneIcon tone={tone} size={14} />
-      <Text variant="caption" className={`font-semibold ${c.text}`}>
+      <View style={{ flexShrink: 0 }}>
+        <ToneIcon tone={tone} size={14} />
+      </View>
+      <Text
+        variant="caption"
+        className={`font-semibold ${c.text}`}
+        style={{ lineHeight: BADGE_FRAME.lineHeight, includeFontPadding: false, textAlignVertical: "center", flexShrink: 1 }}
+      >
         {label}
       </Text>
     </View>

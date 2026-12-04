@@ -68,6 +68,8 @@ export function ChatPreviewScreen() {
           onRetry={noop}
           onEdit={noop}
           onDiscard={noop}
+          safeBottom={insets.bottom}
+          queue={state === "offline" ? { pending: 1, attention: 0, onOpen: noop } : state === "attention" ? { pending: 0, attention: 2, onOpen: noop } : undefined}
         />
       )}
     </View>

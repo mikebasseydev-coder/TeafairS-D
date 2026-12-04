@@ -104,4 +104,26 @@ describe("check-deps", () => {
     const both = { ...clean, "features/auth/index.ts": STATELESS + 'export { useSession } from "./store/session-store";\n' };
     assert.ok(rules(tree(both)).includes("store"));
   });
+
+  it("keeps every screen in the one bundle: no import(), no React.lazy, asyncRoutes false", () => {
+    const dyn = { ...clean, "app/later.tsx": 'export default function L() { void import("@/features/home"); return null; }\n' };
+    assert.ok(rules(tree(dyn)).includes("eager"));
+    const lazy = { ...clean, "app/later.tsx": 'import React from "react";\nconst H = React.lazy(() => null as never);\nexport default function L() { return H; }\n' };
+    assert.ok(rules(tree(lazy)).includes("eager"));
+    // a typeof import() type and a require() are not lazy loads
+    const typeOnly = {
+      ...clean,
+      "app/later.tsx": 'const X: typeof import("@/shared/ui").Button | null = __DEV__ ? require("@/shared/ui").Button : null;\nexport default function L() { return X; }\n',
+    };
+    assert.ok(!rules(tree(typeOnly)).includes("eager"));
+
+    const withApp = (plugins) => {
+      const root = tree(clean);
+      writeFileSync(join(root, "app.json"), JSON.stringify({ expo: { plugins } }));
+      return rules(root);
+    };
+    assert.ok(withApp(["expo-router"]).includes("eager"));
+    assert.ok(withApp([["expo-router", { asyncRoutes: "development" }]]).includes("eager"));
+    assert.ok(!withApp([["expo-router", { asyncRoutes: false }]]).includes("eager"));
+  });
 });
