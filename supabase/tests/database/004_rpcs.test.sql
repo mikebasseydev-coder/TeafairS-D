@@ -73,6 +73,7 @@ grant execute on function pg_temp.act_as(uuid, uuid) to authenticated;
 -- get_field_manager_dashboard and assert_live_membership (B4a: the dashboard read and its pre-check)
 -- get_monvelo_portfolio (B4b: the live Monvelo portfolio read)
 -- get_field_agent_today (B4c: the ZSA/ASA Today read)
+-- get_buyer_active_orders, get_buyer_restock, get_monvelo_owner_codes (B4d: the shop owner's restock home)
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
@@ -88,6 +89,9 @@ select is(
       and p.oid <> 'public.assert_live_membership()'::regprocedure
       and p.oid <> 'public.get_monvelo_portfolio(integer)'::regprocedure
       and p.oid <> 'public.get_field_agent_today()'::regprocedure
+      and p.oid <> 'public.get_buyer_active_orders()'::regprocedure
+      and p.oid <> 'public.get_buyer_restock()'::regprocedure
+      and p.oid <> 'public.get_monvelo_owner_codes()'::regprocedure
       and (p.proargnames[1] is distinct from 'p_idempotency_key'
            or p.proargtypes[0] <> 'uuid'::regtype)),
   0, 'every app-callable RPC takes p_idempotency_key uuid first');

@@ -23,6 +23,10 @@ export const APP_RPCS = [
   "place_trade_order",
   // field, today (B4c)
   "get_field_agent_today",
+  // restock (B4d): the active orders live; buy again goes through restock-read
+  "get_buyer_active_orders",
+  // monvelo, owner codes (B4d)
+  "get_monvelo_owner_codes",
   // support (A3/A5)
   "claim_ticket",
   "reply_ticket",

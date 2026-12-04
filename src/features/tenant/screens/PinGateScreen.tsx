@@ -1,5 +1,7 @@
 // The PIN gate (Spec B §9.5). The route decides where "unlocked" leads.
-import { Banner, Screen, SkeletonRegion, Skeleton } from "@/shared/ui";
+import { View } from "react-native";
+import { useSignOut } from "@/features/auth";
+import { Banner, Button, Screen, SkeletonRegion, Skeleton } from "@/shared/ui";
 import { PinPrompt } from "../components/PinPrompt";
 import { usePinGate } from "../hooks/use-pin-gate";
 
@@ -11,6 +13,7 @@ const COPY = {
 
 export function PinGateScreen({ onUnlocked }: { onUnlocked: () => void }) {
   const g = usePinGate(onUnlocked);
+  const out = useSignOut();
   if (g.mode === "loading")
     return (
       <Screen testID="pin-gate">
@@ -22,7 +25,18 @@ export function PinGateScreen({ onUnlocked }: { onUnlocked: () => void }) {
   if (g.mode === "error")
     return (
       <Screen testID="pin-gate">
-        <Banner tone="danger" title={g.loadError ?? "Could not load your PIN."} action={{ label: "Try again", onPress: () => void g.retry() }} />
+        <Banner tone="danger" title={g.loadError ?? "Could not load your PIN."} testID="pin-load-error" />
+        {/* B4d cleanup (user 2026-12-04): a stale session (a reset database, a
+            membership that ended) is never trapped here; both are bordered
+            buttons, 8 dp apart, at least 48 dp tall */}
+        <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+          <View style={{ flexGrow: 1, flexBasis: 140 }}>
+            <Button label="Try again" variant="secondary" onPress={() => void g.retry()} testID="pin-retry" />
+          </View>
+          <View style={{ flexGrow: 1, flexBasis: 140 }}>
+            <Button label="Sign out" variant="secondary" onPress={() => void out.signOut()} busy={out.busy} testID="pin-sign-out" />
+          </View>
+        </View>
       </Screen>
     );
   const c = COPY[g.mode];

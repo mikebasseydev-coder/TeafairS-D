@@ -54,7 +54,7 @@ export function FieldPreviewScreen({ holdsSample }: { holdsSample: HoldsSample }
     <View className="flex-1 bg-canvas" testID="field-preview">
       <View className="border-b border-hairline bg-surface" style={{ paddingTop: insets.top + 8, paddingHorizontal: 12, paddingBottom: 12, gap: 8 }}>
         <View className="flex-row items-center justify-between" style={{ gap: 8 }}>
-          <Text variant="label">B4c samples</Text>
+          <Text variant="label">Field agent Today</Text>
           <Badge tone="neutral" label="Preview data" testID="preview-badge" />
         </View>
         <ChoiceButtons options={ROLES} value={role} onChange={setRole} label="Role" testIDPrefix="sample" />

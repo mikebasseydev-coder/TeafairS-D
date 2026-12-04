@@ -31,6 +31,7 @@ export const TAB_COPY: Record<ShellTab | AgentTab, TabCopy> = {
   pickups: { label: "Pickups", title: "Pickups to confirm", layout: "list", coming: "Deliveries waiting for your confirmation.", detail: "Select a pickup to confirm it." },
   codes: { label: "Codes", title: "Referral codes", layout: "list", coming: "Your referral codes and what they have earned.", detail: "Select a code to see its orders." },
   lookup: { label: "Lookup", title: "Order lookup", layout: "list", coming: "Find an order by its reference to help a buyer.", detail: "Select an order to see it." },
+  restock: { label: "Restock", title: "Restock", layout: "dashboard", coming: "Your orders on their way, what to buy again and your invoices." },
   summary: { label: "Summary", title: "Summary", layout: "summary", coming: "Your work is in TeafairWeb, on a computer." },
   overview: { label: "Overview", title: "Overview", layout: "dashboard", coming: "Your exposure, pledges and reconciliation at a glance." },
   offers: { label: "Offers", title: "Offers", layout: "list", coming: "Financing offers open to you.", detail: "Select an offer to see its terms." },

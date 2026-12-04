@@ -88,6 +88,8 @@ export const gatewaySchemas = {
   ]),
   // B4a: a read through the 60 s cache; the tenant, person and role come from the database
   "dashboard-read": z.object({ bucket: z.enum(["today", "7d", "30d"]) }),
+  // B4d: the shop owner's buy again and invoices; the tenant, person and role come from the database
+  "restock-read": z.object({}),
   "monvelo-cover-upload": z.object({
     purpose: z.enum(["SHOP_POLICY", "CLAIM_EVIDENCE"]),
     subject_id: uuid,

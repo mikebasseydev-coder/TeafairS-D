@@ -18,7 +18,8 @@ const SHELLS = [
   // the TM keeps Monvelo in place of territories (Spec B §10)
   { role: "TM", kind: "field-manager", label: "Territory manager", tabs: ["home", "team", "approvals", "monvelo", "chat"] },
   { role: "LOGISTICS_MANAGER", kind: "logistics", label: "Logistics manager", tabs: ["dispatch", "deliveries"] },
-  { role: "RETAIL_SHOP_OWNER", kind: "shop", label: "Shop owner", tabs: ["shops", "pickups", "monvelo"] },
+  // B4d (2026-12-04): the shop owner opens on Restock; a POS agent with no shop has no Restock tab
+  { role: "RETAIL_SHOP_OWNER", kind: "shop", label: "Shop owner", tabs: ["restock", "shops", "pickups", "monvelo"] },
   { role: "POS_AGENT", kind: "pos", label: "POS agent", tabs: ["codes", "lookup"] },
   { role: "TENANT_ADMIN", kind: "read-only", label: "Brand administrator", tabs: ["summary", "monvelo"] },
 ] as const;

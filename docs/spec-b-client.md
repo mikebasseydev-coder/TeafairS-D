@@ -922,6 +922,7 @@ only uses them to decide what to show):
 | `monvelo-confirm-repayment` | `record_monvelo_repayment`, `confirm_monvelo_repayment` | monvelo | App | the funder's agent member who recorded it (R32); **the owner's code by email**; fresh key per entry |
 | `monvelo-cover-upload` | `can_upload_monvelo_cover` | monvelo | App, Web | ZSA/ASA, LM, CSM; policy and claim evidence uploads |
 | `dashboard-read` | `assert_live_membership`, `get_field_manager_dashboard` | dashboard | App | B4a (2026-12-03): ZSM, TM, ASM, DSA, and CSM / TENANT_ADMIN read-only; `{bucket: today | 7d | 30d}`; the live membership first, then a 60 s Redis entry per tenant, person, role and bucket; replies `cache: hit | miss` and `generated_at`. No buyer contact, nothing from Monvelo |
+| `restock-read` | `assert_live_membership`, `get_buyer_restock` | restock | App | B4d (2026-12-04): RETAIL_SHOP_OWNER, and a POS_AGENT who owns a registered shop; `{}`; the live membership first, then a 60 s Redis entry per tenant, person and role (bucket `restock`); replies `cache: hit | miss` and `generated_at`. Buy again and recent invoices of the caller's own shops; no buyer or shop contact, nothing from Monvelo |
 
 **The owner's Monvelo codes go by email (A6 §23.6).** The four codes go to
 the owner's verified sign-in email (`auth.users.email`, confirmed): consent,
@@ -968,6 +969,8 @@ System functions (never a client): `auth-verify-claims`, `send-auth-email`,
 | web referral (POS) | `upsert_web_referral_code`, `set_web_pos_venue`, `pos_order_lookup` | POS agent, ZSM | App |
 | field (Spec C) | `place_trade_order` | ZSA, ASA or TM, on their beat | App |
 | field, today (B4c) | `get_field_agent_today` | ZSA and ASA: their own route and trade orders today, the shops covered in scope; counts only, read live and uncached | App |
+| restock, active orders (B4d) | `get_buyer_active_orders` | RETAIL_SHOP_OWNER and a POS_AGENT who owns a shop: their own shops' orders still on their way (stage, total, line count, a short reference); read live and uncached | App |
+| monvelo, owner codes (B4d) | `get_monvelo_owner_codes` | the same callers: how many Monvelo delivery codes wait in their email, and the soonest expiry; never a code; read live | App |
 | support (A3/A5) | `claim_ticket`, `reply_ticket`, `update_ticket_status`, `set_ticket_priority`, `assign_ticket`, `redact_ticket_customer_data` | the ticket's handlers (A3) | App, Web |
 | tenant tickets (A7) | `open_tenant_ticket`, `reply_tenant_ticket`, `claim_tenant_ticket`, `release_tenant_ticket`, `assign_tenant_ticket`, `update_tenant_ticket_status` | TENANT_ADMIN, CSM, `MONVELO_OPERATOR` | Web |
 | chat (A4) | `list_my_chat_channels`, `get_or_create_direct_channel`, `post_chat_message`, `mark_chat_read`, `hide_chat_message` | staff; ZSM moderates | App |
@@ -1060,7 +1063,8 @@ closed:
 `start_monvelo_funding`, `record_monvelo_checkout`, `start_monvelo_delivery`,
 `confirm_monvelo_delivery`, `record_monvelo_repayment`,
 `confirm_monvelo_repayment`, `can_upload_monvelo_cover`, `assert_live_membership`,
-`get_field_manager_dashboard` (both through `dashboard-read`, B4a).
+`get_field_manager_dashboard` (both through `dashboard-read`, B4a), `get_buyer_restock`
+(through `restock-read`, B4d).
 
 **RLS helpers, not features:** the `my_*` functions (including
 `my_monvelo_field_area_ids` and `my_monvelo_field_agent_ids`), `is_*`,
@@ -1219,6 +1223,7 @@ before it closes.
 
 | **B4b** Monvelo credit and exposure (go-ahead 2026-12-03) | `get_monvelo_portfolio` (migration `20261204120000`, pgTAP 088); the live, uncached Monvelo tab for ZSA/ASA (`get_monvelo_field_dashboard`), TM (`get_monvelo_portfolio` + `get_monvelo_tm_oversight`) and CSM / TENANT_ADMIN (`get_monvelo_portfolio`, a second read-only tab); the B4b gallery samples | each view reads live with no cache; offline every tile says "Unavailable offline" with no figure, and it reads again when back; the period buttons refetch; no lender, shop or contact is shown |
 | **B4c** Field agent Today (go-ahead 2026-12-04) | `get_field_agent_today` (migration `20261205120000`, pgTAP 089); the ZSA/ASA Today tab: today's route (stops checked in), trade orders placed today, shops covered, Monvelo's holds tile (composed in `src/app`, the field feature imports no other domain), "Waiting to send" from the device's queue counts; `useLiveRead` moved to `src/shared/network/`; the B4c gallery samples (`/field-preview`) | the day reads live with no cache; offline every server tile says "Unavailable offline" while the queue still counts; a tile whose slice is missing fails alone; no route today is an answer, not an error; no shop, owner, phone or buyer is shown; at 360 dp nothing is cut |
+| **B4d** Shop owner restock (go-ahead 2026-12-04) | `get_buyer_active_orders`, `get_buyer_restock` and `get_monvelo_owner_codes` (migration `20261206120000`, pgTAP 090); the `restock-read` gateway (60 s Redis entry after `assert_live_membership`); the Restock tab: the orders on their way (live), Monvelo's delivery-code tile (live, composed in `src/app`), buy again and recent invoices (cached); RETAIL_SHOP_OWNER opens on it, a POS_AGENT gets it last only while owning a registered shop; the gallery's "Dashboard previews" (`/restock-preview`); Sign out beside Try again on the PIN gate's error | the active orders read live, the lists say "Updated Xs ago"; offline every tile says "Unavailable offline"; a tile whose slice is missing fails alone; a POS agent with no shop has no Restock tab; no shop name, phone, buyer or code is shown; at 360 dp nothing is cut; a stale session reaches Sign out |
 
 **Renumbered 2026-12-03 (user ruling D1):** the dashboard is B4, built as
 B4a first; B4b (Monvelo credit and exposure, uncached), B4c (ZSA/ASA daily
@@ -1235,7 +1240,20 @@ every role still signs in by emailed code (2026-11-25). The user's rule that
 passwordless sign-in is only for third-party shop owners and POS owners
 means password sign-in for staff; it is open, for its own decision and
 slice. Shops carry no area, so an ASA's "Shops covered" is their area's
-territory, and the tile says so. The queue, the A5 wrappers and
+territory, and the tile says so.
+
+**B4d rulings (user, 2026-12-04):** the buyer home is for RETAIL_SHOP_OWNER,
+and for a POS_AGENT only while they own a registered shop
+(`retail_shops.owner_id`; the plan's "SHOP_OWNER and POS_OWNER" are not
+Teafair roles). **Delivery codes show their status only, never the code:**
+the database keeps bcrypt hashes, and a Monvelo code goes to the owner's
+verified email (A6 §23.6), so the tile says a code is waiting and when the
+first expires. **Quick reorder is a read-only "Buy again" list** (the last
+products, last quantity, today's wholesale price) with "Ask your field agent
+to reorder": shop owners have no ordering RPC (`place_trade_order` is ZSA,
+ASA and TM). "Recent invoices" are the last five delivered orders (no invoice
+table exists). Active orders show the order's own stage; A5's delivery PIN is
+for web (ONLINE) orders only, so it does not apply to a shop's trade orders. The queue, the A5 wrappers and
 realtime are now **B5**: where §1–§10 and the notes below say "B4" for
 them, read B5.
 

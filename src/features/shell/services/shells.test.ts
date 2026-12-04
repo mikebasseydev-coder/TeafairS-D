@@ -61,3 +61,23 @@ describe("B4a: the DSA (Direct Sales Manager) gets a manager's home", () => {
     expect(tabsForRole("DSA")).toEqual(["home", "team", "orders", "chat"]);
   });
 });
+
+describe("B4d: the restock home", () => {
+  it("the shop owner opens on Restock", () => {
+    expect(tabsForRole("RETAIL_SHOP_OWNER")).toEqual(["restock", "shops", "pickups", "monvelo"]);
+    expect(landingTab(tabsForRole("RETAIL_SHOP_OWNER"), undefined)).toBe("restock");
+  });
+
+  it("a POS agent gets Restock, last, only while they own a shop", () => {
+    expect(tabsForRole("POS_AGENT")).toEqual(["codes", "lookup"]);
+    expect(tabsForRole("POS_AGENT", { ownsShop: false })).toEqual(["codes", "lookup"]);
+    expect(tabsForRole("POS_AGENT", { ownsShop: true })).toEqual(["codes", "lookup", "restock"]);
+  });
+
+  it("no other role has it, whatever it owns", () => {
+    for (const role of TENANT_ROLES) {
+      if (role === "RETAIL_SHOP_OWNER" || role === "POS_AGENT") continue;
+      expect(tabsForRole(role, { ownsShop: true })).not.toContain("restock");
+    }
+  });
+});

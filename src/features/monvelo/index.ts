@@ -6,3 +6,5 @@ export { MonveloTabScreen, MONVELO_DASHBOARD_ROLES } from "./dashboards/MonveloT
 export { MonveloPreviewScreen } from "./dashboards/MonveloPreviewScreen";
 // B4c: the field agent's Today home places this tile in its own grid
 export { MonveloHoldsTile, MonveloHoldsTileSample, type HoldsSampleState } from "./dashboards/HoldsTile";
+// B4d: the shop owner's restock home places this tile in its own grid
+export { MonveloOwnerCodesTile, MonveloOwnerCodesTileSample, type OwnerCodesSampleState } from "./dashboards/OwnerCodesTile";

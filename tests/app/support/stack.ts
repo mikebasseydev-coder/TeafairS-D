@@ -228,3 +228,41 @@ export async function fieldDay(
     await db.end();
   }
 }
+
+/**
+ * B4d: a registered shop owned by `ownerId`, with one TEAFAIR order on its
+ * way (IN_TRANSIT, ₦48,000, two lines) and one delivered and paid (₦12,000),
+ * on the seeded Purerigin SKUs. Written directly, triggers off. The shop's
+ * name and phone are test-only and must never reach the screen.
+ */
+export async function shopWithOrders(ownerId: string, territoryId: string): Promise<{ shopId: string }> {
+  const db = sql();
+  try {
+    return await db.begin(async (tx) => {
+      const [shop] = await tx<{ id: string }[]>`
+        insert into public.retail_shops (shop_name, contact_phone, density_category, location, owner_id)
+        values (${"PW owner shop " + randomUUID().slice(0, 8)}, ${"+23481" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0")},
+                'MARKET_SQUARE', extensions.st_setsrid(extensions.st_makepoint(3.35, 6.6), 4326), ${ownerId})
+        returning id`;
+      await tx`set local session_replication_role = replica`;
+      const [onWay] = await tx<{ id: string }[]>`
+        insert into public.orders (tenant_id, channel, retail_shop_id, agent_id, teafair_agent_id, territory_id, total_amount, status, created_at)
+        values (${TEAFAIR_TENANT_ID}, 'FIELD_SALES', ${shop.id}, ${ownerId}, ${ownerId}, ${territoryId}, 48000, 'IN_TRANSIT', now() - interval '1 hour')
+        returning id`;
+      await tx`insert into public.order_items (tenant_id, order_id, sku_code, qty, unit_price) values
+                 (${TEAFAIR_TENANT_ID}, ${onWay.id}, 'PURERIGIN-COCONUT-OIL-200ML', 6, 4000),
+                 (${TEAFAIR_TENANT_ID}, ${onWay.id}, 'PURERIGIN-COCONUT-OIL-100ML', 6, 4000)`;
+      const [done] = await tx<{ id: string }[]>`
+        insert into public.orders (tenant_id, channel, retail_shop_id, agent_id, teafair_agent_id, territory_id, total_amount, status, created_at, updated_at)
+        values (${TEAFAIR_TENANT_ID}, 'FIELD_SALES', ${shop.id}, ${ownerId}, ${ownerId}, ${territoryId}, 12000, 'DELIVERED', now() - interval '3 days', now() - interval '2 days')
+        returning id`;
+      await tx`insert into public.order_items (tenant_id, order_id, sku_code, qty, unit_price) values
+                 (${TEAFAIR_TENANT_ID}, ${done.id}, 'PURERIGIN-COCONUT-OIL-200ML', 3, 4000)`;
+      await tx`insert into public.payments (tenant_id, order_id, teafair_agent_id, amount, payment_status, paystack_reference)
+               values (${TEAFAIR_TENANT_ID}, ${done.id}, ${ownerId}, 12000, 'SUCCESS', ${"pw-b4d-" + randomUUID().slice(0, 8)})`;
+      return { shopId: shop.id };
+    });
+  } finally {
+    await db.end();
+  }
+}

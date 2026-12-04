@@ -525,6 +525,10 @@ verify_jwt = false
 [functions.dashboard-read]
 verify_jwt = false
 
+# B4d: the shop owner's buy again and invoices through the 60 s Redis cache (user gateway)
+[functions.restock-read]
+verify_jwt = false
+
 [functions.order-delivery-pin]
 verify_jwt = false
 

@@ -3704,6 +3704,12 @@ isOneToOne: false
 "auth_sms_allowed":
 { Args: { "p_phone": string,"p_user_id": string }; Returns: boolean
                            },
+"buyer_order_ref":
+{ Args: { "p_id": string }; Returns: string
+                           },
+"buyer_owned_shops":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
 "can_upload_monvelo_cover":
 { Args: { "p_purpose": string,"p_subject_id": string }; Returns: boolean
                            },
@@ -3924,6 +3930,12 @@ isOneToOne: false
 "geojson_to_multipolygon":
 { Args: { "p_geojson": Json }; Returns: unknown
                            },
+"get_buyer_active_orders":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_buyer_restock":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_field_agent_today":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -3955,6 +3967,9 @@ isOneToOne: false
 { Args: { "p_agent_id": string,"p_financing_id": string }; Returns: {
               "cover_label": string,"gross_rebate": number,"net_rebate": number,"net_yield_bps": number,"net_yield_percent": number,"quote_valid_until": string,"storage_premium": number
             }[]
+                           },
+"get_monvelo_owner_codes":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_monvelo_portfolio":
 { Args: { "p_days"?: number }; Returns: Json

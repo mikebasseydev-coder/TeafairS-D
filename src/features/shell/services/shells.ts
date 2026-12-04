@@ -21,6 +21,7 @@ export const SHELL_TABS = [
   "codes",
   "lookup",
   "summary",
+  "restock",
 ] as const;
 export type ShellTab = (typeof SHELL_TABS)[number];
 
@@ -57,9 +58,10 @@ export function shellForRole(role: TenantRole): ShellKind {
  * The TM's Monvelo work (approvals, supply days, oversight) takes the
  * territories tab's place; ZSA and ASA add the Monvelo field dashboard; the
  * ASM has no Monvelo screen (§10); CSM and TENANT_ADMIN read the Monvelo
- * portfolio (B4b).
+ * portfolio (B4b). B4d (2026-12-04): the shop owner opens on Restock; a POS
+ * agent gets it too, last, only while they own a registered shop.
  */
-export function tabsForRole(role: TenantRole): ShellTab[] {
+export function tabsForRole(role: TenantRole, opts: { ownsShop?: boolean } = {}): ShellTab[] {
   switch (shellForRole(role)) {
     case "field-manager":
       if (role === "TM") return ["home", "team", "approvals", "monvelo", "chat"];
@@ -70,9 +72,9 @@ export function tabsForRole(role: TenantRole): ShellTab[] {
     case "logistics":
       return ["dispatch", "deliveries"];
     case "shop":
-      return ["shops", "pickups", "monvelo"];
+      return ["restock", "shops", "pickups", "monvelo"];
     case "pos":
-      return ["codes", "lookup"];
+      return opts.ownsShop ? ["codes", "lookup", "restock"] : ["codes", "lookup"];
     case "read-only":
       // B4b (2026-12-03): the Monvelo portfolio beside the summary
       return ["summary", "monvelo"];

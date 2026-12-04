@@ -46,7 +46,7 @@ Commands below.
 | `docs/superpowers/specs/2026-11-05-addendum-a7-…` | Addendum A7 to Spec A — tenant support tickets and ticket emails (built locally, not pushed); plan at `docs/superpowers/plans/2026-11-05-addendum-a7-tenant-support-and-ticket-emails.md` |
 | `docs/superpowers/specs/2026-11-07-addendum-a8-…` | Addendum A8 to Spec A — Monvelo cover (merged into local `main` 2026-11-08, not pushed; §15 pre-underwriter policy and onboarding terms); plan at `docs/superpowers/plans/2026-11-07-addendum-a8-monvelo-cover.md` |
 | `docs/spec-b-client.md` | **Spec B — the client, approved 2026-11-27**: the TeafairWeb / Teafair RTM boundary, store tiers, the RPC and gateway map, write path, offline queue, auth and PIN, slices B1–B4 with Playwright checks |
-| client app | **slices B1 (scaffold, tokens, shared UI, gallery), B2 (email sign-in, invitations, the PIN, the persisted theme; device-checked on Android 2026-11-29), B3 (the role shells, header, tenant switcher), B4a (field-manager dashboard), B4b (live Monvelo dashboards) and B4c (the ZSA/ASA Today home; migration `20261205120000`, pgTAP 089) on `feat/auth-email-first`**; B4d and B5 wait on their own go-ahead; the INFORMAL_STOCKIST home is deferred (no such Teafair role). A feature-based `src/` (see "Frontend standards" below). `frontend/`, `apps/` and `docs/features/` were removed (§13) |
+| client app | **slices B1 (scaffold, tokens, shared UI, gallery), B2 (email sign-in, invitations, the PIN, the persisted theme; device-checked on Android 2026-11-29), B3 (the role shells, header, tenant switcher), B4a (field-manager dashboard), B4b (live Monvelo dashboards), B4c (the ZSA/ASA Today home; migration `20261205120000`, pgTAP 089) and B4d (the shop owner's Restock home and the `restock-read` gateway; migration `20261206120000`, pgTAP 090) on `feat/auth-email-first`**; B5 waits on its own go-ahead; the INFORMAL_STOCKIST home is deferred (no such Teafair role). A feature-based `src/` (see "Frontend standards" below). `frontend/`, `apps/` and `docs/features/` were removed (§13) |
 
 Phase 4 (client offline queue) needs the Spec B app shell.
 
@@ -129,7 +129,7 @@ in memory (`createMemoryRedisAdapter`), with no network and no Docker.
 
   | Key | TTL | Use |
   |---|---|---|
-  | `dash:{tenantId}:{userId}:{role}:{bucket}` | 60 s (`EX 60`, the maximum `setCachedJson` accepts) | dashboard KPI read cache |
+  | `dash:{tenantId}:{userId}:{role}:{bucket}` | 60 s (`EX 60`, the maximum `setCachedJson` accepts) | dashboard KPI read cache (`dashboard-read`, B4a); the shop owner's buy again and invoices (`restock-read`, bucket `restock`, B4d) |
   | `dash:{tenantId}:idx` | 2 × the entry TTL | that tenant's cache keys, for invalidation without `SCAN` |
   | `idem:paystack:{reference}` | 24 h | `process-payment` charge.success lock (`SET NX EX`), live |
   | `idem:sync:{tenantId}:{batchId}` | 1 h | offline-sync batch lock (no sync endpoint yet) |

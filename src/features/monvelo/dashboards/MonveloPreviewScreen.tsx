@@ -53,7 +53,7 @@ export function MonveloPreviewScreen() {
     <View className="flex-1 bg-canvas" testID="monvelo-preview">
       <View className="border-b border-hairline bg-surface" style={{ padding: 12, paddingTop: insets.top + 12, gap: 8 }}>
         <View className="flex-row items-center justify-between">
-          <Text variant="label">B4b samples</Text>
+          <Text variant="label">Monvelo dashboards</Text>
           <Badge tone="neutral" label="Preview data" testID="preview-badge" />
         </View>
         <ChoiceButtons options={VIEWS} value={which} onChange={setWhich} label="Dashboard" testIDPrefix="sample" />

@@ -102,16 +102,19 @@ function Gallery({ theme, onTheme }: { theme: ThemeName; onTheme: (t: ThemeName)
             Teafair RTM
           </Text>
           <Text variant="label" color="muted">
-            B1 primitives gallery
+            Components and previews
           </Text>
         </View>
       </View>
 
-      <View style={{ gap: 8 }}>
-        <Button label="Open dashboard preview" variant="accent" onPress={() => router.push("/dashboard-preview")} testID="open-dashboard-preview" />
-        <Button label="Open Monvelo dashboards (B4b)" variant="secondary" onPress={() => router.push("/monvelo-preview")} testID="open-monvelo-preview" />
-        <Button label="Open field Today (B4c)" variant="secondary" onPress={() => router.push("/field-preview")} testID="open-field-preview" />
-      </View>
+      <Section title="Dashboard previews" testID="dashboard-previews">
+        <View style={{ gap: 8 }}>
+          <Button label="Field manager home" variant="accent" onPress={() => router.push("/dashboard-preview")} testID="open-dashboard-preview" />
+          <Button label="Monvelo dashboards" variant="secondary" onPress={() => router.push("/monvelo-preview")} testID="open-monvelo-preview" />
+          <Button label="Field agent Today" variant="secondary" onPress={() => router.push("/field-preview")} testID="open-field-preview" />
+          <Button label="Shop owner restock" variant="secondary" onPress={() => router.push("/restock-preview")} testID="open-restock-preview" />
+        </View>
+      </Section>
 
       <Section title="Theme">
         <View className="flex-row flex-wrap" style={{ gap: 8 }}>

@@ -7,6 +7,7 @@ import { useCallback } from "react";
 import { useActiveRole, useClaims, useUserId } from "@/features/auth";
 import { namespaceId } from "@/shared/storage/mmkv";
 import { landingTab, shellForRole, tabsForRole, type ShellKind, type ShellTab } from "../services/shells";
+import { useOwnsShop } from "./use-owns-shop";
 import { selectLastTab, useNavStore } from "../store/nav-store";
 
 export type ShellInfo = { kind: ShellKind; tabs: ShellTab[]; landing: ShellTab };
@@ -30,8 +31,12 @@ export function useShell(): ShellInfo | null {
   const ready = useNavReady();
   const kind = role ? shellForRole(role) : null;
   const last = useNavStore(selectLastTab(kind));
+  // B4d: only a POS agent's tabs depend on owning a shop; wait for the answer
+  // so a remembered Restock tab is not redirected away while it loads
+  const owns = useOwnsShop(role === "POS_AGENT");
   if (!role || !kind || !ready) return null;
-  const tabs = tabsForRole(role);
+  if (role === "POS_AGENT" && owns === null) return null;
+  const tabs = tabsForRole(role, { ownsShop: owns === true });
   return { kind, tabs, landing: landingTab(tabs, last) };
 }
 
