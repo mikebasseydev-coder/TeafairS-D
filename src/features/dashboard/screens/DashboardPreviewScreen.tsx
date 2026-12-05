@@ -23,6 +23,7 @@ import {
   ThemeProvider,
   TrendLegend,
   bentoColumns,
+  SectionHead,
 } from "@/shared/ui";
 import { THEMES, type ThemeName } from "@/shared/tokens";
 import { PipelineBar } from "../components/PipelineBar";
@@ -93,7 +94,7 @@ function Dashboard({ theme, onTheme }: { theme: ThemeName; onTheme: (t: ThemeNam
       <GreetingHeader />
 
       <View style={{ gap: 8 }}>
-        <ChoiceButtons options={BUCKETS} value={bucket} onChange={setBucket} label="Period" testIDPrefix="bucket" />
+        <ChoiceButtons options={BUCKETS} value={bucket} onChange={setBucket} label="Period" testIDPrefix="bucket" direction="strip" bleed={16} />
         <View className="flex-row items-center justify-between">
           <Text variant="caption" color="muted">
             Updated 40 s ago
@@ -131,33 +132,34 @@ function Dashboard({ theme, onTheme }: { theme: ThemeName; onTheme: (t: ThemeNam
           </View>
         </BentoTile>
 
-        <BentoTile key="dispatch" title="Awaiting dispatch" state={READY} testID="tile-dispatch">
+        <BentoTile key="dispatch" title="Awaiting dispatch" state={READY} accent={d.awaitingDispatch.overdue > 0 ? "danger" : undefined} testID="tile-dispatch">
           <View className="flex-row items-center" style={{ gap: 8 }}>
             <IconDisc name="truck" size={32} />
             <Text variant="display" tabular>
               {count(d.awaitingDispatch.count)}
             </Text>
           </View>
-          {d.awaitingDispatch.overdue > 0 ? <Badge tone="warning" label={`${d.awaitingDispatch.overdue} over 24 h`} /> : null}
+          {d.awaitingDispatch.overdue > 0 ? <Badge tone="danger" label={`${d.awaitingDispatch.overdue} over 24 h`} /> : null}
         </BentoTile>
 
         <BentoTile key="pipeline" title="Order pipeline" span="2x1" state={READY} testID="tile-pipeline">
           <PipelineBar stages={d.pipeline} />
         </BentoTile>
 
-        <BentoTile key="waiting" title="Waiting on you" state={READY} testID="tile-waiting">
+        <BentoTile key="waiting" title="Waiting on you" state={READY} accent={d.waitingOnYou > 0 ? "warning" : undefined} testID="tile-waiting">
           <View className="flex-row items-center" style={{ gap: 8 }}>
             <IconDisc name="check" size={32} />
             <Text variant="display" tabular>
               {count(d.waitingOnYou)}
             </Text>
           </View>
-          <Text variant="caption" color="muted" numberOfLines={1}>
+          {d.waitingOnYou > 0 ? <Badge tone="warning" label="Needs your decision" /> : null}
+          <Text variant="caption" color="muted">
             approvals and reviews
           </Text>
         </BentoTile>
 
-        <BentoTile key="lowstock" title="Low stock" state={READY} testID="tile-lowstock">
+        <BentoTile key="lowstock" title="Low stock" state={READY} accent={d.lowStock > 0 ? "warning" : undefined} testID="tile-lowstock">
           <Text variant="display" tabular>
             {count(d.lowStock)}
           </Text>
@@ -187,9 +189,7 @@ function Dashboard({ theme, onTheme }: { theme: ThemeName; onTheme: (t: ThemeNam
       </BentoGrid>
 
       <Card testID="card-trend">
-        <Text variant="label" color="muted">
-          Sales trend · {meta.label}
-        </Text>
+        <SectionHead title="Sales trend" note={meta.label} testID="trend-head" />
         <TrendLegend previousLabel={meta.previous[0].toUpperCase() + meta.previous.slice(1)} />
         <AreaTrend
           current={d.sales.current}
@@ -201,9 +201,7 @@ function Dashboard({ theme, onTheme }: { theme: ThemeName; onTheme: (t: ThemeNam
       </Card>
 
       <Card testID="card-recent">
-        <Text variant="label" color="muted">
-          Recent orders
-        </Text>
+        <SectionHead title="Recent orders" count={d.recent.length} testID="recent-head" />
         <View className="-mx-4 -mb-4">
           {d.recent.map((o) => (
             <ListRow key={o.ref} title={o.ref} subtitle={o.area} meta={naira(o.amount)} badge={o.status} />

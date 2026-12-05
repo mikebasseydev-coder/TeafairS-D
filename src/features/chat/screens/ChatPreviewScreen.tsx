@@ -8,17 +8,17 @@ import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { networkError } from "@/shared/network/errors";
-import { Badge, ChoiceButtons, Text } from "@/shared/ui";
+import { ChoiceButtons, ScreenHeader } from "@/shared/ui";
 import { inboxFixture, threadFixture } from "../fixtures";
 import { ChatInboxView } from "./ChatInboxView";
 import { ChatThreadView, type QueuedMessage } from "./ChatThreadView";
 
 const STATES = [
-  { key: "rooms", label: "Rooms" },
-  { key: "live", label: "Room" },
-  { key: "offline", label: "Offline" },
-  { key: "attention", label: "Needs attention" },
-  { key: "readonly", label: "Read only" },
+  { key: "rooms", label: "Rooms", dot: "success" },
+  { key: "live", label: "Room", dot: "success" },
+  { key: "offline", label: "Offline", dot: "neutral" },
+  { key: "attention", label: "Needs attention", dot: "danger" },
+  { key: "readonly", label: "Read only", dot: "neutral" },
 ] as const;
 type StateKey = (typeof STATES)[number]["key"];
 
@@ -46,10 +46,7 @@ export function ChatPreviewScreen() {
   return (
     <View className="flex-1 bg-canvas" testID="chat-preview">
       <View className="border-b border-hairline bg-surface" style={{ paddingTop: insets.top + 8, paddingHorizontal: 12, paddingBottom: 12, gap: 8 }}>
-        <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
-          <Text variant="label">Team chat</Text>
-          <Badge tone="neutral" label="Preview data" testID="preview-badge" />
-        </View>
+        <ScreenHeader title="Team chat" pills={[{ tone: "neutral", label: "Preview data", testID: "preview-badge" }]} />
         <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" direction="strip" bleed={12} />
       </View>
       {state === "rooms" ? (

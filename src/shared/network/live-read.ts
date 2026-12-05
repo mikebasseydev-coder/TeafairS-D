@@ -89,7 +89,7 @@ export function useLiveRead<T>(key: string | null, load: () => Promise<Result<T>
 
 /** One tile's state from the whole read and its own slice. Offline wins: no figure shows. */
 export function tileState<V>(read: Pick<LiveRead<unknown>, "view" | "error" | "loading" | "offline">, value: V | null | undefined): TileState {
-  if (read.offline) return { status: "error", message: OFFLINE };
+  if (read.offline) return { status: "offline" };
   if (value != null) return read.loading ? { status: "loading", hasData: true } : { status: "ready" };
   if (read.loading) return { status: "loading", hasData: false };
   if (read.error) return { status: "error", message: read.error.message };

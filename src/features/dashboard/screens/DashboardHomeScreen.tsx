@@ -18,6 +18,8 @@ import {
   ChoiceButtons,
   IconDisc,
   ListRow,
+  ScreenHeader,
+  SectionHead,
   Text,
   TileCaption,
   TileFigure,
@@ -43,7 +45,7 @@ function errorWords(e: AppError): string {
 
 /** One tile's state from the whole read and its own slice. Offline wins: no figure shows. */
 function stateOf<T>(view: DashboardView | null, value: T | null | undefined, loading: boolean, error: AppError | null, offline: boolean): TileState {
-  if (offline) return { status: "error", message: OFFLINE };
+  if (offline) return { status: "offline" };
   if (value != null) return loading ? { status: "loading", hasData: true } : { status: "ready" };
   if (loading) return { status: "loading", hasData: false };
   if (error) return { status: "error", message: errorWords(error) };
@@ -111,11 +113,19 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
       case "dispatch": {
         const a = view?.awaitingDispatch;
         return (
-          <BentoTile key={key} title="Awaiting dispatch" span={span} state={stateOf(view, a, loading, error, offline)} onRetry={refresh} testID="tile-dispatch">
+          <BentoTile
+            key={key}
+            title="Awaiting dispatch"
+            span={span}
+            state={stateOf(view, a, loading, error, offline)}
+            onRetry={refresh}
+            accent={a && a.overdue > 0 ? "danger" : undefined}
+            testID="tile-dispatch"
+          >
             {a ? (
               <>
                 <TileFigure fit leading={<IconDisc name="truck" size={32} />} value={count(a.count)} />
-                {a.overdue > 0 ? <Badge tone="warning" label={`${a.overdue} over 24 h`} /> : <TileCaption>paid, not yet sent</TileCaption>}
+                {a.overdue > 0 ? <Badge tone="danger" label={`${a.overdue} over 24 h`} /> : <TileCaption>paid, not yet sent</TileCaption>}
               </>
             ) : null}
           </BentoTile>
@@ -124,10 +134,19 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
       case "waiting": {
         const w = view?.waitingOnYou;
         return (
-          <BentoTile key={key} title="Waiting on you" span={span} state={stateOf(view, w, loading, error, offline)} onRetry={refresh} testID="tile-waiting">
+          <BentoTile
+            key={key}
+            title="Waiting on you"
+            span={span}
+            state={stateOf(view, w, loading, error, offline)}
+            onRetry={refresh}
+            accent={w && w.total > 0 ? "warning" : undefined}
+            testID="tile-waiting"
+          >
             {w ? (
               <>
                 <TileFigure fit leading={<IconDisc name="check" size={32} />} value={count(w.total)} />
+                {w.total > 0 ? <Badge tone="warning" label="Needs your decision" /> : null}
                 <TileCaption>{waitingWords(w)}</TileCaption>
               </>
             ) : null}
@@ -137,7 +156,15 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
       case "lowstock": {
         const l = view?.lowStock;
         return (
-          <BentoTile key={key} title="Low stock" span={span} state={stateOf(view, l, loading, error, offline)} onRetry={refresh} testID="tile-lowstock">
+          <BentoTile
+            key={key}
+            title="Low stock"
+            span={span}
+            state={stateOf(view, l, loading, error, offline)}
+            onRetry={refresh}
+            accent={l && l.count > 0 ? "warning" : undefined}
+            testID="tile-lowstock"
+          >
             {l ? (
               <>
                 <TileFigure fit value={count(l.count)} />
@@ -186,32 +213,28 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
   return (
     <ScrollView testID={testID} className="flex-1 bg-canvas" contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 16 }}>
       <View style={{ width: "100%", maxWidth: 960, alignSelf: "center", gap: 16 }}>
-        <View style={{ gap: 2 }} testID="dashboard-header">
-          <Text variant="heading" accessibilityRole="header" numberOfLines={2} testID="dashboard-greeting">
-            {greetingFor()}
+        <ScreenHeader
+          title={greetingFor()}
+          titleTestID="dashboard-greeting"
+          subtitle={context}
+          subtitleTestID="dashboard-context"
+          pills={[
+            offline ? { tone: "warning", label: "Offline", testID: "dashboard-status" } : { tone: "success", label: "Online", testID: "dashboard-status" },
+            ...(readOnly ? [{ tone: "neutral" as const, label: "Read only", testID: "read-only-badge" }] : []),
+          ]}
+          testID="dashboard-header"
+        >
+          <ChoiceButtons options={PERIODS} value={bucket} onChange={setBucket} label="Period" testIDPrefix="bucket" direction="strip" bleed={16} />
+          <Text variant="caption" color="muted" testID="dashboard-updated">
+            {offline ? OFFLINE : view ? updatedAgo(view.generatedAt, now) : loading ? "Loading…" : ""}
           </Text>
-          <Text variant="caption" color="muted" numberOfLines={2} testID="dashboard-context">
-            {context}
-          </Text>
-        </View>
-
-        <View style={{ gap: 8 }}>
-          <ChoiceButtons options={PERIODS} value={bucket} onChange={setBucket} label="Period" testIDPrefix="bucket" />
-          <View className="flex-row items-center justify-between" style={{ gap: 8 }}>
-            <Text variant="caption" color="muted" testID="dashboard-updated">
-              {offline ? OFFLINE : view ? updatedAgo(view.generatedAt, now) : loading ? "Loading…" : ""}
-            </Text>
-            {readOnly ? <Badge tone="neutral" label="Read only" testID="read-only-badge" /> : null}
-          </View>
-        </View>
+        </ScreenHeader>
 
         <BentoGrid testID="dashboard-bento">{tileLayout(readOnly, columns).map((l) => tile(l.key, l.span))}</BentoGrid>
 
         {t ? (
           <Card testID="card-trend">
-            <Text variant="label" color="muted">
-              Sales so far · {copy.label}
-            </Text>
+            <SectionHead title="Sales so far" note={copy.label} testID="trend-head" />
             <TrendLegend previousLabel={copy.previous[0].toUpperCase() + copy.previous.slice(1)} />
             <AreaTrend
               current={t.current}
@@ -225,9 +248,7 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
 
         {view?.team ? (
           <Card testID="card-reps">
-            <Text variant="label" color="muted">
-              Sales booked by field reps · {copy.label}
-            </Text>
+            <SectionHead title="Sales booked by field reps" count={reps.length} note={copy.label} testID="reps-head" />
             {reps.length ? (
               <View className="-mx-4 -mb-4">
                 {reps.map((r) => (
@@ -250,7 +271,7 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
           <Card testID="card-web">
             <Text variant="heading">Your work is in TeafairWeb</Text>
             <Text color="muted">Brand administration, client service and reports are done in TeafairWeb. This app shows the figures and keeps your account, PIN and theme.</Text>
-            {onOpenWeb ? <Button label="Open TeafairWeb" variant="secondary" onPress={onOpenWeb} testID="open-web" /> : null}
+            {onOpenWeb ? <Button label="Open TeafairWeb" arrow onPress={onOpenWeb} testID="open-web" /> : null}
           </Card>
         ) : null}
       </View>

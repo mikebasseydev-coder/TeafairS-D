@@ -6,7 +6,7 @@ import { useDeviceOffline } from "@/shared/network/connectivity";
 import { discardQueued, retryQueued } from "@/shared/network/queue/engine";
 import { WAITING_ON_EARLIER, type QueuedMutation } from "@/shared/network/queue/queue-model";
 import { selectEntries, useQueueStore } from "@/shared/network/queue/queue-store";
-import { Badge, ChoiceButtons, Text, useNow } from "@/shared/ui";
+import { ChoiceButtons, useNow, ScreenHeader } from "@/shared/ui";
 import { useAttentionStore } from "../store/attention-store";
 import { QueueView, type QueueItem } from "./QueueView";
 
@@ -56,10 +56,10 @@ export function QueueScreen({ onBack }: { onBack?: () => void }) {
 }
 
 const STATES = [
-  { key: "both", label: "Both" },
-  { key: "waiting", label: "Waiting" },
-  { key: "offline", label: "Offline" },
-  { key: "empty", label: "Empty" },
+  { key: "both", label: "Both", dot: "warning" },
+  { key: "waiting", label: "Waiting", dot: "warning" },
+  { key: "offline", label: "Offline", dot: "neutral" },
+  { key: "empty", label: "Empty", dot: "neutral" },
 ] as const;
 type StateKey = (typeof STATES)[number]["key"];
 
@@ -100,10 +100,7 @@ export function QueuePreviewScreen() {
   return (
     <View className="flex-1 bg-canvas" testID="queue-preview">
       <View className="border-b border-hairline bg-surface" style={{ paddingTop: insets.top + 8, paddingHorizontal: 12, paddingBottom: 12, gap: 8 }}>
-        <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
-          <Text variant="label">Offline queue</Text>
-          <Badge tone="neutral" label="Preview data" testID="preview-badge" />
-        </View>
+        <ScreenHeader title="Offline queue" pills={[{ tone: "neutral", label: "Preview data", testID: "preview-badge" }]} />
         <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" direction="strip" bleed={12} />
       </View>
       <QueueView

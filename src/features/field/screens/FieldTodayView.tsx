@@ -7,7 +7,7 @@ import { ScrollView, View } from "react-native";
 import type { LiveRead } from "@/shared/network/live-read";
 import { OFFLINE, tileState } from "@/shared/network/live-read";
 import type { SemanticTone } from "@/shared/tokens";
-import { Badge, BentoGrid, BentoTile, Button, Text, TileCaption, TileFigure } from "@/shared/ui";
+import { Badge, BentoGrid, BentoTile, Button, ScreenHeader, TileCaption, TileFigure } from "@/shared/ui";
 import { count, naira, readAgo } from "@/shared/format";
 import { ROUTE_STATUS_WORDS, scopeWords, type TodayRoute, type TodayView } from "../services/today-reply";
 
@@ -15,7 +15,7 @@ export type TodayRead = Pick<LiveRead<TodayView>, "view" | "error" | "loading" |
 
 const ROUTE_TONE: Record<keyof typeof ROUTE_STATUS_WORDS, SemanticTone> = {
   PLANNED: "neutral",
-  IN_PROGRESS: "info",
+  IN_PROGRESS: "success",
   COMPLETED: "success",
 };
 
@@ -37,14 +37,20 @@ function RouteBody({ route }: { route: TodayRoute }) {
 /** "Waiting to send": the device's own queue, so it reads offline too. */
 export function QueueTile({ pending, attention, onOpen }: { pending: number; attention: number; onOpen?: () => void }) {
   return (
-    <BentoTile title="Waiting to send" span="1x1" state={{ status: "ready" }} testID="tile-queue">
+    <BentoTile
+      title="Waiting to send"
+      span="1x1"
+      state={{ status: "ready" }}
+      accent={attention > 0 ? "danger" : pending > 0 ? "warning" : undefined}
+      testID="tile-queue"
+    >
       <TileFigure value={count(pending)} testID="queue-pending" />
       {attention > 0 ? (
         <Badge tone="danger" label={`${count(attention)} need${attention === 1 ? "s" : ""} attention`} testID="queue-attention" />
       ) : (
         <TileCaption>{pending > 0 ? "saved on this phone, sent when online" : "everything is sent"}</TileCaption>
       )}
-      {onOpen && pending + attention > 0 ? <Button variant="secondary" label="See what's waiting" onPress={onOpen} testID="queue-open" /> : null}
+      {onOpen && pending + attention > 0 ? <Button label="See what's waiting" arrow onPress={onOpen} testID="queue-open" /> : null}
     </BentoTile>
   );
 }
@@ -68,20 +74,18 @@ export function FieldTodayView({ read, now, holds, queue, onOpenQueue, testID = 
   return (
     <ScrollView testID={testID} className="flex-1 bg-canvas" contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
       <View style={{ width: "100%", maxWidth: 960, alignSelf: "center", gap: 16 }}>
-        <View style={{ gap: 8 }}>
-          <View style={{ gap: 2 }}>
-            <Text variant="heading" accessibilityRole="header">
-              Today
-            </Text>
-            <TileCaption testID="today-scope">{scopeWords(v?.scope ?? null)}</TileCaption>
-          </View>
-          <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
-            <Text variant="caption" color="muted" testID="today-read">
-              {line}
-            </Text>
-            <Badge tone="brand" label="Live, not cached" testID="today-live-badge" />
-          </View>
-        </View>
+        <ScreenHeader
+          title="Today"
+          subtitle={scopeWords(v?.scope ?? null)}
+          subtitleTestID="today-scope"
+          pills={[
+            read.offline
+              ? { tone: "warning", label: "Offline", testID: "today-live-badge" }
+              : { tone: "success", label: "Live, not cached", testID: "today-live-badge" },
+          ]}
+        >
+          <TileCaption testID="today-read">{line}</TileCaption>
+        </ScreenHeader>
         <BentoGrid testID="today-bento">
           <BentoTile
             title="Today's route"
@@ -89,6 +93,7 @@ export function FieldTodayView({ read, now, holds, queue, onOpenQueue, testID = 
             // no route today is an answer, not a failure
             state={route && !route.assigned && !read.offline ? { status: "ready" } : s(route)}
             onRetry={read.refresh}
+            accent={route?.assigned && route.status !== "PLANNED" ? ROUTE_TONE[route.status] : undefined}
             testID="tile-route"
           >
             {route ? <RouteBody route={route} /> : null}

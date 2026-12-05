@@ -23,7 +23,7 @@ export function HoldsTileView({ read, span = "1x1", testID = "tile-holds-today" 
   }
   const holds = read.view?.holds_awaiting_you;
   return (
-    <BentoTile title={TITLE} span={span} state={tileState(read, holds)} onRetry={read.refresh} testID={testID}>
+    <BentoTile title={TITLE} span={span} state={tileState(read, holds)} onRetry={read.refresh} accent={holds ? "warning" : undefined} testID={testID}>
       {holds != null ? (
         <>
           <Text variant="display" tabular>

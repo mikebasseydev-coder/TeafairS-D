@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { networkError, fromPostgrest } from "@/shared/network/errors";
-import { Badge, ChoiceButtons, Text } from "@/shared/ui";
+import { ChoiceButtons, Badge, Text } from "@/shared/ui";
 import { parseField, parseOversight, parsePortfolio } from "../common/replies";
 import { FIELD_FIXTURE, OVERSIGHT_FIXTURE, PORTFOLIO_TENANT_FIXTURE, PORTFOLIO_TM_FIXTURE } from "./fixtures";
 import { FieldScreenView, PortfolioScreenView, TmScreenView, type MonveloPeriod } from "./MonveloViews";
@@ -17,10 +17,10 @@ const VIEWS = [
   { key: "portfolio", label: "CSM / Admin" },
 ] as const;
 const STATES = [
-  { key: "live", label: "Live" },
-  { key: "offline", label: "Offline" },
-  { key: "slice", label: "Tile error" },
-  { key: "off", label: "Not enabled" },
+  { key: "live", label: "Live", dot: "success" },
+  { key: "offline", label: "Offline", dot: "neutral" },
+  { key: "slice", label: "Tile error", dot: "danger" },
+  { key: "off", label: "Not enabled", dot: "neutral" },
 ] as const;
 type ViewKey = (typeof VIEWS)[number]["key"];
 type StateKey = (typeof STATES)[number]["key"];
@@ -52,11 +52,14 @@ export function MonveloPreviewScreen() {
   return (
     <View className="flex-1 bg-canvas" testID="monvelo-preview">
       <View className="border-b border-hairline bg-surface" style={{ padding: 12, paddingTop: insets.top + 12, gap: 8 }}>
-        <View className="flex-row items-center justify-between">
-          <Text variant="label">Monvelo dashboards</Text>
+        {/* the sample's own screen carries the one title; this bar only names the sample */}
+        <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
+          <Text variant="caption" color="muted">
+            Sample: Monvelo dashboards
+          </Text>
           <Badge tone="neutral" label="Preview data" testID="preview-badge" />
         </View>
-        <ChoiceButtons options={VIEWS} value={which} onChange={setWhich} label="Dashboard" testIDPrefix="sample" />
+        <ChoiceButtons options={VIEWS} value={which} onChange={setWhich} label="Dashboard" testIDPrefix="sample" direction="strip" bleed={12} />
         <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" direction="strip" bleed={12} />
       </View>
       {which === "field" ? (

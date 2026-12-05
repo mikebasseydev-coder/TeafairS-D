@@ -6,7 +6,7 @@
 import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { ROLE_LABEL } from "@/features/tenant";
-import { Badge, BentoGrid, BentoTile, Card, ChoiceButtons, EmptyState, ListRow, ShareBar, Text, TileCaption, TileFigure, TileRow } from "@/shared/ui";
+import { Badge, BentoGrid, BentoTile, Card, ChoiceButtons, EmptyState, ListRow, ScreenHeader, SectionHead, ShareBar, TileCaption, TileFigure, TileRow } from "@/shared/ui";
 import { count, dayLabel, naira, percentFromBps, readAgo } from "@/shared/format";
 import { OFFLINE, isMonveloOff, tileState, type LiveRead } from "../common/live-read";
 import { STATUS_WORDS, openPipeline, type FieldView, type OversightView, type PortfolioView } from "../common/replies";
@@ -44,26 +44,20 @@ function MonveloHeader<T>({
 }) {
   const line = read.offline ? OFFLINE : read.receivedAt ? readAgo(read.receivedAt, now) : read.loading ? "Loading…" : "";
   return (
-    <View style={{ gap: 8 }}>
-      <View style={{ gap: 2 }}>
-        <Text variant="heading" accessibilityRole="header">
-          {title}
-        </Text>
-        <TileCaption testID="monvelo-scope">{scope}</TileCaption>
-      </View>
+    <ScreenHeader
+      title={title}
+      subtitle={scope}
+      subtitleTestID="monvelo-scope"
+      pills={[
+        read.offline ? { tone: "warning", label: "Offline", testID: "live-badge" } : { tone: "success", label: "Live, not cached", testID: "live-badge" },
+        ...(readOnly ? [{ tone: "neutral" as const, label: "Read only", testID: "read-only-badge" }] : []),
+      ]}
+    >
       {period && onPeriod ? (
-        <ChoiceButtons options={MONVELO_PERIODS} value={period} onChange={onPeriod} label="Period" testIDPrefix="period" />
+        <ChoiceButtons options={MONVELO_PERIODS} value={period} onChange={onPeriod} label="Period" testIDPrefix="period" direction="strip" bleed={16} />
       ) : null}
-      <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
-        <Text variant="caption" color="muted" testID="monvelo-read">
-          {line}
-        </Text>
-        <View className="flex-row flex-wrap" style={{ gap: 8 }}>
-          <Badge tone="brand" label="Live, not cached" testID="live-badge" />
-          {readOnly ? <Badge tone="neutral" label="Read only" testID="read-only-badge" /> : null}
-        </View>
-      </View>
-    </View>
+      <TileCaption testID="monvelo-read">{line}</TileCaption>
+    </ScreenHeader>
   );
 }
 
@@ -125,23 +119,45 @@ function PortfolioTiles({ read }: { read: Read<PortfolioView> }) {
           </View>
         ) : null}
       </BentoTile>
-      <BentoTile title="Overdue" span="1x1" state={s(v?.overdue)} onRetry={read.refresh} testID="tile-overdue">
+      <BentoTile
+        title="Overdue"
+        span="1x1"
+        state={s(v?.overdue)}
+        onRetry={read.refresh}
+        accent={v?.overdue && v.overdue.count > 0 ? "danger" : undefined}
+        testID="tile-overdue"
+      >
         {v?.overdue ? (
           <>
             <TileFigure fit value={count(v.overdue.count)} />
-            {v.overdue.count > 0 ? <Badge tone="warning" label={`${naira(v.overdue.outstanding)} owed`} /> : <TileCaption>nothing past due</TileCaption>}
+            {v.overdue.count > 0 ? <Badge tone="danger" label={`${naira(v.overdue.outstanding)} owed`} /> : <TileCaption>nothing past due</TileCaption>}
           </>
         ) : null}
       </BentoTile>
-      <BentoTile title="Refund due" span="1x1" state={s(v?.refund_due)} onRetry={read.refresh} testID="tile-refund">
+      <BentoTile
+        title="Refund due"
+        span="1x1"
+        state={s(v?.refund_due)}
+        onRetry={read.refresh}
+        accent={v?.refund_due && v.refund_due.count > 0 ? "warning" : undefined}
+        testID="tile-refund"
+      >
         {v?.refund_due ? (
           <>
             <TileFigure fit value={count(v.refund_due.count)} />
-            <TileCaption>{v.refund_due.count > 0 ? `${naira(v.refund_due.principal)} to return` : "none waiting"}</TileCaption>
+            {v.refund_due.count > 0 ? <Badge tone="warning" label={`${naira(v.refund_due.principal)} to return`} /> : <TileCaption>none waiting</TileCaption>}
           </>
         ) : null}
       </BentoTile>
-      <BentoTile title="Open requests" span="2x1" state={s(v?.pipeline)} onRetry={read.refresh} testID="tile-pipeline">
+      <BentoTile
+        title="Open requests"
+        span="2x1"
+        state={s(v?.pipeline)}
+        onRetry={read.refresh}
+        count={v?.pipeline ? openPipeline(v.pipeline).length : undefined}
+        note="by status"
+        testID="tile-pipeline"
+      >
         {v?.pipeline ? <PipelineRows rows={v.pipeline} /> : null}
       </BentoTile>
       <BentoTile title="This period" span="2x1" state={s(v?.window)} onRetry={read.refresh} testID="tile-period">
@@ -156,7 +172,15 @@ function PortfolioTiles({ read }: { read: Read<PortfolioView> }) {
       <BentoTile title="Pledged funds" span="2x1" state={s(v?.pledged)} onRetry={read.refresh} testID="tile-pledged">
         {v?.pledged ? <PledgeRows rows={v.pledged} /> : null}
       </BentoTile>
-      <BentoTile title="Lender concentration" span="2x1" state={s(v?.lenders)} onRetry={read.refresh} testID="tile-lenders">
+      <BentoTile
+        title="Lender concentration"
+        span="2x1"
+        state={s(v?.lenders)}
+        onRetry={read.refresh}
+        count={v?.lenders?.count}
+        note="names withheld"
+        testID="tile-lenders"
+      >
         {v?.lenders ? (
           v.lenders.shares.length ? (
             <View style={{ gap: 6 }}>
@@ -203,9 +227,7 @@ export function PortfolioScreenView({ read, now, period, onPeriod, testID = "mon
       <PortfolioTiles read={read} />
       {v?.territories && terr.length ? (
         <Card testID="card-territories">
-          <Text variant="label" color="muted">
-            Exposure by territory
-          </Text>
+          <SectionHead title="Exposure by territory" count={terr.length} testID="territories-head" />
           <View className="-mx-4 -mb-4">
             {terr.map((t) => (
               <ListRow
@@ -236,7 +258,7 @@ export function TmScreenView({ read, oversight, now, period, onPeriod, testID = 
       <MonveloHeader title="Monvelo oversight" scope={read.view?.scope?.label ? `${read.view.scope.label} territory` : "Your territory"} read={read} now={now} period={period} onPeriod={onPeriod} />
       <PortfolioTiles read={read} />
       <BentoGrid testID="oversight-bento">
-        <BentoTile title="Field agents" span="2x2" state={agentState} onRetry={oversight.refresh} testID="tile-field-agents">
+        <BentoTile title="Field agents" span="2x2" state={agentState} onRetry={oversight.refresh} count={agents?.length} note="ZSA and ASA" testID="tile-field-agents">
           {agents ? (
             agents.length ? (
               <View className="-mx-4 -mb-4">
@@ -273,7 +295,14 @@ export function FieldScreenView({ read, now, testID = "monvelo-field" }: FieldSc
     <Page testID={testID}>
       <MonveloHeader title="Monvelo today" scope={v?.next_supply_date ? `${scope} · next supply ${dayLabel(v.next_supply_date)}, requests close 15:00 the day before` : scope} read={read} now={now} />
       <BentoGrid testID="field-bento">
-        <BentoTile title="Holds to decide" span="1x1" state={s(v?.holds_awaiting_you)} onRetry={read.refresh} testID="tile-holds">
+        <BentoTile
+          title="Holds to decide"
+          span="1x1"
+          state={s(v?.holds_awaiting_you)}
+          onRetry={read.refresh}
+          accent={v?.holds_awaiting_you ? "warning" : undefined}
+          testID="tile-holds"
+        >
           {v?.holds_awaiting_you != null ? (
             <>
               <TileFigure fit value={count(v.holds_awaiting_you)} />
@@ -291,7 +320,15 @@ export function FieldScreenView({ read, now, testID = "monvelo-field" }: FieldSc
             </>
           ) : null}
         </BentoTile>
-        <BentoTile title="Open requests" span="2x1" state={s(v?.pipeline)} onRetry={read.refresh} testID="tile-pipeline">
+        <BentoTile
+          title="Open requests"
+          span="2x1"
+          state={s(v?.pipeline)}
+          onRetry={read.refresh}
+          count={v?.pipeline ? openPipeline(v.pipeline).length : undefined}
+          note="by status"
+          testID="tile-pipeline"
+        >
           {v?.pipeline ? <PipelineRows rows={v.pipeline} /> : null}
         </BentoTile>
         <BentoTile title="Pledged funds" span="2x1" state={s(v?.pledged)} onRetry={read.refresh} testID="tile-pledged">

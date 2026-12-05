@@ -9,7 +9,7 @@ import { ScrollView, View } from "react-native";
 import type { LiveRead } from "@/shared/network/live-read";
 import { OFFLINE, tileState } from "@/shared/network/live-read";
 import type { SemanticTone } from "@/shared/tokens";
-import { Badge, BentoGrid, BentoTile, Text, TileCaption, TileListRow } from "@/shared/ui";
+import { Badge, BentoGrid, BentoTile, ScreenHeader, Text, TileCaption, TileListRow } from "@/shared/ui";
 import { count, day, naira, qty, readAgo, updatedAgo } from "@/shared/format";
 import { STAGE_WORDS, type ActiveView, type RestockView, type Stage } from "../services/restock-reply";
 
@@ -17,7 +17,7 @@ type ReadOf<V> = Pick<LiveRead<V>, "view" | "error" | "loading" | "offline" | "r
 export type ActiveRead = ReadOf<ActiveView>;
 export type RestockRead = ReadOf<RestockView>;
 
-const STAGE_TONE: Record<Stage, SemanticTone> = { PENDING: "neutral", PAID: "info", IN_TRANSIT: "brand" };
+const STAGE_TONE: Record<Stage, SemanticTone> = { PENDING: "neutral", PAID: "info", IN_TRANSIT: "success" };
 
 
 
@@ -44,24 +44,29 @@ export function RestockHomeView({ active, restock, now, codes, testID = "restock
   return (
     <ScrollView testID={testID} className="flex-1 bg-canvas" contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
       <View style={{ width: "100%", maxWidth: 960, alignSelf: "center", gap: 16 }}>
-        <View style={{ gap: 8 }}>
-          <View style={{ gap: 2 }}>
-            <Text variant="heading" accessibilityRole="header">
-              Restock
-            </Text>
-            <TileCaption testID="restock-shops">
-              {shops == null ? "Your shops" : shops === 0 ? "No shop is registered to you" : `Your ${count(shops)} shop${shops === 1 ? "" : "s"}`}
-            </TileCaption>
-          </View>
-          <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
-            <Text variant="caption" color="muted" testID="restock-read">
-              {live}
-            </Text>
-            <Badge tone="brand" label="Live, not cached" testID="restock-live-badge" />
-          </View>
-        </View>
+        <ScreenHeader
+          title="Restock"
+          subtitle={shops == null ? "Your shops" : shops === 0 ? "No shop is registered to you" : `Your ${count(shops)} shop${shops === 1 ? "" : "s"}`}
+          subtitleTestID="restock-shops"
+          pills={[
+            active.offline
+              ? { tone: "warning", label: "Offline", testID: "restock-live-badge" }
+              : { tone: "success", label: "Live, not cached", testID: "restock-live-badge" },
+          ]}
+        >
+          <TileCaption testID="restock-read">{live}</TileCaption>
+        </ScreenHeader>
         <BentoGrid testID="restock-bento">
-          <BentoTile title="On its way" span="2x1" state={tileState(active, orders)} onRetry={active.refresh} testID="tile-active-orders">
+          <BentoTile
+            title="On its way"
+            span="2x1"
+            state={tileState(active, orders)}
+            onRetry={active.refresh}
+            count={orders?.count}
+            note="live"
+            accent={orders && orders.count > 0 ? "success" : undefined}
+            testID="tile-active-orders"
+          >
             {orders ? (
               <View style={{ gap: 8 }}>
                 <Text variant="display" tabular testID="active-count">
@@ -82,7 +87,15 @@ export function RestockHomeView({ active, restock, now, codes, testID = "restock
             ) : null}
           </BentoTile>
           {codes}
-          <BentoTile title="Buy again" span="2x1" state={cached(r?.buy_again)} onRetry={restock.refresh} testID="tile-buy-again">
+          <BentoTile
+            title="Buy again"
+            span="2x1"
+            state={cached(r?.buy_again)}
+            onRetry={restock.refresh}
+            count={r?.buy_again?.length}
+            note="today's price"
+            testID="tile-buy-again"
+          >
             {r?.buy_again ? (
               <View style={{ gap: 8 }}>
                 {r.buy_again.length === 0 ? <TileCaption>Nothing ordered yet.</TileCaption> : null}
@@ -104,7 +117,15 @@ export function RestockHomeView({ active, restock, now, codes, testID = "restock
               </View>
             ) : null}
           </BentoTile>
-          <BentoTile title="Recent invoices" span="2x1" state={cached(r?.invoices)} onRetry={restock.refresh} testID="tile-invoices">
+          <BentoTile
+            title="Recent invoices"
+            span="2x1"
+            state={cached(r?.invoices)}
+            onRetry={restock.refresh}
+            count={r?.invoices?.length}
+            note="last five"
+            testID="tile-invoices"
+          >
             {r?.invoices ? (
               <View style={{ gap: 8 }}>
                 {r.invoices.length === 0 ? <TileCaption>No delivered order yet.</TileCaption> : null}

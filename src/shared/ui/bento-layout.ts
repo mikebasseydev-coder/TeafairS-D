@@ -86,3 +86,15 @@ export function fitRows(
   });
   return { placed: out, height: rows === 0 ? 0 : y - gap };
 }
+
+/**
+ * The tone bar along a tile's top (2026-12-04 design): amber when the device
+ * is offline, red when the tile could not load, otherwise the screen's own
+ * tone for its figure, shown only while figures show. Never colour alone:
+ * each comes with words (the badge, "Could not load", or the figure's badge).
+ */
+export function tileAccent<T extends string>(status: "loading" | "ready" | "empty" | "error" | "offline", hasData: boolean, accent: T | undefined): T | "warning" | "danger" | undefined {
+  if (status === "offline") return "warning";
+  if (status === "error") return "danger";
+  return status === "ready" || (status === "loading" && hasData) ? accent : undefined;
+}

@@ -45,7 +45,7 @@ export function OwnerCodesTileView({ read, now, span = "2x1", testID = "tile-del
   const codes = v?.delivery_codes;
   const left = codes ? minutesLeft(codes.next_expires_at, now) : null;
   return (
-    <BentoTile title={TITLE} span={span} state={tileState(read, codes)} onRetry={read.refresh} testID={testID}>
+    <BentoTile title={TITLE} span={span} state={tileState(read, codes)} onRetry={read.refresh} accent={codes && codes.live > 0 ? "warning" : undefined} testID={testID}>
       {codes ? (
         codes.live > 0 ? (
           <>

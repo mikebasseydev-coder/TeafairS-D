@@ -4,9 +4,19 @@
 // render error inside one tile is caught there, so its neighbours render.
 // Rows keep BENTO_ROW_HEIGHT as their minimum and grow when a tile's content
 // needs more (fitRows), so nothing is clipped on a 360 dp phone.
+//
+// The 2026-12-04 design (from Deliveries): a tile's head is its title, an
+// optional round count chip and a muted note on the right; a 4 dp tone bar
+// along the top marks state where it matters, always beside words that say
+// the same (amber "Unavailable offline", red "Could not load", or the tone a
+// screen passes for its figure: amber holds, red overdue, green on route).
 import { Children, Component, createContext, isValidElement, useCallback, useContext, useState, type ReactElement, type ReactNode } from "react";
 import { Pressable, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
-import { fitRows, layoutBento, type BentoSpan } from "./bento-layout";
+import { fitRows, layoutBento, tileAccent, type BentoSpan } from "./bento-layout";
+import type { SemanticTone } from "@/shared/tokens";
+import { Badge } from "./Badge";
+import { CARD_ACCENT_HEIGHT, accentClass } from "./Card";
+import { CountChip } from "./SectionHead";
 import { SkeletonTile, type SkeletonVariant } from "./Skeleton";
 import { BENTO_GAP, BENTO_ROW_HEIGHT, bentoColumns } from "./sizes";
 import { Text } from "./Text";
@@ -18,7 +28,11 @@ export type TileState =
   | { status: "loading"; hasData: boolean }
   | { status: "ready" }
   | { status: "empty"; message: string }
-  | { status: "error"; message: string };
+  | { status: "error"; message: string }
+  /** The device is offline: no figure shows, and the tile says so (never a cached figure). */
+  | { status: "offline" };
+
+export const OFFLINE_WORDS = "Unavailable offline";
 
 export type BentoTileProps = {
   title: string;
@@ -26,6 +40,12 @@ export type BentoTileProps = {
   state: TileState;
   onRetry?: () => void;
   skeleton?: SkeletonVariant;
+  /** A round count beside the title (a list's items), shown only with the figures. */
+  count?: number;
+  /** A short muted note on the right of the head ("15 min to decide", "cached 60 s"). */
+  note?: string;
+  /** The tone bar for the figure (ready tiles only); offline and errors set their own. */
+  accent?: SemanticTone;
   children?: ReactNode;
   testID?: string;
 };
@@ -56,10 +76,14 @@ function TileError({ message, onRetry }: { message?: string; onRetry?: () => voi
   );
 }
 
-class TileBoundary extends Component<{ children: ReactNode; onRetry?: () => void }, { failed: boolean }> {
+class TileBoundary extends Component<{ children: ReactNode; onRetry?: () => void; onFailed?: (failed: boolean) => void }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+  componentDidCatch() {
+    // the tile draws its red bar, as for any tile that could not load
+    this.props.onFailed?.(true);
   }
   render() {
     if (!this.state.failed) return this.props.children;
@@ -67,6 +91,7 @@ class TileBoundary extends Component<{ children: ReactNode; onRetry?: () => void
       <TileError
         onRetry={() => {
           this.setState({ failed: false });
+          this.props.onFailed?.(false);
           this.props.onRetry?.();
         }}
       />
@@ -85,9 +110,14 @@ const TILE_CHROME = 16 * 2 + 1 * 2 + 4;
 /** Set by BentoGrid on each slot: the tile reports the height its content needs. */
 const NeedContext = createContext<((height: number) => void) | null>(null);
 
-export function BentoTile({ title, span = "1x1", state, onRetry, skeleton = "pulse", children, testID }: BentoTileProps) {
+export function BentoTile({ title, span = "1x1", state, onRetry, skeleton = "pulse", count, note, accent, children, testID }: BentoTileProps) {
   let body: ReactNode;
-  if (state.status === "loading" && !state.hasData) {
+  const [crashed, setCrashed] = useState(false);
+  const figures = state.status === "ready" || (state.status === "loading" && state.hasData);
+  const bar: SemanticTone | undefined = crashed && state.status === "ready" ? "danger" : tileAccent(state.status, state.status === "loading" && state.hasData, accent);
+  if (state.status === "offline") {
+    body = <Badge tone="warning" label={OFFLINE_WORDS} testID={testID ? `${testID}-offline` : undefined} />;
+  } else if (state.status === "loading" && !state.hasData) {
     body = <SkeletonTile variant={skeleton} rows={span === "2x2" ? 2 : 1} />;
   } else if (state.status === "error") {
     body = <TileError message={state.message} onRetry={onRetry} />;
@@ -98,20 +128,42 @@ export function BentoTile({ title, span = "1x1", state, onRetry, skeleton = "pul
       </Text>
     );
   } else {
-    body = <TileBoundary onRetry={onRetry}>{children}</TileBoundary>;
+    body = (
+      <TileBoundary onRetry={onRetry} onFailed={setCrashed}>
+        {children}
+      </TileBoundary>
+    );
   }
   const report = useContext(NeedContext);
   const onLayout = report ? (e: LayoutChangeEvent) => report(e.nativeEvent.layout.height + TILE_CHROME) : undefined;
   return (
     <View testID={testID} {...webData({ span, status: state.status })} className="flex-1 overflow-hidden rounded-lg border border-hairline bg-surface p-4">
+      {bar ? (
+        <View
+          className={accentClass(bar)}
+          style={{ position: "absolute", top: 0, left: 0, right: 0, height: CARD_ACCENT_HEIGHT }}
+          testID={testID ? `${testID}-accent` : undefined}
+          {...webData({ tone: bar })}
+        />
+      ) : null}
       {/* The content at its natural height: never grown to the slot, or the
           measure would include the row it sets (on Android that fed back and
           the Open exposure tile kept growing). Never shrunk either. */}
       <View onLayout={onLayout} style={{ gap: 8, flexShrink: 0 }}>
         {/* the whole title, on as many lines as it takes (Redmi 14C, 360 dp) */}
-        <Text variant="label" color="muted" className="shrink-0" testID={testID ? `${testID}-title` : undefined}>
-          {title}
-        </Text>
+        <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 6, rowGap: 2 }}>
+          <View className="flex-row items-center" style={{ gap: 8, flexShrink: 1 }}>
+            <Text variant="label" className="shrink font-semibold" testID={testID ? `${testID}-title` : undefined}>
+              {title}
+            </Text>
+            {count !== undefined && figures ? <CountChip count={count} testID={testID ? `${testID}-count` : undefined} /> : null}
+          </View>
+          {note && figures ? (
+            <Text variant="caption" color="muted" testID={testID ? `${testID}-note` : undefined}>
+              {note}
+            </Text>
+          ) : null}
+        </View>
         {body}
       </View>
     </View>

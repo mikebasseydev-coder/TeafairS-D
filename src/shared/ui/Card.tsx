@@ -13,6 +13,7 @@ const ACCENT: Record<SemanticTone, string> = {
   pending: "bg-tone-pending",
 };
 export const CARD_ACCENT_HEIGHT = 4;
+export const accentClass = (tone: SemanticTone) => ACCENT[tone];
 
 /**
  * A surface with a hairline border: no shadow, no blur (Spec B §4.1). An

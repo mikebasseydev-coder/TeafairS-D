@@ -7,7 +7,7 @@ import { useMemo, useState, type ReactElement } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { networkError } from "@/shared/network/errors";
-import { Badge, ChoiceButtons, Text } from "@/shared/ui";
+import { ChoiceButtons, Badge, Text } from "@/shared/ui";
 import { ASA_TODAY_FIXTURE, NO_ROUTE_FIXTURE, ZSA_TODAY_FIXTURE } from "../fixtures";
 import { parseToday } from "../services/today-reply";
 import { FieldTodayView, type TodayRead } from "./FieldTodayView";
@@ -17,10 +17,10 @@ const ROLES = [
   { key: "zsa", label: "ZSA" },
 ] as const;
 const STATES = [
-  { key: "live", label: "Live" },
-  { key: "offline", label: "Offline" },
-  { key: "slice", label: "Tile error" },
-  { key: "noroute", label: "No route" },
+  { key: "live", label: "Live", dot: "success" },
+  { key: "offline", label: "Offline", dot: "neutral" },
+  { key: "slice", label: "Tile error", dot: "danger" },
+  { key: "noroute", label: "No route", dot: "neutral" },
 ] as const;
 type RoleKey = (typeof ROLES)[number]["key"];
 type StateKey = (typeof STATES)[number]["key"];
@@ -53,11 +53,14 @@ export function FieldPreviewScreen({ holdsSample }: { holdsSample: HoldsSample }
   return (
     <View className="flex-1 bg-canvas" testID="field-preview">
       <View className="border-b border-hairline bg-surface" style={{ paddingTop: insets.top + 8, paddingHorizontal: 12, paddingBottom: 12, gap: 8 }}>
-        <View className="flex-row items-center justify-between" style={{ gap: 8 }}>
-          <Text variant="label">Field agent Today</Text>
+        {/* the sample's own screen carries the one title; this bar only names the sample */}
+        <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
+          <Text variant="caption" color="muted">
+            Sample: Field agent Today
+          </Text>
           <Badge tone="neutral" label="Preview data" testID="preview-badge" />
         </View>
-        <ChoiceButtons options={ROLES} value={role} onChange={setRole} label="Role" testIDPrefix="sample" />
+        <ChoiceButtons options={ROLES} value={role} onChange={setRole} label="Role" testIDPrefix="sample" direction="strip" bleed={12} />
         <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" direction="strip" bleed={12} />
       </View>
       <FieldTodayView read={read} now={now} holds={holdsSample(state === "offline" ? "offline" : "live")} queue={queue} />

@@ -7,16 +7,16 @@ import { useMemo, useState, type ReactElement } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { networkError } from "@/shared/network/errors";
-import { Badge, ChoiceButtons, Text } from "@/shared/ui";
+import { ChoiceButtons, Badge, Text } from "@/shared/ui";
 import { ACTIVE_FIXTURE, EMPTY_RESTOCK_FIXTURE, NOTHING_ACTIVE_FIXTURE, RESTOCK_FIXTURE } from "../fixtures";
 import { parseActive, parseRestock } from "../services/restock-reply";
 import { RestockHomeView, type ActiveRead, type RestockRead } from "./RestockHomeView";
 
 const STATES = [
-  { key: "live", label: "Live" },
-  { key: "offline", label: "Offline" },
-  { key: "slice", label: "Tile error" },
-  { key: "empty", label: "Empty" },
+  { key: "live", label: "Live", dot: "success" },
+  { key: "offline", label: "Offline", dot: "neutral" },
+  { key: "slice", label: "Tile error", dot: "danger" },
+  { key: "empty", label: "Empty", dot: "neutral" },
 ] as const;
 type StateKey = (typeof STATES)[number]["key"];
 
@@ -49,8 +49,11 @@ export function RestockPreviewScreen({ codesSample }: { codesSample: CodesSample
   return (
     <View className="flex-1 bg-canvas" testID="restock-preview">
       <View className="border-b border-hairline bg-surface" style={{ paddingTop: insets.top + 8, paddingHorizontal: 12, paddingBottom: 12, gap: 8 }}>
+        {/* the sample's own screen carries the one title; this bar only names the sample */}
         <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
-          <Text variant="label">Shop owner restock</Text>
+          <Text variant="caption" color="muted">
+            Sample: Shop owner restock
+          </Text>
           <Badge tone="neutral" label="Preview data" testID="preview-badge" />
         </View>
         <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" direction="strip" bleed={12} />

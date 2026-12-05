@@ -7,7 +7,8 @@ const base = { view: { a: 1 }, error: null, loading: false, offline: false };
 
 describe("tileState", () => {
   it("offline wins over any figure", () => {
-    expect(tileState({ ...base, offline: true }, 5)).toEqual({ status: "error", message: "Unavailable offline" });
+    // offline is its own state: the tile shows the amber "Unavailable offline" badge and bar, never a figure
+    expect(tileState({ ...base, offline: true }, 5)).toEqual({ status: "offline" });
   });
   it("ready, refreshing, missing and refused", () => {
     expect(tileState(base, 5)).toEqual({ status: "ready" });

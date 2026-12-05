@@ -1,4 +1,4 @@
-import { fitRows, layoutBento } from "./bento-layout";
+import { tileAccent, fitRows, layoutBento } from "./bento-layout";
 import { bentoColumns, skeletonRowCount } from "./sizes";
 
 const opts = (columns: number, width: number) => ({ columns, width, gap: 12, rowHeight: 100 });
@@ -79,5 +79,19 @@ describe("skeleton rows", () => {
     [20, 6],
   ])("asking for %s renders %s", (asked, rows) => {
     expect(skeletonRowCount(asked)).toBe(rows);
+  });
+});
+
+describe("tileAccent (2026-12-04 design)", () => {
+  it("offline is amber and an error red, whatever the screen asked for", () => {
+    expect(tileAccent("offline", false, "success")).toBe("warning");
+    expect(tileAccent("error", false, "success")).toBe("danger");
+  });
+  it("the screen's tone shows only with figures", () => {
+    expect(tileAccent("ready", false, "warning")).toBe("warning");
+    expect(tileAccent("loading", true, "danger")).toBe("danger");
+    expect(tileAccent("loading", false, "danger")).toBeUndefined();
+    expect(tileAccent("empty", false, "success")).toBeUndefined();
+    expect(tileAccent("ready", false, undefined)).toBeUndefined();
   });
 });

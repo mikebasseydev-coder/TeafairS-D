@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { networkError } from "@/shared/network/errors";
-import { Badge, ChoiceButtons, Text } from "@/shared/ui";
+import { ChoiceButtons, ScreenHeader } from "@/shared/ui";
 import { lockedFixture, queueFixture } from "../fixtures";
 import type { OrderNote } from "./DeliveriesView";
 import { DeliveriesView } from "./DeliveriesView";
@@ -39,10 +39,7 @@ export function DeliveriesPreviewScreen() {
   return (
     <View className="flex-1 bg-canvas" testID="deliveries-preview">
       <View className="border-b border-hairline bg-surface" style={{ paddingTop: insets.top + 8, paddingHorizontal: 12, paddingBottom: 12, gap: 8 }}>
-        <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
-          <Text variant="display">Deliveries</Text>
-          <Badge tone="neutral" label="Preview data" testID="preview-badge" />
-        </View>
+        <ScreenHeader title="Deliveries" pills={[{ tone: "neutral", label: "Preview data", testID: "preview-badge" }]} />
         <ChoiceButtons options={STATES} value={state} onChange={setState} label="State" testIDPrefix="state" direction="strip" bleed={12} />
       </View>
       <DeliveriesView
