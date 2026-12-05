@@ -1,5 +1,8 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { createOrderDispatchHandler } from "./handler.ts";
+import { createMemoryRedisAdapter, createRedisClient, type RedisClient, redisKeys } from "../_shared/cache/redis.ts";
+import type { Rpc } from "../_shared/core/db.ts";
+import { mapPostgresError } from "../_shared/core/errors.ts";
 import { KEY, ORDER, PHONE, PIN, post, REF, SECRET, sendSetup, TENANT } from "../_shared/fulfilment/_fixtures.ts";
 
 const first = { order_id: ORDER, status: "IN_TRANSIT", public_reference: REF, buyer_phone: PHONE };
@@ -77,4 +80,32 @@ Deno.test("dispatch validates the body and needs a token", async () => {
   assertEquals(none.status, 401);
   await none.body?.cancel();
   assertEquals(calls.length, 0);
+});
+
+// B4a: the tenant's 60 s dashboard cache is cleared only after the RPC succeeded
+async function cachedDashboard(tenant = TENANT) {
+  const adapter = createMemoryRedisAdapter();
+  const redis = createRedisClient(adapter, { warn: () => {} });
+  const key = redisKeys.dashboard(tenant, "20000000-0000-0000-0000-000000000003", "TM", "today");
+  await redis.setCachedJson(key, { generated_at: "x" });
+  return { redis, cached: () => adapter.keys().includes(key) };
+}
+
+Deno.test("a dispatch clears the tenant's dashboard cache, even when the code is not sent", async () => {
+  for (const fail of [false, true]) {
+    const { redis, cached } = await cachedDashboard();
+    const { base } = sendSetup({ reply: first, fail });
+    const res = await post(createOrderDispatchHandler({ ...base, redis }), { idempotency_key: KEY, order_id: ORDER });
+    assertEquals(res.status, 200);
+    assertEquals(cached(), false);
+  }
+});
+
+Deno.test("a refused dispatch leaves the dashboard cache alone", async () => {
+  const { redis, cached } = await cachedDashboard();
+  const { base } = sendSetup({ reply: first });
+  const refusing: Rpc = () => Promise.reject(mapPostgresError({ code: "42501", message: "not allowed" }));
+  const res = await post(createOrderDispatchHandler({ ...base, rpcFor: () => refusing, redis }), { idempotency_key: KEY, order_id: ORDER });
+  assertEquals(res.status, 403);
+  assertEquals(cached(), true);
 });

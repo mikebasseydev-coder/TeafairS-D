@@ -1,13 +1,13 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import type { Rpc } from "../_shared/core/db.ts";
-import { MessageDeliveryError, type OutboundMessage } from "../_shared/messaging/router.ts";
+import { MessageDeliveryError, MessageRateLimitedError, type OutboundMessage } from "../_shared/messaging/router.ts";
 import { createOtpIssueHandler } from "./handler.ts";
 
 const KEY = "b0000000-0000-0000-0000-000000000001";
 const SUBJECT = "20000000-0000-0000-0000-000000000005";
 const TENANT = "e0000000-0000-0000-0000-000000000001";
 
-function setup(opts: { replayed?: boolean; smsFails?: boolean; channel?: "WHATSAPP" | "SMS" } = {}) {
+function setup(opts: { replayed?: boolean; smsFails?: boolean; smsLimited?: boolean; channel?: "WHATSAPP" | "SMS" } = {}) {
   const rpcCalls: Array<[string, Record<string, unknown>]> = [];
   const sms: Array<[string, OutboundMessage]> = [];
   const rpc: Rpc = <T>(fn: string, args: Record<string, unknown>) => {
@@ -26,6 +26,7 @@ function setup(opts: { replayed?: boolean; smsFails?: boolean; channel?: "WHATSA
     gatewaySecret: "gw-secret",
     sendMessage: (to, message) => {
       if (opts.smsFails) return Promise.reject(new MessageDeliveryError("down"));
+      if (opts.smsLimited) return Promise.reject(new MessageRateLimitedError(600));
       sms.push([to, message]);
       return Promise.resolve({ channel: opts.channel ?? "SMS", sent: true });
     },
@@ -99,4 +100,13 @@ Deno.test("an unknown purpose is rejected before any RPC", async () => {
   const { handler, rpcCalls } = setup();
   const res = await call(handler, { idempotency_key: KEY, subject_id: SUBJECT, purpose: "ANYTHING" });
   assertEquals([res.status, rpcCalls.length], [400, 0]);
+});
+
+Deno.test("a number past its SMS allowance gets 429 with the wait, not a delivery failure", async () => {
+  const { handler } = setup({ smsLimited: true });
+  const res = await call(handler, { idempotency_key: KEY, subject_id: SUBJECT, purpose: "POS_SETTLEMENT" });
+  const body = await res.json();
+  assertEquals(res.status, 429);
+  assertEquals(body.error?.code ?? body.code, "SMS_RATE_LIMITED");
+  assertEquals(JSON.stringify(body).includes("8000000005"), false);
 });

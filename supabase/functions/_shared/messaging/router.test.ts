@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
-import { createMessageRouter, MessageDeliveryError, type OutboundMessage } from "./router.ts";
+import { createMessageRouter, MessageDeliveryError, MessageRateLimitedError, type OutboundMessage } from "./router.ts";
+import { createMemoryRedisAdapter, createRedisClient, type RateLimitResult, redisKeys } from "../cache/redis.ts";
 import { type WhatsAppConfig, WhatsAppError } from "./whatsapp.ts";
 
 const CFG: WhatsAppConfig = { token: "wa-secret-token", phoneNumberId: "123", apiVersion: "v21.0" };
@@ -20,6 +21,7 @@ function setup(opts: {
   wa?: (signal: AbortSignal) => Promise<void>;
   smsFails?: boolean;
   timeoutMs?: number;
+  smsRateLimit?: (to: string) => Promise<RateLimitResult>;
 } = {}) {
   const sms: Array<[string, string]> = [];
   const logs: Array<Record<string, unknown>> = [];
@@ -40,6 +42,7 @@ function setup(opts: {
       return Promise.resolve();
     },
     timeoutMs: opts.timeoutMs,
+    smsRateLimit: opts.smsRateLimit,
   });
   return { send, sms, logs, waCalls };
 }
@@ -134,4 +137,38 @@ Deno.test("log entries never contain the code or the full phone", async () => {
   assert(!text.includes(PHONE));
   assert(!text.includes("2348012345678"));
   assert(!text.includes("wa-secret-token"));
+});
+
+// ── the SMS allowance (Redis rl:sms:phone:{sha256 prefix}) ───────────────────
+function allowance(limit: number) {
+  const adapter = createMemoryRedisAdapter();
+  const redis = createRedisClient(adapter, { warn: () => {} });
+  return {
+    adapter,
+    smsRateLimit: async (to: string) => redis.checkRateLimit(await redisKeys.rateLimitSms(to), limit, 900),
+  };
+}
+const smsMsg = { purpose: "OTP" as const, template: { name: "teafair_otp", language: "en", params: ["1"] }, smsText: "code 1" };
+
+Deno.test("past the per-number SMS allowance KudiSMS is not called and the error says so", async () => {
+  const { adapter, smsRateLimit } = allowance(2);
+  const { send, sms, logs } = setup({ whatsapp: null, smsRateLimit });
+  await send("+2348031234567", smsMsg);
+  await send("+2348031234567", smsMsg);
+  const e = await assertRejects(() => send("+2348031234567", smsMsg), MessageRateLimitedError);
+  assert(e instanceof MessageDeliveryError, "existing handlers still see 'not sent'");
+  assert(e.retryAfterSeconds > 0);
+  assertEquals(sms.length, 2);
+  assertEquals(logs.at(-1)?.status, "FAILED");
+  assertEquals(adapter.keys().some((k) => k.includes("4567") || k.includes("234803")), false);
+  // another number has its own allowance
+  await send("+2348039999999", smsMsg);
+  assertEquals(sms.length, 3);
+});
+
+Deno.test("a WhatsApp delivery never spends the SMS allowance", async () => {
+  const { adapter, smsRateLimit } = allowance(1);
+  const { send, sms } = setup({ smsRateLimit });
+  for (let i = 0; i < 3; i++) assertEquals((await send("+2348031234567", smsMsg)).channel, "WHATSAPP");
+  assertEquals([sms.length, adapter.keys().length], [0, 0]);
 });

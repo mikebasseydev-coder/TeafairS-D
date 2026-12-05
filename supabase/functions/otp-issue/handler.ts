@@ -11,7 +11,7 @@ import { z } from "../_shared/core/deps.ts";
 import { GatewayError } from "../_shared/core/errors.ts";
 import { userGateway, type UserGatewayDeps } from "../_shared/core/gateway.ts";
 import { idempotencyKey } from "../_shared/core/validate.ts";
-import { type MessageSender, otpTemplate } from "../_shared/messaging/router.ts";
+import { type MessageSender, MessageRateLimitedError, otpTemplate } from "../_shared/messaging/router.ts";
 import { maskPhone } from "./code.ts";
 
 export type OtpIssueDeps = UserGatewayDeps & {
@@ -59,8 +59,12 @@ export function createOtpIssueHandler(deps: OtpIssueDeps): (req: Request) => Pro
           // R18: issue_otp checked the caller's live membership of this tenant
           tenantId: caller.activeTenantId ?? undefined,
         }));
-      } catch {
+      } catch (e) {
         // no error object is logged: it could echo the destination or the code
+        if (e instanceof MessageRateLimitedError) {
+          const minutes = Math.max(1, Math.ceil(e.retryAfterSeconds / 60));
+          throw new GatewayError(429, "SMS_RATE_LIMITED", `Too many codes sent to this number. Try again in ${minutes} min.`);
+        }
         throw new GatewayError(502, "MESSAGE_DELIVERY_FAILED", "The code could not be sent. Request a new one.");
       }
     }

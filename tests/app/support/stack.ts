@@ -1,0 +1,436 @@
+// The local stack for the Playwright app run (Spec B §11). Test process only:
+// it reads the stack's keys from `supabase status` and makes its own fixtures
+// with the Admin API and SQL. Nothing here reaches src/. No key, code or
+// address is printed.
+import { execSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
+import postgres from "postgres";
+
+export const TEAFAIR_TENANT_ID = "7eaf0000-0000-4000-8000-000000000001";
+export const SUREACH_TENANT_ID = "5eac0000-0000-4000-8000-000000000001";
+const FAKE_RESEND = `http://127.0.0.1:${process.env.FAKE_RESEND_PORT ?? 8097}`;
+
+let cached: Record<string, string> | null = null;
+function stackEnv(): Record<string, string> {
+  if (cached) return cached;
+  const out = execSync("supabase status -o env", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  cached = Object.fromEntries(
+    out
+      .split(/\r?\n/)
+      .map((l) => l.match(/^([A-Z_]+)="?(.*?)"?$/))
+      .filter((m): m is RegExpMatchArray => !!m)
+      .map((m) => [m[1], m[2]]),
+  );
+  return cached;
+}
+
+function admin() {
+  const env = stackEnv();
+  return createClient(env.API_URL, env.SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+function sql() {
+  return postgres(stackEnv().DB_URL, { max: 1, onnotice: () => {} });
+}
+
+/** A fresh, confirmed account that has never signed in. */
+export async function createPerson(label: string): Promise<{ id: string; email: string }> {
+  const email = `b2-${label}-${randomUUID().slice(0, 8)}@rtm.local`;
+  const { data, error } = await admin().auth.admin.createUser({ email, email_confirm: true });
+  if (error || !data.user) throw new Error(`createUser failed: ${error?.message}`);
+  return { id: data.user.id, email };
+}
+
+/** An INVITED membership: TENANT_ADMIN needs no zone, territory or manager. */
+export async function invite(profileId: string, tenantId = TEAFAIR_TENANT_ID): Promise<string> {
+  const db = sql();
+  try {
+    const [row] = await db<{ id: string }[]>`
+      insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status)
+      values (${tenantId}, ${profileId}, 'TENANT_ADMIN', false, 'INVITED')
+      returning id`;
+    return row.id;
+  } finally {
+    await db.end();
+  }
+}
+
+/**
+ * An ACTIVE membership, as if the invitation was accepted (B3). Pass
+ * `territoryId` for TM and POS_AGENT (see `testTerritory`) and `reportsTo`
+ * for LOGISTICS_MANAGER. `primary` makes it the active tenant in the next token.
+ */
+export async function addMembership(
+  profileId: string,
+  role: string,
+  opts: { tenantId?: string; primary?: boolean; reportsTo?: string; territoryId?: string } = {},
+): Promise<string> {
+  const db = sql();
+  try {
+    const [row] = await db<{ id: string }[]>`
+      insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status, reports_to_id, territory_id)
+      values (${opts.tenantId ?? TEAFAIR_TENANT_ID}, ${profileId}, ${role}, ${opts.primary ?? true}, 'ACTIVE', ${opts.reportsTo ?? null}, ${opts.territoryId ?? null})
+      returning id`;
+    return row.id;
+  } finally {
+    await db.end();
+  }
+}
+
+/**
+ * The test zone (Abia) and its territory in a tenant, made once and reused:
+ * zones are unique per tenant and state. No manager is needed to exist.
+ */
+export async function testTerritory(tenantId = TEAFAIR_TENANT_ID): Promise<string> {
+  const db = sql();
+  try {
+    const [zone] = await db<{ id: string }[]>`
+      insert into public.zones (tenant_id, zone_name, state_code)
+      values (${tenantId}, 'Playwright zone', 'AB')
+      on conflict (tenant_id, state_code) do update set zone_name = excluded.zone_name
+      returning id`;
+    const found = await db<{ id: string }[]>`
+      select id from public.territories where tenant_id = ${tenantId} and zone_id = ${zone.id} and territory_name = 'Playwright territory'`;
+    if (found[0]) return found[0].id;
+    const [t] = await db<{ id: string }[]>`
+      insert into public.territories (tenant_id, zone_id, territory_name)
+      values (${tenantId}, ${zone.id}, 'Playwright territory')
+      returning id`;
+    return t.id;
+  } finally {
+    await db.end();
+  }
+}
+
+/** The six-digit code of the newest sign-in email the hook sent to this address. */
+export async function latestCode(email: string, after = 0): Promise<string> {
+  for (let i = 0; i < 40; i++) {
+    const res = await fetch(`${FAKE_RESEND}/__emails?to=${encodeURIComponent(email)}`);
+    const mails = (await res.json()) as { text: string; at: number }[];
+    const fresh = mails.filter((m) => m.at > after).at(-1);
+    const code = fresh?.text.match(/\b(\d{6})\b/)?.[1];
+    if (code) return code;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error("no sign-in email arrived at the fake Resend");
+}
+
+/**
+ * Boots the two Auth hooks' workers before the run. Locally Auth waits 5 s
+ * for a hook, and a cold edge-runtime worker can take longer; unsigned calls
+ * are refused by the hooks, but they start the workers.
+ */
+export async function warmAuthHooks(workers = 3): Promise<void> {
+  const base = `${stackEnv().API_URL}/functions/v1`;
+  // concurrent calls, so the runtime boots one worker per parallel project
+  const calls = ["auth-verify-claims", "send-auth-email"].flatMap((fn) =>
+    Array.from({ length: workers }, () => fetch(`${base}/${fn}`, { method: "POST", body: "{}" }).catch(() => undefined)),
+  );
+  await Promise.all(calls);
+}
+
+/**
+ * B4b: Monvelo on for TEAFAIR, and a fresh territory and area in the
+ * Playwright zone holding one FUNDED financing of `principal`, written
+ * directly (triggers and keys off, as pgTAP does). Its own territory, so a
+ * TM's figures are this test's alone. No shop, owner or lender is real.
+ */
+export async function monveloTerritory(raisedBy: string, principal = 12345): Promise<{ territoryId: string; areaId: string }> {
+  const db = sql();
+  try {
+    return await db.begin(async (tx) => {
+      await tx`insert into public.monvelo_tenant_settings (tenant_id, enabled) values (${TEAFAIR_TENANT_ID}, true)
+               on conflict (tenant_id) do update set enabled = true`;
+      const [zone] = await tx<{ id: string }[]>`
+        insert into public.zones (tenant_id, zone_name, state_code) values (${TEAFAIR_TENANT_ID}, 'Playwright zone', 'AB')
+        on conflict (tenant_id, state_code) do update set zone_name = excluded.zone_name returning id`;
+      const tag = randomUUID().slice(0, 8);
+      const [t] = await tx<{ id: string }[]>`
+        insert into public.territories (tenant_id, zone_id, territory_name) values (${TEAFAIR_TENANT_ID}, ${zone.id}, ${"PW Monvelo " + tag}) returning id`;
+      const [a] = await tx<{ id: string }[]>`
+        insert into public.areas (tenant_id, territory_id, area_name) values (${TEAFAIR_TENANT_ID}, ${t.id}, ${"PW area " + tag}) returning id`;
+      const ref = "MV-" + Array.from({ length: 8 }, () => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[Math.floor(Math.random() * 32)]).join("");
+      await tx`set local session_replication_role = replica`;
+      await tx`insert into public.monvelo_financings
+                 (tenant_id, reference, shop_id, order_id, area_id, territory_id, raised_by, principal, supply_date,
+                  approval_required, status, funder_agent_id, funded_at)
+               values (${TEAFAIR_TENANT_ID}, ${ref}, ${randomUUID()}, ${randomUUID()}, ${a.id}, ${t.id}, ${raisedBy}, ${principal},
+                       current_date, false, 'FUNDED', ${randomUUID()}, now())`;
+      return { territoryId: t.id, areaId: a.id };
+    });
+  } finally {
+    await db.end();
+  }
+}
+
+/** An ACTIVE ASA of an area, reporting to a manager's membership (the ASA anchor needs both). */
+export async function addAsaMembership(profileId: string, territoryId: string, areaId: string, reportsTo: string): Promise<string> {
+  const db = sql();
+  try {
+    const [row] = await db<{ id: string }[]>`
+      insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status, territory_id, area_id, reports_to_id)
+      values (${TEAFAIR_TENANT_ID}, ${profileId}, 'ASA', true, 'ACTIVE', ${territoryId}, ${areaId}, ${reportsTo})
+      returning id`;
+    return row.id;
+  } finally {
+    await db.end();
+  }
+}
+
+/**
+ * B4c: one field agent's day in a territory: today's IN_PROGRESS route with
+ * `stops` stops, `visited` of them checked in inside their geofence, trade
+ * orders placed today (written directly, triggers off, as pgTAP 087 does), and
+ * `shops` shops covered in the territory. Names and phones are test-only.
+ */
+export async function fieldDay(
+  profileId: string,
+  territoryId: string,
+  opts: { stops?: number; visited?: number; orders?: number[]; shops?: number } = {},
+): Promise<void> {
+  const { stops = 5, visited = 2, orders = [42000, 100000], shops = 3 } = opts;
+  const db = sql();
+  try {
+    await db.begin(async (tx) => {
+      const [route] = await tx<{ id: string }[]>`
+        insert into public.routes (tenant_id, territory_id, assigned_staff_id, route_date, status)
+        values (${TEAFAIR_TENANT_ID}, ${territoryId}, ${profileId}, (now() at time zone 'Africa/Lagos')::date, 'IN_PROGRESS')
+        returning id`;
+      for (let i = 1; i <= stops; i++) {
+        const [wp] = await tx<{ id: string }[]>`
+          insert into public.route_waypoints (tenant_id, route_id, seq, landmark_name, location)
+          values (${TEAFAIR_TENANT_ID}, ${route.id}, ${i}, ${"PW stop " + i},
+                  extensions.st_setsrid(extensions.st_makepoint(${3.3 + i / 100}, 6.6), 4326))
+          returning id`;
+        if (i <= visited) {
+          await tx`insert into public.field_check_ins (tenant_id, route_id, waypoint_id, user_id, location, captured_at, within_geofence)
+                   values (${TEAFAIR_TENANT_ID}, ${route.id}, ${wp.id}, ${profileId},
+                           extensions.st_setsrid(extensions.st_makepoint(${3.3 + i / 100}, 6.6), 4326), now(), true)`;
+        }
+      }
+      for (let i = 0; i < shops; i++) {
+        const [shop] = await tx<{ id: string }[]>`
+          insert into public.retail_shops (shop_name, contact_phone, density_category, location)
+          values (${"PW shop " + randomUUID().slice(0, 8)}, ${"+23480" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0")},
+                  'MARKET_SQUARE', extensions.st_setsrid(extensions.st_makepoint(3.35, 6.6), 4326))
+          returning id`;
+        await tx`insert into public.tenant_shop_coverage (tenant_id, retail_shop_id, territory_id, assigned_by)
+                 values (${TEAFAIR_TENANT_ID}, ${shop.id}, ${territoryId}, ${profileId})`;
+      }
+      await tx`set local session_replication_role = replica`;
+      for (const total of orders) {
+        await tx`insert into public.orders (tenant_id, channel, agent_id, teafair_agent_id, territory_id, total_amount, status)
+                 values (${TEAFAIR_TENANT_ID}, 'FIELD_SALES', ${profileId}, ${profileId}, ${territoryId}, ${total}, 'PENDING')`;
+      }
+    });
+  } finally {
+    await db.end();
+  }
+}
+
+/**
+ * B4d: a registered shop owned by `ownerId`, with one TEAFAIR order on its
+ * way (IN_TRANSIT, ₦48,000, two lines) and one delivered and paid (₦12,000),
+ * on the seeded Purerigin SKUs. Written directly, triggers off. The shop's
+ * name and phone are test-only and must never reach the screen.
+ */
+export async function shopWithOrders(ownerId: string, territoryId: string): Promise<{ shopId: string }> {
+  const db = sql();
+  try {
+    return await db.begin(async (tx) => {
+      const [shop] = await tx<{ id: string }[]>`
+        insert into public.retail_shops (shop_name, contact_phone, density_category, location, owner_id)
+        values (${"PW owner shop " + randomUUID().slice(0, 8)}, ${"+23481" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0")},
+                'MARKET_SQUARE', extensions.st_setsrid(extensions.st_makepoint(3.35, 6.6), 4326), ${ownerId})
+        returning id`;
+      await tx`set local session_replication_role = replica`;
+      const [onWay] = await tx<{ id: string }[]>`
+        insert into public.orders (tenant_id, channel, retail_shop_id, agent_id, teafair_agent_id, territory_id, total_amount, status, created_at)
+        values (${TEAFAIR_TENANT_ID}, 'FIELD_SALES', ${shop.id}, ${ownerId}, ${ownerId}, ${territoryId}, 48000, 'IN_TRANSIT', now() - interval '1 hour')
+        returning id`;
+      await tx`insert into public.order_items (tenant_id, order_id, sku_code, qty, unit_price) values
+                 (${TEAFAIR_TENANT_ID}, ${onWay.id}, 'PURERIGIN-COCONUT-OIL-200ML', 6, 4000),
+                 (${TEAFAIR_TENANT_ID}, ${onWay.id}, 'PURERIGIN-COCONUT-OIL-100ML', 6, 4000)`;
+      const [done] = await tx<{ id: string }[]>`
+        insert into public.orders (tenant_id, channel, retail_shop_id, agent_id, teafair_agent_id, territory_id, total_amount, status, created_at, updated_at)
+        values (${TEAFAIR_TENANT_ID}, 'FIELD_SALES', ${shop.id}, ${ownerId}, ${ownerId}, ${territoryId}, 12000, 'DELIVERED', now() - interval '3 days', now() - interval '2 days')
+        returning id`;
+      await tx`insert into public.order_items (tenant_id, order_id, sku_code, qty, unit_price) values
+                 (${TEAFAIR_TENANT_ID}, ${done.id}, 'PURERIGIN-COCONUT-OIL-200ML', 3, 4000)`;
+      await tx`insert into public.payments (tenant_id, order_id, teafair_agent_id, amount, payment_status, paystack_reference)
+               values (${TEAFAIR_TENANT_ID}, ${done.id}, ${ownerId}, 12000, 'SUCCESS', ${"pw-b4d-" + randomUUID().slice(0, 8)})`;
+      return { shopId: shop.id };
+    });
+  } finally {
+    await db.end();
+  }
+}
+
+/**
+ * B5: a territory of its own in the Playwright zone, so its chat room (made
+ * by the territories trigger) holds only this test's messages. Returns the
+ * territory and its room.
+ */
+export async function chatTerritory(label: string, tenantId = TEAFAIR_TENANT_ID): Promise<{ territoryId: string; roomId: string; title: string }> {
+  await testTerritory(tenantId); // makes the zone
+  const db = sql();
+  try {
+    const name = `PW ${label} ${randomUUID().slice(0, 6)}`;
+    const [t] = await db<{ id: string }[]>`
+      insert into public.territories (tenant_id, zone_id, territory_name)
+      select ${tenantId}, z.id, ${name} from public.zones z where z.tenant_id = ${tenantId} and z.state_code = 'AB'
+      returning id`;
+    const [room] = await db<{ id: string }[]>`
+      select id from public.chat_channels where tenant_id = ${tenantId} and channel_type = 'TERRITORY' and territory_id = ${t.id}`;
+    return { territoryId: t.id, roomId: room.id, title: `${name} territory` };
+  } finally {
+    await db.end();
+  }
+}
+
+/**
+ * B5: a direct room between `profileId` and a DSA colleague whose membership
+ * then ended, so posting there is the database's own P0001 "this person is
+ * no longer available".
+ */
+export async function directRoomWithLeaver(profileId: string, territoryId: string, reportsTo: string): Promise<{ roomId: string; title: string }> {
+  const other = await createPerson("b5-leaver");
+  const title = `Leaver ${randomUUID().slice(0, 6)}`;
+  const db = sql();
+  try {
+    await db`update public.profiles set full_name = ${title} where id = ${other.id}`;
+    const [tu] = await db<{ id: string }[]>`
+      insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status, reports_to_id, territory_id)
+      values (${TEAFAIR_TENANT_ID}, ${other.id}, 'DSA', true, 'ACTIVE', ${reportsTo}, ${territoryId})
+      returning id`;
+    const [low, high] = [profileId, other.id].sort();
+    const [room] = await db<{ id: string }[]>`
+      insert into public.chat_channels (tenant_id, channel_type, direct_low_id, direct_high_id)
+      values (${TEAFAIR_TENANT_ID}, 'DIRECT', ${low}, ${high})
+      returning id`;
+    await db`update public.tenant_users set status = 'DISABLED' where id = ${tu.id}`;
+    return { roomId: room.id, title };
+  } finally {
+    await db.end();
+  }
+}
+
+/** B5: the messages in a room with this body, read as postgres. */
+export async function messagesWithBody(roomId: string, body: string): Promise<number> {
+  const db = sql();
+  try {
+    const [r] = await db<{ n: number }[]>`select count(*)::int as n from public.chat_messages where channel_id = ${roomId} and body = ${body}`;
+    return r.n;
+  } finally {
+    await db.end();
+  }
+}
+
+/** B5a: `n` earlier messages from `senderId` in a room, so a new one lands below the fold on a phone. */
+export async function fillRoom(roomId: string, senderId: string, n: number, tenantId = TEAFAIR_TENANT_ID): Promise<void> {
+  const db = sql();
+  try {
+    await db`
+      insert into public.chat_messages (tenant_id, channel_id, sender_id, body, created_at)
+      select ${tenantId}, ${roomId}, ${senderId}, 'Earlier message ' || g, now() - make_interval(mins => ${n} - g)
+        from generate_series(1, ${n}) g`;
+  } finally {
+    await db.end();
+  }
+}
+
+/**
+ * B5b: the Vault `gateway_secret` the A5 dispatch and resend RPCs demand
+ * (R16), equal to the functions' GATEWAY_SECRET. `db reset` wipes Vault, so
+ * the test makes it from the app env file; the value is never printed.
+ */
+export async function ensureGatewaySecret(): Promise<void> {
+  const { readFileSync } = await import("node:fs");
+  const line = readFileSync("supabase/functions/.env.app.local", "utf8")
+    .split(/\r?\n/)
+    .find((l) => /^\s*GATEWAY_SECRET\s*=/.test(l));
+  const value = line?.split("=").slice(1).join("=").trim().replace(/^"|"$/g, "");
+  if (!value) throw new Error("supabase/functions/.env.app.local has no GATEWAY_SECRET");
+  const db = sql();
+  try {
+    const [row] = await db<{ id: string }[]>`select id from vault.secrets where name = 'gateway_secret'`;
+    if (row) await db`select vault.update_secret(${row.id}::uuid, ${value})`;
+    else await db`select vault.create_secret(${value}, 'gateway_secret')`;
+  } finally {
+    await db.end();
+  }
+}
+
+/**
+ * B5b: two TEAFAIR web orders for an LM's Deliveries: one PAID with its stock
+ * reserved (to dispatch) and one IN_TRANSIT whose buyer code is `code` (to
+ * confirm). Their own warehouse and territory; the references are returned.
+ */
+export async function webOrdersForFulfilment(
+  lmId: string,
+  code = "4821",
+): Promise<{ paid: { id: string; ref: string }; transit: { id: string; ref: string } }> {
+  const territoryId = await testTerritory();
+  const db = sql();
+  const suffix = () => Array.from({ length: 6 }, () => "0123456789ABCDEFGHJKMNPQRSTVWXYZ"[Math.floor(Math.random() * 32)]).join("");
+  const paidRef = `TF-${suffix()}`;
+  const transitRef = `TF-${suffix()}`;
+  try {
+    return await db.begin(async (tx) => {
+      const [w] = await tx<{ id: string }[]>`
+        insert into public.warehouses (tenant_id, name, kind, territory_id)
+        values (${TEAFAIR_TENANT_ID}, ${"PW B5b " + randomUUID().slice(0, 8)}, 'REGIONAL', ${territoryId})
+        returning id`;
+      await tx`set local session_replication_role = replica`;
+      const orders = await tx<{ id: string; public_reference: string }[]>`
+        insert into public.orders (tenant_id, channel, teafair_agent_id, total_amount, status, payment_route, public_reference,
+                                   territory_id, fulfilment_warehouse_id, delivery_lga_id, policy_version_tag, policy_accepted_at, created_at)
+        values (${TEAFAIR_TENANT_ID}, 'ONLINE', ${lmId}, 5000, 'PAID', 'PAYSTACK_WEB', ${paidRef}, ${territoryId}, ${w.id},
+                md5('ng_lga:LA:Ikeja')::uuid, 'v2.0-food-cosmetics', now(), now() - interval '1 hour'),
+               (${TEAFAIR_TENANT_ID}, 'ONLINE', ${lmId}, 5000, 'IN_TRANSIT', 'PAYSTACK_WEB', ${transitRef}, ${territoryId}, ${w.id},
+                md5('ng_lga:LA:Ikeja')::uuid, 'v2.0-food-cosmetics', now(), now() - interval '3 hours')
+        returning id, public_reference`;
+      const paid = orders.find((o) => o.public_reference === paidRef)!;
+      const transit = orders.find((o) => o.public_reference === transitRef)!;
+      for (const o of [paid, transit]) {
+        await tx`insert into public.order_items (tenant_id, order_id, sku_code, qty, unit_price)
+                 values (${TEAFAIR_TENANT_ID}, ${o.id}, 'PURERIGIN-COCONUT-OIL-200ML', 1, 5000)`;
+        await tx`insert into public.order_contacts (order_id, tenant_id, territory_id, customer_name, customer_phone)
+                 values (${o.id}, ${TEAFAIR_TENANT_ID}, ${territoryId}, 'PW buyer', ${"+23480" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0")})`;
+        await tx`insert into public.payments (tenant_id, order_id, teafair_agent_id, amount, payment_status, paystack_reference)
+                 values (${TEAFAIR_TENANT_ID}, ${o.id}, ${lmId}, 5000, 'SUCCESS', ${"pw-b5b-" + randomUUID().slice(0, 12)})`;
+      }
+      await tx`insert into public.order_fulfilments (order_id, tenant_id, dispatched_by, delivery_pin_hash, pin_sent_at)
+               values (${transit.id}, ${TEAFAIR_TENANT_ID}, ${lmId}, extensions.crypt(${code}, extensions.gen_salt('bf', 10)), now() - interval '2 hours')`;
+      await tx`set local session_replication_role = origin`;
+      await tx`insert into public.inventory_batches (tenant_id, warehouse_id, sku_code, batch_number, quantity)
+               values (${TEAFAIR_TENANT_ID}, ${w.id}, 'PURERIGIN-COCONUT-OIL-200ML', ${"PW-" + randomUUID().slice(0, 8)}, 10)`;
+      await tx`select public.stock_reserve_order(o, null) from public.orders o where o.id = ${paid.id}`;
+      return { paid: { id: paid.id, ref: paidRef }, transit: { id: transit.id, ref: transitRef } };
+    });
+  } finally {
+    await db.end();
+  }
+}
+
+/** B5b: an order's status, for the Deliveries checks. */
+export async function orderStatus(orderId: string): Promise<string> {
+  const db = sql();
+  try {
+    const [o] = await db<{ status: string }[]>`select status from public.orders where id = ${orderId}`;
+    return o.status;
+  } finally {
+    await db.end();
+  }
+}
+
+/** B5b: a message posted into a room by someone else, as the database would store it. */
+export async function postAs(roomId: string, senderId: string, body: string, tenantId = TEAFAIR_TENANT_ID): Promise<void> {
+  const db = sql();
+  try {
+    await db`insert into public.chat_messages (tenant_id, channel_id, sender_id, body) values (${tenantId}, ${roomId}, ${senderId}, ${body})`;
+  } finally {
+    await db.end();
+  }
+}

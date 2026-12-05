@@ -35,17 +35,18 @@ Commands below.
 
 | Path | Status |
 |---|---|
-| `supabase/` | **Phases 1–3 done**: 126 migrations, 4040 pgTAP assertions in 78 files, 36 Edge Functions, 441 Deno unit and security tests (local `main`, 2026-11-08); addenda A1 (web storefront) and A2 (buyer contact privacy) pushed to the remote on 2026-10-15; Spec D1 (web money loop), addendum A3 (web chat and ticketing), addendum A4 (internal staff messaging) and addendum A5 (refund policy, WhatsApp-verified checkout, fulfilment, support photos) and per-tenant sale categories with NAFDAC numbers break-bulk wholesale packs and Teafairweb retail pricing (no discounts, transport fare, POS agent commission), Sentry observability, and auth hardening with the Send SMS (WhatsApp) and Send Email (Resend) hooks, A6 Monvelo Step 1 and the A6 §15 domain separation (`web_*` and `monvelo_*` names; the `fintech_*` names are gone), and A6 Step 1c (CSM, contact reports, zero-backdoor citations) and Step 2 (supply days, pledges, trade orders, stock reservation, operational states, financings, claims, the tenant ledger) built locally, not pushed; A6 Step 3 (funding over Paystack bank transfer with the payer binding, dispatch, the shop owner's delivery and repayment codes, the late charge, the money sweep, Monvelo refunds) built locally, not pushed; the A6 §19.4 addition (the open exposure cap (₦1,000,000 since the A6 §21 tenfold scaling of 2026-11-03; it was ₦100,000), REFUND_DUE freeing room at once, the pledge restored when the refund is confirmed, the lender reconciliation summary for agents, ZSAs and ASAs) built locally, not pushed; the A6 §20 market-maker allowance (a claim blocked only by the exposure cap is held 15 minutes; since A6 §22 (2026-11-03) the zone's ZSA or the area's ASA decides, the ZSM oversees read-only and decides only when no field agent is eligible; never the raiser nor a member of the agent; up to ₦3,000,000 without seeing the agent) built locally, not pushed; the agent exposure meter `get_monvelo_agent_exposure(p_agent_id uuid default null)` (members and Monvelo staff only, 42501 for everyone else; A6 §21.3) built locally, not pushed; the two deferred Step 1c/2 minors (claims, hold allows and TM approvals refuse an ended supply day live; ZSM nomination reads scoped to their zones) built locally, not pushed; addendum A7 (tenant support tickets for TENANT_ADMIN to the CSM or the MONVELO_OPERATOR pool, and buyer and tenant ticket emails through `email_outbox` and the `email-outbox-send` cron function) on `main` (the feature branch is gone), not deployed; addendum A8 (Monvelo cover: GIT at dispatch for the tenant, stock cover at delivery for the funding agent by the shop's own verified policy or an auto-policy paid from the agent's rebate, loss claims and `CLOSED_BY_CLAIM`, the declarations outbox, `monvelo-insurance-declare`, `monvelo-insurance-webhook`, `monvelo-cover-upload`; MOCK and MANUAL insurers only) **merged into `main`** (2026-11-08, `f3d15b0`) and on GitHub, not deployed to the Supabase remote; rulings and deferred findings archived at `docs/superpowers/archive/2026-11-07-addendum-a8-monvelo-cover-ledger.md`. See `supabase/CLAUDE.md` |
+| `supabase/` | **Phases 1–3 done**: 126 migrations, 4040 pgTAP assertions in 78 files, 36 Edge Functions, 441 Deno unit and security tests (local `main`, 2026-11-08); addenda A1 (web storefront) and A2 (buyer contact privacy) pushed to the remote on 2026-10-15; Spec D1 (web money loop), addendum A3 (web chat and ticketing), addendum A4 (internal staff messaging) and addendum A5 (refund policy, WhatsApp-verified checkout, fulfilment, support photos) and per-tenant sale categories with NAFDAC numbers break-bulk wholesale packs and Teafairweb retail pricing (no discounts, transport fare, POS agent commission), Sentry observability, and auth hardening with the Send SMS (WhatsApp) and Send Email (Resend) hooks, A6 Monvelo Step 1 and the A6 §15 domain separation (`web_*` and `monvelo_*` names; the `fintech_*` names are gone), and A6 Step 1c (CSM, contact reports, zero-backdoor citations) and Step 2 (supply days, pledges, trade orders, stock reservation, operational states, financings, claims, the tenant ledger) built locally, not pushed; A6 Step 3 (funding over Paystack bank transfer with the payer binding, dispatch, the shop owner's delivery and repayment codes, the late charge, the money sweep, Monvelo refunds) built locally, not pushed; the A6 §19.4 addition (the open exposure cap (₦1,000,000 since the A6 §21 tenfold scaling of 2026-11-03; it was ₦100,000), REFUND_DUE freeing room at once, the pledge restored when the refund is confirmed, the lender reconciliation summary for agents, ZSAs and ASAs) built locally, not pushed; the A6 §20 market-maker allowance (a claim blocked only by the exposure cap is held 15 minutes; since A6 §22 (2026-11-03) the zone's ZSA or the area's ASA decides, the ZSM oversees read-only and decides only when no field agent is eligible; never the raiser nor a member of the agent; up to ₦3,000,000 without seeing the agent) built locally, not pushed; the agent exposure meter `get_monvelo_agent_exposure(p_agent_id uuid default null)` (members and Monvelo staff only, 42501 for everyone else; A6 §21.3) built locally, not pushed; the two deferred Step 1c/2 minors (claims, hold allows and TM approvals refuse an ended supply day live; ZSM nomination reads scoped to their zones) built locally, not pushed; addendum A7 (tenant support tickets for TENANT_ADMIN to the CSM or the MONVELO_OPERATOR pool, and buyer and tenant ticket emails through `email_outbox` and the `email-outbox-send` cron function) on `main` (the feature branch is gone), not deployed; addendum A8 (Monvelo cover: GIT at dispatch for the tenant, stock cover at delivery for the funding agent by the shop's own verified policy or an auto-policy paid from the agent's rebate, loss claims and `CLOSED_BY_CLAIM`, the declarations outbox, `monvelo-insurance-declare`, `monvelo-insurance-webhook`, `monvelo-cover-upload`; MOCK and MANUAL insurers only) **merged into `main`** (2026-11-08, `f3d15b0`) and on GitHub, not deployed to the Supabase remote; rulings and deferred findings archived at `docs/superpowers/archive/2026-11-07-addendum-a8-monvelo-cover-ledger.md`; admin provisioning and batch loads (`provision_tenant`, `upsert_tenant_skus`, `post_opening_stock`; migration `20261127120000`, pgTAP 084; 2026-11-27) on `feat/auth-email-first`, not deployed. See `supabase/CLAUDE.md` |
 | `docs/superpowers/specs/2026-10-05-…` | Spec A — the authority |
 | `docs/superpowers/specs/2026-10-15-web-…` | Addendum A1 to Spec A — web storefront, agent codes, terminal venues |
 | `docs/superpowers/specs/2026-10-15-buyer-…` | Addendum A2 to Spec A — buyer contact privacy |
 | `docs/superpowers/specs/2026-10-21-addendum-a3-…` | Addendum A3 to Spec A — web chat and ticketing |
 | `docs/superpowers/specs/2026-10-21-addendum-a4-…` | Addendum A4 to Spec A — internal staff messaging |
 | `docs/superpowers/specs/2026-10-23-addendum-a5-…` | Addendum A5 to Spec A — refund policy, WhatsApp-verified checkout, fulfilment and delivery code, support photos (built locally, not pushed) |
-| `docs/superpowers/specs/2026-10-28-addendum-a6-…` | Addendum A6 to Spec A — Monvelo (B2B trade financing) and §15 domain separation (built locally, not pushed); §16–§18 (Step 1c and Step 2: CSM, TENANT_ADMIN, LOGISTICS_MANAGER, contact reports, the tenant ledger, stock, operational states, financings and claims) built locally, not pushed; plan at `docs/superpowers/plans/2026-10-29-monvelo-step1c-step2.md`; §19 (Step 3 calls: funding, delivery, repayment) built locally, not pushed; plan at `docs/superpowers/plans/2026-10-31-monvelo-step3-funding-repayment.md`; §20 (the market-maker allowance) built locally, not pushed; plan at `docs/superpowers/plans/2026-11-02-monvelo-market-maker-allowance.md`; §21 (the limits scaled to ₦1,000,000 and ₦3,000,000; §21.3 the agent exposure meter RPC) built locally, not pushed; §22 (field agents decide holds) built locally, not pushed |
+| `docs/superpowers/specs/2026-10-28-addendum-a6-…` | Addendum A6 to Spec A — Monvelo (B2B trade financing) and §15 domain separation (built locally, not pushed); §16–§18 (Step 1c and Step 2: CSM, TENANT_ADMIN, LOGISTICS_MANAGER, contact reports, the tenant ledger, stock, operational states, financings and claims) built locally, not pushed; plan at `docs/superpowers/plans/2026-10-29-monvelo-step1c-step2.md`; §19 (Step 3 calls: funding, delivery, repayment) built locally, not pushed; plan at `docs/superpowers/plans/2026-10-31-monvelo-step3-funding-repayment.md`; §20 (the market-maker allowance) built locally, not pushed; plan at `docs/superpowers/plans/2026-11-02-monvelo-market-maker-allowance.md`; §21 (the limits scaled to ₦1,000,000 and ₦3,000,000; §21.3 the agent exposure meter RPC) built locally, not pushed; §22 (field agents decide holds) built locally, not pushed; §23 (2026-11-27: ZSA/ASA field scope and dashboard, TM oversight, platform partner codes and kinds, the 200 m radius, pairing, the 15:00 Lagos cutoff for next-day supply, the owner's codes by email) built locally, not pushed |
 | `docs/superpowers/specs/2026-11-05-addendum-a7-…` | Addendum A7 to Spec A — tenant support tickets and ticket emails (built locally, not pushed); plan at `docs/superpowers/plans/2026-11-05-addendum-a7-tenant-support-and-ticket-emails.md` |
 | `docs/superpowers/specs/2026-11-07-addendum-a8-…` | Addendum A8 to Spec A — Monvelo cover (merged into local `main` 2026-11-08, not pushed; §15 pre-underwriter policy and onboarding terms); plan at `docs/superpowers/plans/2026-11-07-addendum-a8-monvelo-cover.md` |
-| client app | **none yet**: built fresh under Spec B as a feature-based `src/` (see "Frontend standards" below). `frontend/`, `apps/` and `docs/features/` were removed (§13) |
+| `docs/spec-b-client.md` | **Spec B — the client, approved 2026-11-27**: the TeafairWeb / Teafair RTM boundary, store tiers, the RPC and gateway map, write path, offline queue, auth and PIN, slices B1–B4 with Playwright checks |
+| client app | **slices B1 (scaffold, tokens, shared UI, gallery), B2 (email sign-in, invitations, the PIN, the persisted theme; device-checked on Android 2026-11-29), B3 (the role shells, header, tenant switcher), B4a (field-manager dashboard), B4b (live Monvelo dashboards), B4c (the ZSA/ASA Today home; migration `20261205120000`, pgTAP 089) and B4d (the shop owner's Restock home and the `restock-read` gateway; migration `20261206120000`, pgTAP 090) and B5 (the offline queue in `src/shared/network/queue/`, Needs attention, team chat; migration `20261207120000`, pgTAP 091) and B5b (Deliveries with a queued dispatch and online-only delivery codes, the agent's Fund, tenant-scoped realtime for chat and tickets; migration `20261208120000`, pgTAP 092) on `feat/auth-email-first`**; delivery photo proof waits (needs `expo-image-picker`); the INFORMAL_STOCKIST home is deferred (no such Teafair role). A feature-based `src/` (see "Frontend standards" below). `frontend/`, `apps/` and `docs/features/` were removed (§13) |
 
 Phase 4 (client offline queue) needs the Spec B app shell.
 
@@ -63,7 +64,9 @@ Postgres SECURITY DEFINER RPC   the transaction: idempotency, live
 ```
 
 Supabase only: Auth with a Custom Access Token Hook, Vault, Deno Edge
-Functions, `pg_cron`, PostGIS. **No Azure, no Prisma, no server of our own.**
+Functions, `pg_cron`, PostGIS, plus Upstash Redis (over HTTPS, from Edge
+Functions only, disposable state only; see "Redis architecture and
+guardrails"). **No Azure, no Prisma, no server of our own.**
 Android only at launch; the Windows HQ client is deferred.
 
 ## Rules that hold everywhere (Spec A §9)
@@ -100,10 +103,101 @@ Android only at launch; the Windows HQ client is deferred.
   under `EXPO_PUBLIC_`, `NEXT_PUBLIC_` or `VITE_`, or in a client tree. The
   tests `service-role-guard`, `secret-scoping` and `keys` enforce all three.
 
-## Frontend standards (Spec B; adopted 2026-11-09, app not started)
+## Redis architecture and guardrails (user decision 2026-12-02)
 
-Spec B is still **on hold**: no `src/` scaffold until it is written and
-approved. These rules govern it when it starts and must be recorded in it.
+Redis is a disposable sidecar to PostgreSQL, never a second store. The code is
+`supabase/functions/_shared/cache/redis.ts` (the only module that imports
+`@upstash/redis`, pinned in `_shared/core/deps.ts`); unit tests beside it run
+in memory (`createMemoryRedisAdapter`), with no network and no Docker.
+
+- **Transport.** Edge Functions only, over HTTPS with `@upstash/redis`
+  (`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`), so an isolate never
+  opens a TCP socket. Production is Upstash. Locally,
+  `docker-compose.redis.yml` runs `redis:7-alpine` (32 MB, `volatile-lru`, no
+  persistence) behind `serverless-redis-http` on `127.0.0.1:8079`; the edge
+  runtime reaches it at `host.docker.internal:8079`. `pnpm dev:redmi` starts or
+  reuses it and writes the two variables into `.env.app.local`
+  (`api-test-env.mjs --redis`). `pnpm redis:up` / `pnpm redis:down`. The API
+  and Playwright envs drop every `UPSTASH_REDIS_*` value, so local runs never
+  reach a real Upstash and run without Redis.
+- **The app never talks to Redis.** No Redis URL or token in the client, in
+  any client-prefixed variable, or in `src/`; the R46 `secret-scoping` test
+  fails on any of them and on an import of the Redis module in a client tree.
+- **Scope: ephemeral state only.** Orders, stock ledgers, payments,
+  commissions, audit logs and every other record live in PostgreSQL under
+  RLS. Geo and presence are out of scope.
+
+  | Key | TTL | Use |
+  |---|---|---|
+  | `dash:{tenantId}:{userId}:{role}:{bucket}` | 60 s (`EX 60`, the maximum `setCachedJson` accepts) | dashboard KPI read cache (`dashboard-read`, B4a); the shop owner's buy again and invoices (`restock-read`, bucket `restock`, B4d) |
+  | `dash:{tenantId}:idx` | 2 × the entry TTL | that tenant's cache keys, for invalidation without `SCAN` |
+  | `idem:paystack:{reference}` | 24 h | `process-payment` charge.success lock (`SET NX EX`), live |
+  | `idem:sync:{tenantId}:{batchId}` | 1 h | offline-sync batch lock (no sync endpoint yet) |
+  | `rl:otp:email:{sha256 prefix}` | the window | sign-in code emails per address (`send-auth-email`, live) |
+  | `rl:sms:phone:{sha256 prefix}` | the window | SMS per number before KudiSMS (the message router), live |
+
+- **Keys are built by `redisKeys` only.** Builders validate every part (UUIDs
+  for tenant, user and batch; an upper-case role; a short bucket) and throw
+  otherwise. Every tenant-scoped key carries the tenant id, so TEAFAIR and
+  SUREACH never share an entry. Emails and phone numbers are normalised and
+  hashed (SHA-256 of `domain:value`, 16 hex characters) by the builder itself.
+  No raw email, phone, PIN, code or JWT goes into a key or a value.
+- **Invalidation** is a key deletion (`invalidateTenantDashboard(tenantId)`)
+  from the mutation's own Edge Function after its RPC succeeds (approvals,
+  order creation, stock adjustments, the Paystack webhook). Never from SQL: no
+  database trigger or `pg_net` call writes to Redis. Nothing reads the cache
+  yet (the dashboards are B4, on hold), so no function invalidates yet.
+- **Locks are an optimisation; PostgreSQL decides.** A Redis lock only spares
+  duplicate work; the database's unique constraints and idempotency keys stay
+  the financial truth. A lock holds `processing` until
+  `completeIdempotencyLock` marks it `done`; release it when the work fails
+  (`releaseIdempotencyLock`), or a provider's retry waits out the TTL. The
+  Paystack webhook (`process-payment`, charge.success only, after the
+  signature and the replay window, before Verify): a duplicate of a settled
+  reference is 200 `duplicate` (Paystack stops retrying), one still in flight
+  is 409 `WEBHOOK_IN_PROGRESS` (Paystack retries later), a failure frees the
+  lock. Refund events and `reconcile-funds` take no lock.
+- **Failure rules.** Read cache (`getCachedJson`, `setCachedJson`,
+  `invalidateTenantDashboard`): fail-open within 150 ms; a warning
+  (`redis.degraded`, URL and token redacted), then the caller reads
+  PostgreSQL. Locks and rate limits (`acquireIdempotencyLock`,
+  `checkRateLimit`): `duplicate` maps to 409 and `allowed: false` to 429; on a
+  Redis error or timeout (300 ms) they return `degraded` and let the request
+  through. Unset or placeholder variables give the same fail-open client and
+  one `redis.unconfigured` warning; a plain-http URL is accepted only for a
+  local host.
+- **Sign-in codes** (`send-auth-email`): after the access check, 5 codes per
+  address per 15 minutes (`AUTH_EMAIL_OTP_RATE_LIMIT`, `<count>/<seconds>`),
+  else the hook's 429 (the app shows its rate-limited copy). GoTrue's own 60 s
+  per user still applies. `pnpm auth:otp --mint` skips the hook, so it never
+  counts.
+- **SMS** (`_shared/messaging/router.ts`, every caller of
+  `messageRouterFromEnv`): 5 SMS per number per 15 minutes
+  (`SMS_RATE_LIMIT`), counted only when the router falls back to SMS, never
+  for WhatsApp. Past it KudiSMS is not called and the router throws
+  `MessageRateLimitedError` (a `MessageDeliveryError`, so delivery codes
+  stay "not sent"); `otp-issue` answers 429 `SMS_RATE_LIMITED`, the parked
+  `send-auth-sms` the hook's 429.
+- **Remote (2026-12-02):** `UPSTASH_REDIS_REST_URL` and
+  `UPSTASH_REDIS_REST_TOKEN` are set as function secrets on the production
+  project (Upstash database `teafair-rtm`, `eu-west-1`: keys hold tenant and user
+  ids and hashed identifiers, never a raw email, phone or code; a hashed
+  address may still count as pseudonymous personal data under the NDPA). The
+  deployed functions predate this layer: Redis is used only once
+  `send-auth-email`, `process-payment` and the router's callers
+  (`otp-issue`, `order-dispatch`, `order-delivery-pin`,
+  `checkout-phone-verify-start`, `send-auth-sms`) are redeployed from this
+  code. Never print or commit the values; `supabase secrets list` shows
+  digests only.
+- Integration check against the sidecar:
+  `deno test --node-modules-dir=none --allow-net --allow-env supabase/functions/_shared/cache/redis.integration.ts`
+  (refuses any non-local URL).
+
+## Frontend standards (Spec B; approved 2026-11-27)
+
+Spec B (`docs/spec-b-client.md`) is **approved** (2026-11-27). Its slices
+are built one at a time, each on the user's go-ahead. The rules below are recorded there; where the two differ,
+`docs/spec-b-client.md` wins.
 
 - **Stack:** React Native + Expo + TypeScript, NativeWind, feature-scoped
   Zustand stores, MMKV offline queue (Spec A §7). **`pnpm` only** for the app
@@ -115,12 +209,26 @@ approved. These rules govern it when it starts and must be recorded in it.
 - **Layout:** `src/features/<feature>/` (components, screens, hooks, services,
   store) and `src/shared/` (`tokens/`, `storage/`, `network/`, `components/`).
   Features never import each other's internals; they share only through
-  `src/shared/` or a feature's public `index.ts`. Monvelo is its own feature
-  and never shares a store or service with the web/storefront code (A6 §15).
-- **Data access:** the app reads through RLS (`SELECT` only) and writes only
-  by calling an Edge Function in `src/shared/network/` with the user's JWT.
-  It never writes to a table, never sends a `tenantId`, and never holds a
-  secret key (Rules above, Ruling 46).
+  `src/shared/` or a feature's public barrel `index.ts`. Monvelo is its own
+  feature and never shares a store or service with the web/storefront code
+  (A6 §15). This replaces Spec A's flat `src/` (§12, §7.1 `src/store/`).
+- **Write path (ruling 2026-11-25).** The app reads through RLS (`SELECT`
+  only). It writes in one of two ways, both under the user's JWT and both
+  through `src/shared/network/`:
+  1. **an idempotency-keyed `SECURITY DEFINER` RPC** through PostgREST
+     (`supabase.rpc`), `p_idempotency_key` first, for every write that has
+     no gateway (most of them: invitations, PINs, tickets, chat, Monvelo,
+     RTM);
+  2. **an Edge Function** wherever a gateway exists for that operation: PIN
+     checks (`requirePin`), WhatsApp codes, Paystack, Storage upload slots,
+     and other external IO. Never call the RPC behind a gateway directly
+     (A5: `order-delivery-confirm`, not `mark_order_delivered`).
+
+  Both follow the §3.5 error contract, so the offline queue treats them
+  alike. The app never writes to a table, never sends a `tenantId` (a
+  membership is named by `tenant_users.id`; `set_active_tenant` is the one
+  exception), and never holds a secret key (Rules above, Ruling 46). This
+  replaces Spec A §3.4's gateway inventory, which is out of date.
 - **Tokens:** `src/shared/tokens/` is the single source of the `FIGMA.md`
   `teafair-*` values and exports the NativeWind preset that
   `tailwind.config.js` consumes. No hex values and no stock palette classes
@@ -133,6 +241,21 @@ approved. These rules govern it when it starts and must be recorded in it.
   `.claude/` only the workflow file is tracked; local settings, worktrees and
   locks stay ignored.
 
+## Verification checklist (every slice)
+
+```bash
+pnpm typecheck && pnpm lint && pnpm test:deps && pnpm test:unit
+~/.deno/bin/deno test --node-modules-dir=none --allow-env --allow-read supabase/functions/
+supabase db reset && supabase test db && pnpm db:seed
+pnpm export:web:local && pnpm test:app
+```
+
+`pnpm test:deps` (`scripts/check-deps.mjs`) fails on an import cycle, a
+feature importing another feature (only the `auth`, `tenant` and `shell`
+barrels are allowed), one component name in two features, an orphan file
+under `src/`, and a feature with neither a `store/` nor a `// Stateless:`
+line in its `index.ts`. Its own tests: `pnpm test:deps:self`.
+
 ## Commands
 
 ```bash
@@ -141,6 +264,36 @@ supabase db reset       # wipe local DB, replay every migration
 supabase migration up   # apply only new migrations
 supabase test db        # run all pgTAP tests — look for "Result: PASS"
 ```
+
+**Device session (Android phone over USB, after `supabase start`):**
+
+```bash
+pnpm dev:redmi                      # adb reverse 8081/54321/8097, fake Resend,
+                                    # the Redis sidecar, functions
+                                    # (.env.app.local), Metro; then
+                                    # warms the auth hooks and starts com.teafair.rtm
+pnpm auth:otp [email]               # newest sign-in code (default redmi-tm@rtm.local),
+                                    # copied; --mint mints one with no email,
+                                    # --adb types it on the phone
+```
+
+- `dev:redmi` needs the debug build installed once (`pnpm android`) and
+  `.env.local` pointing at `http://127.0.0.1:54321`; it refuses a non-local
+  URL. `ANDROID_SERIAL` picks a phone when several are attached. A fake
+  Resend or Metro already on its port is reused. Re-run it after replugging
+  the phone (the `adb reverse` tunnels drop).
+- The functions are served with `supabase/functions/.env.app.local`
+  (`scripts/api-test-env.mjs --app`), never `supabase/.env`, which only feeds
+  `config.toml`. Without it the stack's default edge runtime has no Resend
+  settings and the Send Email hook answers 500.
+- `auth:otp --mint` uses the local admin API (`generate_link`). It skips the
+  hook's access check, replaces any code already sent, and starts GoTrue's
+  60 s resend window for that user. It refuses an address with no local
+  account, because `generate_link` would create one.
+- In a dev build on a local stack, the code screen has a "Fill code (dev)"
+  button reading the fake Resend over the tunnel. It is required behind
+  `__DEV__` (absent from release bundles) and renders only for a
+  `127.0.0.1`/`localhost`/`10.0.2.2` Supabase URL.
 
 Linked to remote project `vwmjyfjdwrohfizljxrq`. Per the 2026-10-15 push
 (GitHub `main` at `42dd15b`), the **Supabase remote** has the 29 migrations
