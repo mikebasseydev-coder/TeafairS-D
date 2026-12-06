@@ -1,7 +1,8 @@
 // The theme choice (Spec B §4.2): a saved choice wins in every tenant;
-// "Role default" clears it.
+// "Role default" clears it. In shared/ui since B6 (the account sheet and the
+// manager Account screen both show it).
 import { Pressable, View } from "react-native";
-import { Text } from "@/shared/ui";
+import { Text } from "./Text";
 import type { ThemeName } from "@/shared/tokens";
 
 const OPTIONS: { value: ThemeName | null; label: string }[] = [

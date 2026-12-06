@@ -16,3 +16,5 @@ export { FundingsScreen } from "./funding/FundingsScreen";
 export { FundingsPreviewScreen } from "./funding/FundingsPreviewScreen";
 // B4d: the shop owner's restock home places this tile in its own grid
 export { MonveloOwnerCodesTile, MonveloOwnerCodesTileSample, type OwnerCodesSampleState } from "./dashboards/OwnerCodesTile";
+// B6: the manager Account strip places this count in its own row
+export { MonveloDecisionsStat, MonveloDecisionsStatSample, type DecisionsSampleState } from "./dashboards/DecisionsStat";

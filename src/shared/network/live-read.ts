@@ -76,6 +76,8 @@ export function useLiveRead<T>(key: string | null, load: () => Promise<Result<T>
     return () => clearInterval(id);
   }, [deviceOffline, key, pollMs, read]);
 
+  // stable, so a caller can run it from an effect (a focus refresh, B6) without a read loop
+  const refresh = useCallback(() => void read(), [read]);
   const sameKey = s.key === key;
   return {
     view: sameKey && !deviceOffline ? s.view : null,
@@ -83,7 +85,7 @@ export function useLiveRead<T>(key: string | null, load: () => Promise<Result<T>
     loading: !deviceOffline && (!sameKey || s.loading),
     receivedAt: sameKey && !deviceOffline ? s.receivedAt : null,
     offline: deviceOffline || (sameKey && s.error?.code === "NETWORK"),
-    refresh: () => void read(),
+    refresh,
   };
 }
 

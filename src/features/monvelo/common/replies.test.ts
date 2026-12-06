@@ -1,5 +1,5 @@
 import { FIELD_FIXTURE, PORTFOLIO_TENANT_FIXTURE } from "../dashboards/fixtures";
-import { openPipeline, parseField, parseOversight, parsePortfolio } from "./replies";
+import { decisionWords, openPipeline, parseDecisions, parseField, parseOversight, parsePortfolio } from "./replies";
 
 describe("Monvelo replies", () => {
   it("keeps only recruit counts: no partner name or code is held", () => {
@@ -28,5 +28,17 @@ describe("Monvelo replies", () => {
       { status: "REQUESTED", count: 3, principal: "3.00" },
     ]);
     expect(rows.map((r) => r.status)).toEqual(["REQUESTED", "FUNDED"]);
+  });
+});
+
+describe("get_monvelo_pending_decisions (B6)", () => {
+  it("parses a count and words it per kind", () => {
+    expect(decisionWords(parseDecisions({ kind: "approvals", to_decide: 2, watching: 0 }))).toEqual({ label: "Approvals", note: "Credit requests waiting" });
+    expect(decisionWords(parseDecisions({ kind: "holds", to_decide: 0, watching: 0 }))).toEqual({ label: "Holds to decide", note: "Nothing held" });
+    expect(decisionWords(parseDecisions({ kind: "holds", to_decide: 1, watching: 2 }))).toEqual({ label: "Holds to decide", note: "2 more you oversee" });
+  });
+  it("refuses a reply that names anything beyond counts as a bad shape", () => {
+    expect(() => parseDecisions({ kind: "agents", to_decide: 1, watching: 0 })).toThrow();
+    expect(() => parseDecisions({ kind: "holds", to_decide: -1, watching: 0 })).toThrow();
   });
 });

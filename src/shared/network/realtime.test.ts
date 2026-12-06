@@ -105,3 +105,21 @@ describe("the resets close realtime", () => {
     expect(openRealtimeCount()).toBe(0);
   });
 });
+
+describe("the Action Inbox's notifications (B6)", () => {
+  const ME = "33333333-3333-4333-8333-333333333333";
+  it("listens on the recipient and drops a row of another tenant or of no tenant", () => {
+    const channels = fake();
+    const heard: RealtimeChange[] = [];
+    subscribe({ table: "notifications", tenantId: TEAFAIR, filter: { column: "user_id", value: ME }, onChange: (c) => heard.push(c) });
+    expect(channels[0].filter).toBe(`user_id=eq.${ME}`);
+    channels[0].handler({ eventType: "INSERT", new: { id: "n1", tenant_id: SUREACH, user_id: ME }, old: null });
+    channels[0].handler({ eventType: "INSERT", new: { id: "n2", tenant_id: null, user_id: ME }, old: null });
+    channels[0].handler({ eventType: "INSERT", new: { id: "n3", tenant_id: TEAFAIR, user_id: ME }, old: null });
+    expect(heard.map((h) => h.id)).toEqual(["n3"]);
+  });
+  it("refuses a filter on a column it does not know", () => {
+    fake();
+    expect(() => subscribe({ table: "notifications", tenantId: TEAFAIR, filter: { column: "kind", value: ME }, onChange: () => {} })).toThrow();
+  });
+});

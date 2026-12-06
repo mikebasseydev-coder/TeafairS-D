@@ -76,6 +76,7 @@ grant execute on function pg_temp.act_as(uuid, uuid) to authenticated;
 -- get_buyer_active_orders, get_buyer_restock, get_monvelo_owner_codes (B4d: the shop owner's restock home)
 -- get_chat_inbox, get_chat_thread (B5: the chat reads, kept to the active tenant)
 -- get_fulfilment_queue, get_monvelo_agent_claims (B5b: the Deliveries and Fundings reads)
+-- get_manager_account, get_monvelo_pending_decisions, get_my_inbox (B6: the manager account and Action Inbox)
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
@@ -98,6 +99,9 @@ select is(
       and p.oid <> 'public.get_chat_thread(uuid, integer)'::regprocedure
       and p.oid <> 'public.get_fulfilment_queue()'::regprocedure
       and p.oid <> 'public.get_monvelo_agent_claims()'::regprocedure
+      and p.oid <> 'public.get_manager_account()'::regprocedure
+      and p.oid <> 'public.get_monvelo_pending_decisions()'::regprocedure
+      and p.oid <> 'public.get_my_inbox(integer)'::regprocedure
       and (p.proargnames[1] is distinct from 'p_idempotency_key'
            or p.proargtypes[0] <> 'uuid'::regtype)),
   0, 'every app-callable RPC takes p_idempotency_key uuid first');

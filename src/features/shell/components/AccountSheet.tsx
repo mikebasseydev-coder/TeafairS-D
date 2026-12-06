@@ -5,9 +5,8 @@
 // button and its route push are dropped there.
 import { useRouter } from "expo-router";
 import { useSignOut } from "@/features/auth";
-import { Button, Sheet } from "@/shared/ui";
+import { Button, Sheet, ThemeChoice } from "@/shared/ui";
 import { useThemeChoice } from "../hooks/use-theme-choice";
-import { ThemeChoice } from "./ThemeChoice";
 
 export type AccountSheetProps = { visible: boolean; onClose: () => void; onChangePin?: () => void };
 

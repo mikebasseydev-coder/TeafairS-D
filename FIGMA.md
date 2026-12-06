@@ -122,6 +122,7 @@ artwork.
 | `teafair-blue` | `#0369A1` | info on light themes |
 | `teafair-sky` | `#38BDF8` | info on the dark theme |
 | `teafair-blue-tint` | `#F0F9FF` | info subtle background (light themes) |
+| `teafair-leaf-tint` | `#F1F8EA` | the `highlight` ground: an unread inbox card (light themes; B6) |
 
 The previous palette is retired. These names replace `teafair-emerald`,
 `-lime`, `-forest`, `-black`, `-surface` and `-darkSurfaceEnd`, and nothing
@@ -149,6 +150,8 @@ Text needs 4.5:1. Large text (18 px bold or 24 px) and non-text marks
 | sky on ink / on botanical | 8.33 / 6.13 | dark theme info |
 | leaf on botanical | 4.03 | dark theme marks and large text |
 | mist on white | 1.23 | separators only, never a control boundary |
+| ink / botanical on leaf-tint | 16.45 / 12.10 | all text on an unread card |
+| slate on leaf-tint | 4.39 | never for text: an unread card's text is ink |
 | amber on canvas | 2.94 | never: warning marks sit on white (§3) |
 | slate on botanical | 2.76 | never: dark-theme neutral marks are mist (§3) |
 | red / blue on ink | 2.76 / 3.01 | never: the dark theme uses red-soft and sky |
@@ -182,6 +185,7 @@ Three themes. The role default applies until the user chooses (Spec B
 | `action` (fill) / `on-action` | leaf / ink | botanical / white | leaf / ink |
 | `action-strong` / `on-action-strong` | botanical / white | ink / white | canvas / ink |
 | `skeleton` / `skeleton-highlight` | mist / canvas | mist / white | ink / botanical |
+| `highlight` (an unread card, with a `focus` border) | leaf-tint | leaf-tint | ink |
 
 **Tones.** `SemanticTone` is `neutral | brand | success | warning | danger |
 info | pending`. Each tone has a mark colour (icon, border, indicator), a
@@ -290,6 +294,7 @@ module.exports = {
           blue: '#0369A1',
           sky: '#38BDF8',
           'blue-tint': '#F0F9FF',
+          'leaf-tint': '#F1F8EA',
         },
         // semantic: every component class uses these
         canvas: 'var(--canvas)',
@@ -302,6 +307,7 @@ module.exports = {
         action: { DEFAULT: 'var(--action)', on: 'var(--on-action)',
                   strong: 'var(--action-strong)', 'on-strong': 'var(--on-action-strong)' },
         skeleton: { DEFAULT: 'var(--skeleton)', highlight: 'var(--skeleton-highlight)' },
+        highlight: 'var(--highlight)',
         // per tone (neutral, brand, success, warning, danger, info, pending):
         // bg-tone-<tone> / border-tone-<tone> is the mark, bg-tone-<tone>-subtle the background
         'tone-danger': 'var(--tone-danger-mark)',

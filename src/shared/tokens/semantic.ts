@@ -20,6 +20,8 @@ export const SEMANTIC_TOKENS = [
   "on-action-strong",
   "skeleton",
   "skeleton-highlight",
+  // B6: an unread or new item's ground (the inbox); always with a focus border and words
+  "highlight",
 ] as const;
 export type SemanticToken = (typeof SEMANTIC_TOKENS)[number];
 
@@ -45,6 +47,7 @@ export const themeTokens: Record<ThemeName, Record<SemanticToken, PrimitiveName>
     "on-action-strong": "white",
     skeleton: "mist",
     "skeleton-highlight": "canvas",
+    highlight: "leaf-tint",
   },
   daylight: {
     canvas: "white",
@@ -61,6 +64,7 @@ export const themeTokens: Record<ThemeName, Record<SemanticToken, PrimitiveName>
     "on-action-strong": "white",
     skeleton: "mist",
     "skeleton-highlight": "white",
+    highlight: "leaf-tint",
   },
   dark: {
     canvas: "ink",
@@ -77,6 +81,7 @@ export const themeTokens: Record<ThemeName, Record<SemanticToken, PrimitiveName>
     "on-action-strong": "ink",
     skeleton: "ink",
     "skeleton-highlight": "botanical",
+    highlight: "ink",
   },
 };
 

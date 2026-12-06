@@ -18,5 +18,7 @@ export {
 export { TAB_COPY } from "./services/tab-copy";
 export { TabButton } from "./components/TabButton";
 export { TenantShellHeader } from "./components/TenantShellHeader";
+// B6: the Account route (src/app) composes the switcher beside the Account screen
+export { TenantSwitcherSheet } from "./components/TenantSwitcherSheet";
 export { AgentShellHeader } from "./components/AgentShellHeader";
 export { ShellTabScreen } from "./screens/ShellTabScreen";

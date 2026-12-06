@@ -134,3 +134,17 @@ export const OPEN_STATUSES = [
 export function openPipeline(rows: z.infer<typeof pipeline>) {
   return OPEN_STATUSES.map((s) => rows.find((r) => r.status === s)).filter((r): r is NonNullable<typeof r> => !!r);
 }
+
+// ── B6: get_monvelo_pending_decisions (ZSA, ASA, ZSM, TM) ───────────────
+const decisionsShape = z.object({ kind: z.enum(["holds", "approvals"]), to_decide: n, watching: n });
+export type PendingDecisions = z.infer<typeof decisionsShape>;
+export function parseDecisions(raw: unknown): PendingDecisions {
+  return decisionsShape.parse(raw);
+}
+
+/** The strip's words for a count: what the figure is, and what else is in view. */
+export function decisionWords(d: PendingDecisions): { label: string; note: string } {
+  if (d.kind === "approvals") return { label: "Approvals", note: d.to_decide ? "Credit requests waiting" : "None waiting" };
+  if (d.watching) return { label: "Holds to decide", note: `${d.watching} more you oversee` };
+  return { label: "Holds to decide", note: d.to_decide ? "15 min each" : "Nothing held" };
+}

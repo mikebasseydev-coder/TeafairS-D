@@ -83,6 +83,12 @@ export const APP_RPCS = [
   "monvelo_request_supply_date",
   "monvelo_order_cutoff_at",
   "monvelo_order_financing_status",
+  // B6: the manager account and Action Inbox
+  "get_manager_account",
+  "get_my_inbox",
+  "mark_notifications_read",
+  "update_my_display_name",
+  "get_monvelo_pending_decisions",
 ] as const;
 
 export type AppRpcName = (typeof APP_RPCS)[number];

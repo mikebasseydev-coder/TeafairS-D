@@ -26,8 +26,12 @@ export { LIST_ROW_HEIGHT, BENTO_GAP, BENTO_ROW_HEIGHT, bentoColumns, skeletonRow
 export { TileCaption, TileFigure, TileRow, TileListRow, ShareBar, type TileFigureProps, type TileListRowProps, type ShareBarProps } from "./TileParts";
 export { Ring } from "./Ring";
 export { AreaTrend, TrendLegend, smoothPath } from "./AreaTrend";
-export { Glyph, IconDisc, type GlyphName } from "./Glyph";
+export { Glyph, IconDisc, type GlyphName, type IconDiscTone } from "./Glyph";
+export { Avatar, initialsOf } from "./Avatar";
+export { ActionGroup, ActionRow, ACTION_ROW_MIN_HEIGHT, type ActionRowProps } from "./ActionList";
+export { StatCell, StatStrip, type StatCellProps } from "./StatStrip";
 export { useNow } from "./use-now";
 export { QueueButton, type QueueButtonProps } from "./QueueButton";
 export { useKeyboardOverlap, type MeasurableView } from "./use-keyboard-overlap";
 export { BADGE_FRAME, keyboardOverlap, keyboardTopOf, queueWords } from "./native-frame";
+export { ThemeChoice, type ThemeChoiceProps } from "./ThemeChoice";

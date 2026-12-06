@@ -18,6 +18,8 @@ export const primitives = {
   blue: "#0369A1",
   sky: "#38BDF8",
   "blue-tint": "#F0F9FF",
+  // B6: the unread inbox card on the light themes
+  "leaf-tint": "#F1F8EA",
 } as const;
 
 export type PrimitiveName = keyof typeof primitives;

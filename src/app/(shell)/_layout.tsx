@@ -5,6 +5,8 @@
 import { Redirect, useRouter, useSegments } from "expo-router";
 import { TabList, TabSlot, TabTrigger, Tabs } from "expo-router/ui";
 import { useEffect } from "react";
+import { hasAccountScreen } from "@/features/account";
+import { useActiveRole } from "@/features/auth";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TAB_COPY, TabButton, TenantShellHeader, useRememberTab, useShell, type ShellTab } from "@/features/shell";
@@ -18,6 +20,7 @@ export default function ShellLayout() {
   const segments = useSegments();
   const remember = useRememberTab();
   const insets = useSafeAreaInsets();
+  const role = useActiveRole();
   const current = segments[segments.length - 1] as ShellTab | undefined;
   const allowed = !!shell && !!current && shell.tabs.includes(current);
 
@@ -31,7 +34,12 @@ export default function ShellLayout() {
   const bar = shell.tabs.length > 1;
   return (
     <View className="flex-1 bg-canvas" testID={`shell-${shell.kind}`}>
-      <TenantShellHeader onChangePin={() => router.push("/pin-change")} onOpenQueue={() => router.push("/queue")} />
+      <TenantShellHeader
+        onChangePin={() => router.push("/pin-change")}
+        onOpenQueue={() => router.push("/queue")}
+        // B6: the ZSM, TM and ASA get the full Account screen, not a sixth tab
+        onOpenAccount={hasAccountScreen(role) ? () => router.push("/account") : undefined}
+      />
       <Tabs key={shell.kind} style={{ flex: 1 }}>
         <TabSlot />
         <TabList

@@ -1,6 +1,7 @@
 // Supabase Realtime, tenant-scoped (B5b, user ruling 2026-12-04: chat and
-// tickets). The publication carries chat_messages, chat_channels,
-// support_tickets and support_messages; RLS decides who receives each event.
+// tickets; B6 adds the Action Inbox). The publication carries chat_messages,
+// chat_channels, support_tickets, support_messages and notifications; RLS
+// decides who receives each event (a notification only its recipient).
 // On top of that, every subscription here:
 //   - names the active tenant, and filters on the server: a room's messages
 //     by channel_id, a ticket's messages by ticket_id, everything else by
@@ -16,7 +17,7 @@ import { registerReset } from "../storage/reset-registry";
 import { log } from "../observability/log";
 import { supabase } from "./supabase";
 
-export const REALTIME_TABLES = ["chat_messages", "chat_channels", "support_tickets", "support_messages"] as const;
+export const REALTIME_TABLES = ["chat_messages", "chat_channels", "support_tickets", "support_messages", "notifications"] as const;
 export type RealtimeTable = (typeof REALTIME_TABLES)[number];
 
 /** The columns a table may be filtered on; tenant_id always works. */
@@ -25,6 +26,8 @@ const FILTER_COLUMNS: Record<RealtimeTable, readonly string[]> = {
   chat_channels: ["tenant_id", "id"],
   support_tickets: ["tenant_id", "id"],
   support_messages: ["ticket_id", "tenant_id"],
+  // B6: filtered on the recipient; the client still drops another tenant's row
+  notifications: ["user_id", "tenant_id"],
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

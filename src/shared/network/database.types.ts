@@ -3956,6 +3956,9 @@ isOneToOne: false
               "agent_id": string,"agent_name": string,"capital_funded": number,"closed_by_claim_amount": number,"late_charge_waived": number,"mv_references": (string)[],"outstanding": number,"rebates_owed": number,"rebates_paid": number,"refunded": number,"repaid": number,"week_start": string
             }[]
                            },
+"get_manager_account":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_monvelo_agent_claims":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -3983,11 +3986,17 @@ isOneToOne: false
 "get_monvelo_owner_codes":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"get_monvelo_pending_decisions":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_monvelo_portfolio":
 { Args: { "p_days"?: number }; Returns: Json
                            },
 "get_monvelo_tm_oversight":
 { Args: { "p_days"?: number }; Returns: Json
+                           },
+"get_my_inbox":
+{ Args: { "p_limit"?: number }; Returns: Json
                            },
 "get_my_pin_status":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -4088,6 +4097,9 @@ isOneToOne: false
                            },
 "mark_delivery_pin_sent":
 { Args: { "p_channel": string,"p_gateway_proof": string,"p_idempotency_key": string,"p_order_id": string }; Returns: Json
+                           },
+"mark_notifications_read":
+{ Args: { "p_idempotency_key": string,"p_ids"?: (string)[] }; Returns: Json
                            },
 "mark_order_delivered":
 { Args: { "p_idempotency_key": string,"p_order_id": string,"p_photo_attachment_id"?: string,"p_pin": string }; Returns: Json
@@ -4646,6 +4658,9 @@ isOneToOne: false
 "nominate_monvelo_agent":
 { Args: { "p_idempotency_key": string,"p_name": string,"p_phone": string,"p_pos_network": Database["public"]['Enums']["pos_network_enum"],"p_shop_id": string }; Returns: Json
                            },
+"notification_category":
+{ Args: { "p_kind": string }; Returns: string
+                           },
 "notify_tenant_zsms":
 { Args: { "p_body": string,"p_kind": string,"p_payload": Json,"p_tenant_id": string,"p_title": string }; Returns: number
                            },
@@ -5043,6 +5058,9 @@ isOneToOne: false
                            },
 "unpair_monvelo_shop_agent":
 { Args: { "p_idempotency_key": string,"p_reason": string,"p_shop_id": string }; Returns: Json
+                           },
+"update_my_display_name":
+{ Args: { "p_full_name": string,"p_idempotency_key": string }; Returns: Json
                            },
 "update_tenant_ticket_status":
 { Args: { "p_idempotency_key": string,"p_status": string,"p_ticket_id": string }; Returns: Json

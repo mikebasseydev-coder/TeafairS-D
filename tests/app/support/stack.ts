@@ -434,3 +434,56 @@ export async function postAs(roomId: string, senderId: string, body: string, ten
     await db.end();
   }
 }
+
+/** B6: a notification for a person, as a trigger in the database would write it. Returns its id. */
+export async function notify(
+  userId: string,
+  n: { kind: string; title: string; body: string; reference?: string; expiresAt?: Date; tenantId?: string | null },
+): Promise<string> {
+  const db = sql();
+  try {
+    const payload: Record<string, string> = {};
+    if (n.reference) payload[n.reference.startsWith("MV-") ? "financing_reference" : "public_reference"] = n.reference;
+    if (n.expiresAt) payload.expires_at = n.expiresAt.toISOString();
+    const tenant = n.tenantId === undefined ? TEAFAIR_TENANT_ID : n.tenantId;
+    const [row] = await db<{ id: string }[]>`
+      insert into public.notifications (tenant_id, user_id, kind, title, body, payload)
+      values (${tenant}, ${userId}, ${n.kind}, ${n.title}, ${n.body}, ${db.json(payload)})
+      returning id`;
+    return row.id;
+  } finally {
+    await db.end();
+  }
+}
+
+/** B6: how many of a person's notifications in a tenant are still unread. */
+export async function unreadCount(userId: string, tenantId = TEAFAIR_TENANT_ID): Promise<number> {
+  const db = sql();
+  try {
+    const [r] = await db<{ n: number }[]>`
+      select count(*)::int as n from public.notifications where user_id = ${userId} and tenant_id = ${tenantId} and read_at is null`;
+    return r.n;
+  } finally {
+    await db.end();
+  }
+}
+
+/** B6: a person's display name, and a phone number on their profile (to prove it never reaches the app). */
+export async function profileName(userId: string): Promise<string> {
+  const db = sql();
+  try {
+    const [r] = await db<{ full_name: string }[]>`select full_name from public.profiles where id = ${userId}`;
+    return r.full_name;
+  } finally {
+    await db.end();
+  }
+}
+
+export async function setProfile(userId: string, fullName: string, phone: string): Promise<void> {
+  const db = sql();
+  try {
+    await db`update public.profiles set full_name = ${fullName}, phone_number = ${phone} where id = ${userId}`;
+  } finally {
+    await db.end();
+  }
+}

@@ -976,6 +976,8 @@ System functions (never a client): `auth-verify-claims`, `send-auth-email`,
 | chat (A4) | `list_my_chat_channels`, `get_or_create_direct_channel`, `post_chat_message`, `mark_chat_read`, `hide_chat_message` | staff; ZSM moderates | App |
 | chat (B5) | `get_chat_inbox`, `get_chat_thread` | ZSM, TM, ASM, DSM, DSA: the rooms and a room's newest messages in the active tenant only (`my_chat_channel_ids` spans every tenant), names never contacts; the app reads chat only through these | App |
 | fulfilment and funding (B5b) | `get_fulfilment_queue`, `get_monvelo_agent_claims` | `get_fulfilment_queue`: LM, ZSM, TM, DSM in the active tenant: paid web orders they may dispatch (A5 `fulfilment_can_dispatch`) and orders in transit they may deliver (`fulfilment_delivery_path`), by TF- reference, total and code state, never a buyer contact, the code or the tracking text; `get_monvelo_agent_claims`: an ACTIVE member of an ACTIVE agent: that agent's live claims (reference, brand, principal, supply date, expiry, `fundable`), never the shop; both read live and uncached | App |
+| account and inbox (B6) | `get_manager_account`, `get_my_inbox`, `mark_notifications_read`, `update_my_display_name` | `get_manager_account`: ZSM, TM, ASA in the active tenant: their name and sign-in email, role, tenant, scope by place name, counts of shops, POS agents and team, unread; never a phone; `get_my_inbox`, `mark_notifications_read`, `update_my_display_name`: any active member, their own notifications in the active tenant only (category, fixed copy, a reference and an expiry; never the raw payload), their own display name (no digits or @, audited) | App |
+| monvelo, pending decisions (B6) | `get_monvelo_pending_decisions` | ZSA, ASA, ZSM: holds they decide and holds they only watch; TM: requests awaiting their approval; one count each, never an agent, shop or lender; read live | App |
 | monvelo, field activation (ZSA scope, ASA scope) | `get_monvelo_field_dashboard`, `monvelo_field_partners_near`, `pair_monvelo_shop_agent`, `unpair_monvelo_shop_agent`, `nominate_monvelo_agent`, `close_monvelo_nomination`, `request_monvelo_financing`, `cancel_monvelo_financing`, `list_monvelo_claim_holds`, `get_monvelo_claim_hold`, `decide_monvelo_claim_hold`, `get_lender_reconciliation_summary`, `report_monvelo_loss` | ZSA, ASA (see the notes below); `report_monvelo_loss` also the LM or CSM for GIT; never ASM | App |
 | monvelo, TM (TM scope) | `get_monvelo_tm_oversight`, `get_monvelo_portfolio`, `set_monvelo_supply_day`, `approve_monvelo_financing`, `request_monvelo_financing`, `cancel_monvelo_financing` | the territory's TM | App |
 | monvelo, agent members | `pledge_monvelo_funds`, `monvelo_supply_days_near`, `monvelo_open_offers`, `get_monvelo_offer_cover`, `claim_monvelo_financing`, `get_monvelo_agent_exposure`, `get_lender_reconciliation_summary`, `accept_monvelo_agent_terms` | ACTIVE members of the agent (liquidity partners for pledges, so for everything that follows) | App |
@@ -1139,7 +1141,9 @@ type QueuedMutation = {
   entry and everything that depends on it to Needs attention. The user can
   retry it (same key), edit and resend it (new key) or discard it.
 - **Queueable:** field writes Spec C marks offline-safe (Spec A §7.4: the
-  retail pickup path and its kin), chat posts, `mark_chat_read`.
+  retail pickup path and its kin), chat posts, `mark_chat_read`,
+  `mark_notifications_read` (B6: the Action Inbox's "Mark all read" and a
+  row's read mark).
 - **Online only, never queued, a fresh key per attempt:** anything with a PIN
   or a code (`change_tenant_pin`, `set_tenant_pin`, delivery and owner codes,
   OTP), Paystack (`monvelo-fund`), upload slots, `accept_tenant_invitation`,
@@ -1223,6 +1227,7 @@ before it closes.
 | **B4a** Field-manager dashboard (approved by the user 2026-12-03) | `get_field_manager_dashboard` and `assert_live_membership` (migration `20261203120000`, pgTAP 087); the `dashboard-read` gateway with the 60 s Redis cache; invalidation after `order-dispatch`, `order-delivery-confirm`, `process-payment` and `web-checkout` succeed; the live home for ZSM, TM, ASM and DSA and the read-only summary for CSM and TENANT_ADMIN; the tenant switcher as separate buttons | each role's home shows its seven tiles with "Updated Xs ago"; a tile whose key is missing shows its own error while its neighbours render; offline the tiles say "Unavailable offline"; the period buttons refetch; the read-only summary has no actions |
 | **B5** Queue and team chat (go-ahead 2026-12-04) | the queue engine and its MMKV store in `src/shared/network/queue/` (`queue-model`, `registry`, `queue-store`, `engine`, `use-offline-queue`); `get_chat_inbox` and `get_chat_thread` (migration `20261207120000`, pgTAP 091: the active tenant only); the `queue` feature (Needs attention at `/queue`, opened from the header's queue button and the B4c "Waiting to send" tile); the `chat` feature (rooms, a room, the composer through the queue; `/chat-room` on a phone); gallery "Queue and chat previews" (`/queue-preview`, `/chat-preview`); `scripts/check-deps.mjs` (`pnpm test:deps`) | offline (context set offline) a chat post queues, then lands once with the same key when back online, also through a transient 503; a `P0001` lands in Needs attention with the database copy; a dependent entry waits for its parent, and one written behind a refused entry needs attention at once; discard lets the next go; the header counts what waits and clears when it lands; at 360 dp nothing is cut |
 | **B5b** A5 and realtime | the fulfilment wrappers (`order-dispatch`, `order-delivery-pin`, `order-delivery-photo`, `order-delivery-confirm`); the Monvelo funding wrapper (`monvelo-fund`, `MONVELO_CHECKOUT_LOST`); the realtime client | a wrong delivery code shows 422 copy and the next entry uses a new key; a chat message from a second user appears live; after a tenant switch no event from the old tenant arrives |
+| **B6** Manager account and Action Inbox (go-ahead 2026-12-05) | `get_manager_account`, `get_monvelo_pending_decisions`, `get_my_inbox`, `mark_notifications_read`, `update_my_display_name`, the DELIVERY_LOCKED notice and `notifications` in the realtime publication (migration `20261209120000`, pgTAP 093); the `account` feature (`/account`, `/inbox`), opened from the header's Account button for the ZSM, TM and ASA, no sixth tab; Monvelo's decisions cell composed in `src/app`; `IconDisc`, `Avatar`, `ActionGroup`/`ActionRow`, `StatStrip`/`StatCell` and `ThemeChoice` in `src/shared/ui`; the `highlight` token; gallery "Account and inbox previews" (`/account-preview`, `/inbox-preview`) | a TM opens Account from the header: name, email, TM pill, tenant, scope, credential "verified live", footprint, unread count, and no phone in any reply; a notification inserted in the database appears in the open inbox without a reload; Mark all read turns every card read at once and lands as one queued call; a name with digits is refused before sending and a clean one is saved and audited; a DSA keeps the sheet; at 360 dp nothing is cut |
 
 | **B4b** Monvelo credit and exposure (go-ahead 2026-12-03) | `get_monvelo_portfolio` (migration `20261204120000`, pgTAP 088); the live, uncached Monvelo tab for ZSA/ASA (`get_monvelo_field_dashboard`), TM (`get_monvelo_portfolio` + `get_monvelo_tm_oversight`) and CSM / TENANT_ADMIN (`get_monvelo_portfolio`, a second read-only tab); the B4b gallery samples | each view reads live with no cache; offline every tile says "Unavailable offline" with no figure, and it reads again when back; the period buttons refetch; no lender, shop or contact is shown |
 | **B4c** Field agent Today (go-ahead 2026-12-04) | `get_field_agent_today` (migration `20261205120000`, pgTAP 089); the ZSA/ASA Today tab: today's route (stops checked in), trade orders placed today, shops covered, Monvelo's holds tile (composed in `src/app`, the field feature imports no other domain), "Waiting to send" from the device's queue counts; `useLiveRead` moved to `src/shared/network/`; the B4c gallery samples (`/field-preview`) | the day reads live with no cache; offline every server tile says "Unavailable offline" while the queue still counts; a tile whose slice is missing fails alone; no route today is an answer, not an error; no shop, owner, phone or buyer is shown; at 360 dp nothing is cut |
@@ -1345,6 +1350,51 @@ both itself.
   raise it (`LogBox.ignoreLogs(["[warn] "])` in the root layout, dev only;
   they still print in the Metro terminal), and a stale session after a
   database reset is logged at info, not warn.
+
+**B6 rulings (user, 2026-12-05), as built.**
+
+- **TM, not TSM.** The role pill shows the database role (`ZSM`, `TM`,
+  `ASA`); the long name is `ROLE_LABEL`.
+- **Opened from the header.** The header's Account button opens `/account`
+  for the ZSM, TM and ASA (`hasAccountScreen`); every other role keeps the
+  account sheet. No tab is added. Back goes to the role's home by name
+  (`/home`, or `/today` for the ASA); Back from the inbox returns to the
+  Account already on the stack (`dismissTo`).
+- **Read-only identity.** Role, tenant, scope and limits are shown, never
+  edited. The display name is the one edit (`update_my_display_name`:
+  online only, a fresh key, 2 to 80 characters, no digits or @ so no phone
+  number can sit in a name, audited only on change); the theme is the
+  device's choice as before.
+- **The credential is display-only** (defaults applied 2026-12-05, no
+  answer given): "Verified live by Teafair at HH:MM" is the time of the last
+  successful read, and offline it says it cannot verify. A QR with a signed,
+  short-lived token checked by the shop owner's app is its own later slice.
+  **Photo upload waits** with delivery photo proof for `expo-image-picker`;
+  the avatar is initials.
+- **The footprint.** Shops and POS agents in scope; Monvelo's pending
+  decisions (`get_monvelo_pending_decisions`: holds the caller can decide,
+  plus those they oversee; for a TM, credit requests awaiting approval),
+  read by the Monvelo feature and composed by the route, so the account
+  read never touches a `monvelo_*` table (A6 §15, pgTAP 093); the team
+  (active and invited, never a shop owner, a POS agent, a CSM or a
+  TENANT_ADMIN).
+- **The inbox** reads `notifications` in the active tenant only (a
+  tenant-less row never shows), with a category from the kind and fixed
+  copy, a reference and an expiry, never the raw payload. Unread: the new
+  `highlight` ground (leaf-tint; ink in dark) with a 2 dp focus border, a
+  filled disc, a dot and ink text (slate is 4.39:1 on it, so never used
+  there). Read: the surface, a hairline and a muted disc. Opening an update
+  marks it read and goes where the role can act (Monvelo tab, Deliveries,
+  Chat). Read marks are **queueable** (`mark_notifications_read`, Spec B §8)
+  and show read on the phone at once. A new notification for the person,
+  or a ticket change in the tenant, nudges a read through realtime (filter
+  `user_id`), with the 60 s poll as the fallback.
+- **Delivery exceptions** reach the inbox through a new trigger: when an
+  order's delivery code locks for a ZSM (`pin_zsm_lock`), the zone's ZSM
+  (or every active ZSM when that one is inactive) and the territory's TM get
+  a DELIVERY_LOCKED notice. No existing RPC changed.
+- **`useLiveRead` returns a stable `refresh`**, so a screen can refresh on
+  focus without a read loop.
 
 **B4d rulings (user, 2026-12-04):** the buyer home is for RETAIL_SHOP_OWNER,
 and for a POS_AGENT only while they own a registered shop

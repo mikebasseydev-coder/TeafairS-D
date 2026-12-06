@@ -130,6 +130,13 @@ function Gallery({ theme, onTheme }: { theme: ThemeName; onTheme: (t: ThemeName)
         </View>
       </Section>
 
+      <Section title="Account and inbox previews" testID="account-previews">
+        <View style={{ gap: 8 }}>
+          <Button label="Manager account" variant="secondary" onPress={() => router.push("/account-preview")} testID="open-account-preview" />
+          <Button label="Action inbox" variant="secondary" onPress={() => router.push("/inbox-preview")} testID="open-inbox-preview" />
+        </View>
+      </Section>
+
       <Section title="Theme">
         <View className="flex-row flex-wrap" style={{ gap: 8 }}>
           {THEMES.map((t) => (

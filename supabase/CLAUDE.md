@@ -35,7 +35,7 @@ the authority; this file is the working summary.
 | A8. Monvelo cover (GIT, stock cover, loss claims, declarations, insurer webhook, onboarding terms) | done (merged into local main) |
 | Admin provisioning and batch loads (`provision_tenant`, `upsert_tenant_skus`, `post_opening_stock`) | done (local) |
 | Monvelo (A6) §23: field scope and dashboard, TM oversight, partner codes and kinds, 200 m radius, pairing, 15:00 cutoff for next-day supply, owner codes by email | done (local) |
-| 4. Client offline queue | Spec B slice B5 built locally (2026-12-04): the queue in `src/shared/network/queue/`, team chat; tenant-scoped chat reads (migration `20261207120000`, pgTAP 091); B5b: Deliveries and funding reads (migration `20261208120000`, pgTAP 092) and tenant-scoped realtime |
+| 4. Client offline queue | Spec B slice B5 built locally (2026-12-04): the queue in `src/shared/network/queue/`, team chat; tenant-scoped chat reads (migration `20261207120000`, pgTAP 091); B5b: Deliveries and funding reads (migration `20261208120000`, pgTAP 092) and tenant-scoped realtime; B6: the manager account and the Action Inbox (migration `20261209120000`, pgTAP 093) |
 
 Linked to remote project `vwmjyfjdwrohfizljxrq`. Per the 2026-10-15 push
 (GitHub `main` at `42dd15b`), the remote has the 29 migrations up to
@@ -716,6 +716,37 @@ only. Two STABLE SECURITY DEFINER reads, `authenticated`:
   otherwise, tenant staff included): that agent's live CLAIMED financings
   (reference, brand, principal, supply date, expiry, `fundable`). Never the
   shop. Funding stays `monvelo-fund`, a fresh key per attempt.
+
+### Manager account and Action Inbox (B6, 2026-12-05)
+
+Migration `20261209120000_manager_account_b6`, pgTAP 093, local only.
+
+- `get_manager_account()`: ZSM, TM and ASA in the active tenant (live
+  `assert_tenant_role`). Name and sign-in email, role, tenant, member since,
+  scope by place name (ZSM zones, TM territory, ASA area and territory),
+  counts of shops, POS agents and team (active and invited; never shop
+  owners, POS agents, CSM, TENANT_ADMIN or self), unread notifications in
+  the active tenant. Never a phone; it reads no `monvelo_*` table.
+- `get_monvelo_pending_decisions()`: ZSA, ASA, ZSM from
+  `list_monvelo_claim_holds()` (HELD, unexpired: `to_decide` the caller can
+  decide, `watching` the rest); TM: AWAITING_APPROVAL requests in their
+  territory. Counts only.
+- `get_my_inbox(p_limit 1..100, default 50)`: any active member, their own
+  rows in the active tenant (a tenant-null row is never shown), with
+  `notification_category(kind)` (internal, no grant), fixed copy, a
+  reference (`public_reference`, `financing_reference` or `reference` from
+  the payload) and `expires_at`. Never the raw payload.
+- `mark_notifications_read(p_idempotency_key, p_ids uuid[] default null)`:
+  null is every unread row; more than 200 ids is 22023; only the caller's
+  unread rows in the active tenant; `{marked}`; no audit row. Queueable.
+- `update_my_display_name(p_idempotency_key, p_full_name)`: trims and
+  collapses spaces; P0001 for under 2 or over 80 characters and for a digit
+  or @; audited through `write_audit` on `profiles` only when it changes.
+- Trigger `order_fulfilments_zsm_lock_notice`: when `pin_zsm_lock` turns
+  true, a DELIVERY_LOCKED notice to the zone's ZSM (every ACTIVE ZSM when
+  that one is not active) and the territory's ACTIVE TM.
+- `public.notifications` joins the `supabase_realtime` publication; the app
+  filters by `user_id` and drops other tenants' rows.
 
 ### Admin provisioning and batch loads (2026-11-27)
 

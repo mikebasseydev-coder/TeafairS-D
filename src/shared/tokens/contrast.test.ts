@@ -24,6 +24,11 @@ function pairsFor(theme: ThemeName): Pair[] {
   add(c("ink-muted"), c("canvas"), theme === "standard" ? MIN_NON_TEXT : MIN_TEXT, "ink-muted on canvas");
   add(c("on-action"), c("action"), MIN_TEXT, "on-action on action");
   add(c("on-action-strong"), c("action-strong"), MIN_TEXT, "on-action-strong on action-strong");
+  // B6: an unread card. Its text is ink (muted text is not used on it), its
+  // border the focus colour, its icon disc the action-strong fill.
+  add(c("ink"), c("highlight"), MIN_TEXT, "ink on highlight");
+  add(c("focus"), c("highlight"), MIN_NON_TEXT, "focus border on highlight");
+  add(c("action-strong"), c("highlight"), MIN_NON_TEXT, "action-strong disc on highlight");
 
   for (const tone of TONES) {
     const s = toneTokens[theme][tone];
@@ -63,6 +68,9 @@ describe("the measured ratios FIGMA.md §2 records", () => {
     ["sky", "botanical", 6.13],
     ["slate", "botanical", 2.76],
     ["mist", "white", 1.23],
+    ["ink", "leaf-tint", 16.45],
+    ["botanical", "leaf-tint", 12.1],
+    ["slate", "leaf-tint", 4.39],
   ] as const)("%s on %s is %s:1", (a, b, ratio) => {
     expect(r(a, b)).toBe(ratio);
   });
