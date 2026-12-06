@@ -159,6 +159,19 @@ test("360 dp: the Account samples for each role and state, with nothing cut", as
     await page.getByTestId(`state-${st}`).click();
     await expectNothingCut(page.getByTestId("account-preview"));
   }
+  // the edit control says what it does (Redmi report 2026-12-06): the pen, "Edit" under it, one 48 dp target
+  await page.getByTestId("state-tm").click();
+  const edit = page.getByTestId("account-name-edit-open");
+  await expect(edit).toHaveText("Edit");
+  await expect(edit).toHaveAccessibleName("Edit name");
+  const box = (await edit.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(48);
+  expect(box.width).toBeGreaterThanOrEqual(48);
+  // the identity row stays one row: the edit control sits level with the avatar
+  const avatar = (await page.getByTestId("account-avatar").boundingBox())!;
+  expect(box.y).toBeLessThan(avatar.y + avatar.height);
+  // the web has no top inset: the status bar band renders nothing there
+  await expect(page.getByTestId("status-bar-band")).toHaveCount(0);
   await page.getByTestId("state-zsm").click();
   await expect(page.getByTestId("account-role-pill")).toHaveText("ZSM");
   await expect(page.getByTestId("account-scope")).toContainText("Lagos and Ogun zones");

@@ -7,7 +7,7 @@ import { useAuthBootstrap, useClaims, useUserId } from "@/features/auth";
 import { useNavBinding, usePrefsBinding, useThemeChoice } from "@/features/shell";
 import { useTenantBinding } from "@/features/tenant";
 import { useOfflineQueue } from "@/shared/network/queue/use-offline-queue";
-import { ThemeProvider } from "@/shared/ui";
+import { StatusBarBand, ThemeProvider } from "@/shared/ui";
 
 // The app's own warnings go to the Metro terminal through the one logger
 // (prefixed "[warn] "); in a development build they no longer raise React
@@ -30,6 +30,8 @@ export default function RootLayout() {
       <ThemeProvider theme={theme}>
         <StatusBar style={theme === "dark" ? "light" : "dark"} />
         <Stack screenOptions={{ headerShown: false }} />
+        {/* after the stack, so it sits over every screen's top inset */}
+        <StatusBarBand />
       </ThemeProvider>
     </SafeAreaProvider>
   );

@@ -5,7 +5,6 @@
 // No RPC behind it yet; nothing here reads or writes data.
 import { useEffect, useState } from "react";
 import { View, useWindowDimensions } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import {
   AreaTrend,
@@ -63,17 +62,6 @@ function GreetingHeader() {
       <IconDisc name="bell" size={44} />
     </View>
   );
-}
-
-/**
- * A solid canvas band over the status bar. Screen pads its content below the
- * top inset, but scrolled content still passes under the clock and battery
- * icons; this band covers that strip in every theme.
- */
-function StatusBarCap() {
-  const { top } = useSafeAreaInsets();
-  if (top <= 0) return null;
-  return <View pointerEvents="none" className="absolute left-0 right-0 top-0 bg-canvas" style={{ height: top, zIndex: 1 }} testID="status-bar-cap" />;
 }
 
 const THEME_OPTIONS = THEMES.map((t) => ({ key: t, label: t[0].toUpperCase() + t.slice(1) }));
@@ -232,7 +220,6 @@ export function DashboardPreviewScreen({ initialTheme }: { initialTheme: ThemeNa
   return (
     <ThemeProvider theme={theme} testID="dashboard-theme">
       <Dashboard theme={theme} onTheme={setTheme} />
-      <StatusBarCap />
     </ThemeProvider>
   );
 }

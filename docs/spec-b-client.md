@@ -1395,6 +1395,15 @@ both itself.
   a DELIVERY_LOCKED notice. No existing RPC changed.
 - **`useLiveRead` returns a stable `refresh`**, so a screen can refresh on
   focus without a read loop.
+- **Redmi polish (2026-12-06; B6 functional and Dark checks passed).** The
+  edit control shows "Edit" under the pen (one 48 dp target, level with the
+  avatar). With Android edge-to-edge the status bar is transparent and
+  `expo-status-bar` cannot colour it, so `StatusBarBand` (`src/shared/ui`),
+  rendered once in the root layout over every screen, paints the top inset
+  in the theme's `surface` (the shell header's colour); the root
+  `StatusBar` keeps dark icons on Standard and Daylight and light on Dark.
+  It replaces the dashboard preview's own canvas cap. The web has no inset,
+  so it renders nothing there.
 
 **B4d rulings (user, 2026-12-04):** the buyer home is for RETAIL_SHOP_OWNER,
 and for a POS_AGENT only while they own a registered shop

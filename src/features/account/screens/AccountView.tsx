@@ -96,15 +96,21 @@ function IdentityCard({ a, p }: { a: ManagerAccount; p: AccountViewProps }) {
             ) : null}
           </View>
           {p.name.editing ? null : (
+            // the pen with its word under it (Redmi report 2026-12-06): one target, at least 48 dp
             <Pressable
               onPress={p.onEditName}
               accessibilityRole="button"
               accessibilityLabel="Edit name"
-              className="items-center justify-center rounded-full border border-control bg-surface"
-              style={{ width: touch, height: touch }}
+              className="items-center justify-center"
+              style={{ minWidth: touch, minHeight: touch, gap: 2 }}
               testID="account-name-edit-open"
             >
-              <Glyph name="pen" size={18} color={colors.ink} />
+              <View className="items-center justify-center rounded-full border border-control bg-surface" style={{ width: 36, height: 36 }}>
+                <Glyph name="pen" size={16} color={colors.ink} />
+              </View>
+              <Text variant="caption" className="font-semibold">
+                Edit
+              </Text>
             </Pressable>
           )}
         </View>
