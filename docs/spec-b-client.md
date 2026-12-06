@@ -1404,6 +1404,13 @@ both itself.
   `StatusBar` keeps dark icons on Standard and Daylight and light on Dark.
   It replaces the dashboard preview's own canvas cap. The web has no inset,
   so it renders nothing there.
+- **Pills (Redmi report 2026-12-06).** The role pill and the tenant pill
+  stay on one line (`nowrap`). `PillButton` (`src/shared/ui`) is a pressable
+  pill in the Badge's frame inside a 48 dp target; the tenant switch and the
+  theme choice use it. The theme choice is three pills (Standard, Daylight,
+  Dark) on one row, the theme in use selected (filled, with a check); with
+  no saved choice that is the role's default, said under the pills, and
+  "Use role default" clears a saved choice. The account sheet shows the same.
 
 **B4d rulings (user, 2026-12-04):** the buyer home is for RETAIL_SHOP_OWNER,
 and for a POS_AGENT only while they own a registered shop

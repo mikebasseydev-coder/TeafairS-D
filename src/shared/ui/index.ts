@@ -36,3 +36,4 @@ export { useKeyboardOverlap, type MeasurableView } from "./use-keyboard-overlap"
 export { BADGE_FRAME, keyboardOverlap, keyboardTopOf, queueWords } from "./native-frame";
 export { ThemeChoice, type ThemeChoiceProps } from "./ThemeChoice";
 export { StatusBarBand } from "./StatusBarBand";
+export { PillButton, type PillButtonProps } from "./PillButton";

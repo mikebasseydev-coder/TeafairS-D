@@ -29,6 +29,7 @@ import {
   StatCell,
   StatStrip,
   Text,
+  PillButton,
   ThemeChoice,
   queueWords,
   useTheme,
@@ -114,27 +115,18 @@ function IdentityCard({ a, p }: { a: ManagerAccount; p: AccountViewProps }) {
             </Pressable>
           )}
         </View>
-        <View className="flex-row flex-wrap items-center" style={{ gap: 8 }}>
-          <Badge tone="brand" label={a.role} testID="account-role-pill" />
+        {/* one row at 360 dp (Redmi report 2026-12-06): the role pill and the tenant pill side by side, never wrapped */}
+        <View className="flex-row items-center" style={{ gap: 8, flexWrap: "nowrap" }} testID="account-pills">
+          <View style={{ flexShrink: 0 }}>
+            <Badge tone="brand" label={a.role} testID="account-role-pill" />
+          </View>
           {p.onSwitch ? (
-            // the tenant chip is the switch: one control, never a second full-width button
-            <Pressable
-              onPress={p.onSwitch}
-              accessibilityRole="button"
-              accessibilityLabel={`${a.tenant.code}. Switch tenant`}
-              className="justify-center"
-              style={{ minHeight: touch }}
-              testID="account-switch"
-            >
-              <View className="flex-row items-center rounded-full border border-control bg-surface" style={{ gap: 6, paddingHorizontal: 12, paddingVertical: 6 }}>
-                <Text variant="caption" className="font-semibold" testID="account-tenant-pill">
-                  {a.tenant.code}
-                </Text>
-                <Glyph name="sync" size={14} color={colors.ink} />
-              </View>
-            </Pressable>
+            // the tenant pill is the switch: one control, never a second full-width button
+            <PillButton label={a.tenant.code} icon="sync" accessibilityLabel={`${a.tenant.code}. Switch tenant`} onPress={p.onSwitch} testID="account-switch" />
           ) : (
-            <Badge tone="neutral" label={a.tenant.code} testID="account-tenant-pill" />
+            <View style={{ flexShrink: 0 }}>
+              <Badge tone="neutral" label={a.tenant.code} testID="account-tenant-pill" />
+            </View>
           )}
         </View>
         <View className="flex-row items-center" style={{ gap: 8 }}>
@@ -287,8 +279,8 @@ export function AccountView(p: AccountViewProps) {
 
       <ActionGroup title="This phone" testID="account-device">
         <ActionRow icon="sync" title="Offline queue" subtitle="Writes waiting for a connection" badge={queueBadge} onPress={p.onOpenQueue} testID="account-queue" />
-        <ActionRow icon="sun" title="Theme" subtitle="Standard, Daylight for bright sun, or Dark" testID="account-theme">
-          <ThemeChoice choice={p.theme.choice} roleDefault={p.theme.roleDefault} onChoose={p.theme.onChoose} />
+        <ActionRow icon="sun" title="Theme" subtitle="Daylight is for bright sun" testID="account-theme">
+          <ThemeChoice choice={p.theme.choice} roleDefault={p.theme.roleDefault} onChoose={p.theme.onChoose} showLabel={false} />
         </ActionRow>
         <ActionRow icon="key" title="Change PIN" subtitle={a ? `Your ${a.tenant.code} PIN` : "This tenant's PIN"} onPress={p.onChangePin} testID="account-change-pin" />
         {p.onOpenGallery ? <ActionRow icon="grid" title="Open gallery" subtitle="Development builds only" onPress={p.onOpenGallery} testID="account-gallery" /> : null}

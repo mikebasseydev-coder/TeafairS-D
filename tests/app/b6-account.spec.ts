@@ -170,6 +170,27 @@ test("360 dp: the Account samples for each role and state, with nothing cut", as
   // the identity row stays one row: the edit control sits level with the avatar
   const avatar = (await page.getByTestId("account-avatar").boundingBox())!;
   expect(box.y).toBeLessThan(avatar.y + avatar.height);
+  // the role pill and the tenant pill share one line, in one frame (Redmi report 2026-12-06)
+  const role = (await page.getByTestId("account-role-pill").boundingBox())!;
+  const tenant = (await page.getByTestId("account-switch-pill").boundingBox())!;
+  expect(Math.abs(role.y + role.height / 2 - (tenant.y + tenant.height / 2))).toBeLessThan(1);
+  expect(Math.round(tenant.height)).toBe(Math.round(role.height));
+  expect(tenant.x).toBeGreaterThan(role.x + role.width);
+  // the theme pills: the same frame, one row, the theme in use selected (the TM's default here)
+  const pills = await Promise.all(["standard", "daylight", "dark"].map(async (t) => (await page.getByTestId(`theme-${t}-pill`).boundingBox())!));
+  for (const b of pills) {
+    expect(Math.abs(b.y - pills[0].y)).toBeLessThan(1);
+    expect(Math.round(b.height)).toBe(Math.round(role.height));
+  }
+  for (const t of ["standard", "daylight", "dark"]) expect((await page.getByTestId(`theme-${t}`).boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  await expect(page.getByTestId("theme-daylight")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("theme-default-note")).toHaveText("Your role's default (Daylight)");
+  await page.getByTestId("theme-dark").click();
+  await expect(page.getByTestId("theme-dark")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("theme-daylight")).toHaveAttribute("aria-checked", "false");
+  await page.getByTestId("theme-default").click();
+  await expect(page.getByTestId("theme-daylight")).toHaveAttribute("aria-checked", "true");
+  expect(await cutElements(page.getByTestId("account-theme"))).toEqual([]);
   // the web has no top inset: the status bar band renders nothing there
   await expect(page.getByTestId("status-bar-band")).toHaveCount(0);
   await page.getByTestId("state-zsm").click();
