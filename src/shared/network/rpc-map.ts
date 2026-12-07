@@ -21,6 +21,9 @@ export const APP_RPCS = [
   "pos_order_lookup",
   // field (Spec C)
   "place_trade_order",
+  // catalogue and field checkout (B7)
+  "get_trade_catalogue",
+  "get_field_order_shops",
   // field, today (B4c)
   "get_field_agent_today",
   // restock (B4d): the active orders live; buy again goes through restock-read
@@ -54,6 +57,9 @@ export const APP_RPCS = [
   "nominate_monvelo_agent",
   "close_monvelo_nomination",
   "request_monvelo_financing",
+  // B7: Monvelo at checkout, and the request that waits for its queued order
+  "get_monvelo_checkout",
+  "request_monvelo_financing_for_order",
   "cancel_monvelo_financing",
   "list_monvelo_claim_holds",
   "get_monvelo_claim_hold",

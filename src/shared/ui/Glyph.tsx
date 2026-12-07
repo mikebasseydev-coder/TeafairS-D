@@ -28,6 +28,10 @@ const PATHS = {
   back: "M15 6l-6 6 6 6",
   pen: "M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4",
   grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
+  trash: "M4 7h16M10 7V4h4v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5",
+  cart: "M3 4h2.5l2.2 10.5h10.6L20.5 7H6.4M9.5 20a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6zM17 20a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6z",
 } as const;
 
 export type GlyphName = keyof typeof PATHS;

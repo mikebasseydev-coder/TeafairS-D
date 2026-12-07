@@ -487,3 +487,70 @@ export async function setProfile(userId: string, fullName: string, phone: string
     await db.end();
   }
 }
+
+/**
+ * B7: a catalogue territory of its own in the Playwright zone (Abia): an area,
+ * a REGIONAL warehouse with 240 bottles of PureRigin 200ml and 18 of 100ml,
+ * and one covered shop (optionally owned; `assignedBy` records who covered it). Abia is switched on for the app and
+ * TEAFAIR opted in (the decision FK skipped, as pgTAP 012 does). The shop's
+ * phone is test-only and must never reach the screen.
+ */
+export async function catalogueTerritory(
+  label: string,
+  assignedBy: string,
+  ownerId: string | null = null,
+): Promise<{ territoryId: string; areaId: string; shopId: string; shopName: string; phone: string }> {
+  const db = sql();
+  try {
+    return await db.begin(async (tx) => {
+      const tag = randomUUID().slice(0, 8);
+      // workers make the shared zone at once: either unique key may fire, so no target, then read it
+      await tx`insert into public.zones (tenant_id, zone_name, state_code) values (${TEAFAIR_TENANT_ID}, 'Playwright zone', 'AB')
+               on conflict do nothing`;
+      const [zone] = await tx<{ id: string }[]>`
+        select id from public.zones where tenant_id = ${TEAFAIR_TENANT_ID} and state_code = 'AB'`;
+      const [t] = await tx<{ id: string }[]>`
+        insert into public.territories (tenant_id, zone_id, territory_name)
+        values (${TEAFAIR_TENANT_ID}, ${zone.id}, ${"PW catalogue " + tag}) returning id`;
+      const [a] = await tx<{ id: string }[]>`
+        insert into public.areas (tenant_id, territory_id, area_name) values (${TEAFAIR_TENANT_ID}, ${t.id}, ${"PW " + label}) returning id`;
+      await tx`insert into public.operational_states (state_code, app_enabled) values ('AB', true)
+               on conflict (state_code) do update set app_enabled = true`;
+      await tx`set local session_replication_role = replica`;
+      await tx`insert into public.tenant_operational_states (tenant_id, state_code, app_enabled, web_enabled, decision_id)
+               values (${TEAFAIR_TENANT_ID}, 'AB', true, false, ${randomUUID()})
+               on conflict (tenant_id, state_code) do update set app_enabled = true`;
+      await tx`set local session_replication_role = origin`;
+      const [w] = await tx<{ id: string }[]>`
+        insert into public.warehouses (tenant_id, name, kind, territory_id)
+        values (${TEAFAIR_TENANT_ID}, ${"PW regional " + tag}, 'REGIONAL', ${t.id}) returning id`;
+      await tx`insert into public.inventory_batches (tenant_id, warehouse_id, sku_code, batch_number, quantity, expires_at) values
+                 (${TEAFAIR_TENANT_ID}, ${w.id}, 'PURERIGIN-COCONUT-OIL-200ML', ${"PW-" + tag + "-1"}, 240, now() + interval '1 year'),
+                 (${TEAFAIR_TENANT_ID}, ${w.id}, 'PURERIGIN-COCONUT-OIL-100ML', ${"PW-" + tag + "-2"}, 18, now() + interval '1 year')`;
+      const phone = "+23481" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
+      const shopName = "PW Catalogue Shop " + tag;
+      const [shop] = await tx<{ id: string }[]>`
+        insert into public.retail_shops (shop_name, contact_phone, density_category, location, address_text, owner_id)
+        values (${shopName}, ${phone}, 'MARKET_SQUARE', extensions.st_setsrid(extensions.st_makepoint(3.35, 6.6), 4326),
+                '7 Playwright Street, Aba', ${ownerId})
+        returning id`;
+      await tx`insert into public.tenant_shop_coverage (tenant_id, retail_shop_id, territory_id, assigned_by)
+               values (${TEAFAIR_TENANT_ID}, ${shop.id}, ${t.id}, ${assignedBy})`;
+      return { territoryId: t.id, areaId: a.id, shopId: shop.id, shopName, phone };
+    });
+  } finally {
+    await db.end();
+  }
+}
+
+/** B7: the trade orders placed for a shop, with their settlement and total. */
+export async function shopOrders(shopId: string): Promise<{ settlement_method: string | null; total_amount: string; channel: string }[]> {
+  const db = sql();
+  try {
+    return await db`
+      select settlement_method, total_amount::text, channel from public.orders
+       where tenant_id = ${TEAFAIR_TENANT_ID} and retail_shop_id = ${shopId} order by created_at`;
+  } finally {
+    await db.end();
+  }
+}

@@ -14,9 +14,9 @@ import { RestockHomeView } from "./RestockHomeView";
 const RESTOCK_POLL_MS = 60_000;
 
 
-export function RestockHomeScreen({ codes, testID = "tab-restock" }: { codes: ReactElement; testID?: string }) {
+export function RestockHomeScreen({ codes, onBrowse, testID = "tab-restock" }: { codes: ReactElement; onBrowse?: () => void; testID?: string }) {
   const { activeTenantId } = useClaims();
   const active = useLiveRead(activeTenantId ? `restock-active:${activeTenantId}` : null, readActiveOrders);
   const restock = useLiveRead(activeTenantId ? `restock-cached:${activeTenantId}` : null, readRestock, RESTOCK_POLL_MS);
-  return <RestockHomeView active={active} restock={restock} now={useNow()} codes={codes} testID={testID} />;
+  return <RestockHomeView active={active} restock={restock} now={useNow()} codes={codes} onBrowse={onBrowse} testID={testID} />;
 }

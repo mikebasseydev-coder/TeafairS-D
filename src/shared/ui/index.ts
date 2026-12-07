@@ -37,3 +37,4 @@ export { BADGE_FRAME, keyboardOverlap, keyboardTopOf, queueWords } from "./nativ
 export { ThemeChoice, type ThemeChoiceProps } from "./ThemeChoice";
 export { StatusBarBand } from "./StatusBarBand";
 export { PillButton, type PillButtonProps } from "./PillButton";
+export { Stepper, STEPPER_BUTTON, type StepperProps } from "./Stepper";

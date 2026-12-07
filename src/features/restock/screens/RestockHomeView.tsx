@@ -9,7 +9,7 @@ import { ScrollView, View } from "react-native";
 import type { LiveRead } from "@/shared/network/live-read";
 import { OFFLINE, tileState } from "@/shared/network/live-read";
 import type { SemanticTone } from "@/shared/tokens";
-import { Badge, BentoGrid, BentoTile, ScreenHeader, Text, TileCaption, TileListRow } from "@/shared/ui";
+import { Badge, BentoGrid, BentoTile, Button, ScreenHeader, Text, TileCaption, TileListRow } from "@/shared/ui";
 import { count, day, naira, qty, readAgo, updatedAgo } from "@/shared/format";
 import { STAGE_WORDS, type ActiveView, type RestockView, type Stage } from "../services/restock-reply";
 
@@ -29,10 +29,12 @@ export type RestockHomeViewProps = {
   now: number;
   /** Monvelo's delivery-code tile, composed by the route (src/app), placed in this grid. */
   codes: ReactElement;
+  /** B7: opens the trade catalogue, read only (prices and stock; the field agent orders). */
+  onBrowse?: () => void;
   testID?: string;
 };
 
-export function RestockHomeView({ active, restock, now, codes, testID = "restock-home" }: RestockHomeViewProps) {
+export function RestockHomeView({ active, restock, now, codes, onBrowse, testID = "restock-home" }: RestockHomeViewProps) {
   const a = active.view;
   const r = restock.view;
   const shops = a?.shops ?? r?.shops ?? null;
@@ -56,6 +58,9 @@ export function RestockHomeView({ active, restock, now, codes, testID = "restock
         >
           <TileCaption testID="restock-read">{live}</TileCaption>
         </ScreenHeader>
+        {onBrowse ? (
+          <Button label="See today's trade prices" icon="grid" variant="secondary" arrow onPress={onBrowse} testID="restock-browse" />
+        ) : null}
         <BentoGrid testID="restock-bento">
           <BentoTile
             title="On its way"

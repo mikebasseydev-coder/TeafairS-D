@@ -105,6 +105,11 @@ export const SEED = {
   redmiSureachTerritoryId: sid("territory:redmi-sureach"),
   /** Local seed PINs only; each membership has its own (Spec B §9). */
   redmiPins: { teafair: "2580", sureach: "1590" },
+  /** B7: the ASA's and the ZSA's PIN in TEAFAIR, so they can order from the catalogue on a device. */
+  fieldPin: "2580",
+  /** B7: each territory's REGIONAL warehouse, the one place_trade_order fulfils from. */
+  ojoduRegionalId: sid("warehouse:ojodu-regional"),
+  omoleRegionalId: sid("warehouse:omole-regional"),
 } as const;
 
 type SkuSeed = {
@@ -349,6 +354,30 @@ async function main() {
         }
       }
 
+      // B7: a REGIONAL warehouse per territory (trade orders fulfil from it), stocked
+      // with every active product. PureRigin 100ml sits under one carton, so the
+      // catalogue shows "low"; PureRigin is the migration's own rows (20261024120000).
+      for (const r of [
+        { id: SEED.ojoduRegionalId, name: "Ojodu Regional Warehouse", territory: SEED.ojoduTerritoryId, ...SEED.ojoduGps },
+        { id: SEED.omoleRegionalId, name: "Omole Regional Warehouse", territory: SEED.omoleTerritoryId, lat: 6.6352, lng: 3.3561 },
+      ]) {
+        await tx`
+          insert into public.warehouses (id, tenant_id, name, kind, territory_id, location)
+          values (${r.id}, ${T}, ${r.name}, 'REGIONAL', ${r.territory},
+                  extensions.st_setsrid(extensions.st_makepoint(${r.lng}, ${r.lat}), 4326))
+          on conflict (id) do update set territory_id = excluded.territory_id`;
+        const products = await tx<{ sku_code: string }[]>`
+          select sku_code from public.central_products where tenant_id = ${T} and is_active order by sku_code`;
+        for (const p of products) {
+          const qty = p.sku_code === "PURERIGIN-COCONUT-OIL-100ML" ? 18 : p.sku_code === "PURERIGIN-COCONUT-OIL-200ML" ? 240 : 120;
+          await tx`
+            insert into public.inventory_batches (id, tenant_id, warehouse_id, sku_code, batch_number, quantity, expires_at)
+            values (${sid(`batch:${r.id}:${p.sku_code}`)}, ${T}, ${r.id}, ${p.sku_code}, ${`SEED-${p.sku_code}-R1`},
+                    ${qty}, now() + interval '365 days')
+            on conflict (warehouse_id, sku_code, batch_number) do nothing`;
+        }
+      }
+
       // 15 outlets in the Ojodu/Ikeja box; the first 8 are Ojodu's, the rest Omole's
       const kinds = ["Provisions", "Supermarket", "Stores", "Mini Mart", "Wholesale Depot"];
       const density = ["HIGH_DENSITY", "MARKET_SQUARE", "SUBURBAN", "HIGH_DENSITY", "EVENT_CENTER"] as const;
@@ -396,8 +425,72 @@ async function main() {
                                                          area_id = null, reports_to_id = excluded.reports_to_id,
                                                          status = 'ACTIVE'`;
 
+      // B7: trade orders and Monvelo requests are new app work (A6 §18.4), so Lagos is
+      // switched on for the platform and TEAFAIR opts in, citing a seed DISTRIBUTION
+      // decision on a seed contact report (local only; the remote does this through
+      // set_state_operational and set_tenant_operational_state).
+      await tx`
+        insert into public.contact_reports (id, tenant_id, reference, met_at, channel, attendees, summary, filed_by)
+        values (${sid("contact-report:lagos")}, ${T}, 'CR-SEEDLAGS', now() - interval '1 day', 'MEETING',
+                '["seed"]'::jsonb, 'Seed: TEAFAIR distributes in Lagos.', ${ids.manager})
+        on conflict (id) do nothing`;
+      await tx`
+        insert into public.contact_report_decisions (id, tenant_id, report_id, seq, subject, decision_text)
+        values (${sid("decision:lagos")}, ${T}, ${sid("contact-report:lagos")}, 1, 'DISTRIBUTION',
+                'Seed: TEAFAIR trades in the app in Lagos.')
+        on conflict (id) do nothing`;
+      await tx`
+        insert into public.operational_states (state_code, app_enabled) values ('LA', true)
+        on conflict (state_code) do update set app_enabled = true`;
+      await tx`
+        insert into public.tenant_operational_states (tenant_id, state_code, app_enabled, decision_id)
+        values (${T}, 'LA', true, ${sid("decision:lagos")})
+        on conflict (tenant_id, state_code) do update set app_enabled = true`;
+
+      // B7: the ASA and the ZSA order from the catalogue on a device; each gets a TEAFAIR PIN
+      await tx`
+        update public.tenant_users
+           set pin_hash = extensions.crypt(${SEED.fieldPin}, extensions.gen_salt('bf', 10)),
+               pin_failed_attempts = 0, pin_locked_until = null, pin_pass_at = null
+         where id in (${sid("tu:asa")}, ${sid("tu:zsa")})`;
+
       // the shop owner owns the first Ojodu outlet (the owner reads it under retail_shops_select_network)
       await tx`update public.retail_shops set owner_id = ${ids.shopOwner} where id = ${SEED.ownedShopId}`;
+
+      // B7: that outlet is ready for Monvelo at checkout (local only). The owner
+      // consented (a consumed challenge; the seed draws no code), every day is a
+      // supply day in Ojodu Central, Purerigin has approved terms citing a seed
+      // BRAND_TERMS decision, and TEAFAIR opens each brand at ₦200,000 (on the
+      // remote these come from start_monvelo_consent, set_monvelo_supply_day,
+      // approve_monvelo_brand_terms and set_monvelo_tenant_settings).
+      await tx`update public.monvelo_tenant_settings set opening_limit = 200000 where tenant_id = ${T}`;
+      await tx`
+        insert into public.monvelo_consent_challenges (id, tenant_id, shop_id, area_id, code_hash, expires_at, consumed_at, issued_by)
+        values (${sid("consent:owned-shop")}, ${T}, ${SEED.ownedShopId}, ${SEED.ojoduAreaId}, 'seed-no-code',
+                now() - interval '1 day', now() - interval '1 day', ${ids.asa})
+        on conflict (id) do nothing`;
+      await tx`
+        insert into public.monvelo_shop_enrolments (tenant_id, shop_id, area_id, recruited_by, consent_at, consent_version, consent_challenge_id)
+        values (${T}, ${SEED.ownedShopId}, ${SEED.ojoduAreaId}, ${ids.asa}, now() - interval '1 day', 'MV-SHARE-2026-10',
+                ${sid("consent:owned-shop")})
+        on conflict do nothing`;
+      for (let day = 1; day <= 7; day++) {
+        await tx`
+          insert into public.monvelo_supply_days (tenant_id, area_id, day_of_week, set_by)
+          values (${T}, ${SEED.ojoduAreaId}, ${day}, ${ids.asa})
+          on conflict do nothing`;
+      }
+      await tx`
+        insert into public.contact_report_decisions (id, tenant_id, report_id, seq, subject, decision_text)
+        values (${sid("decision:purerigin-terms")}, ${T}, ${sid("contact-report:lagos")}, 2, 'BRAND_TERMS',
+                'Seed: Purerigin is financed through Monvelo at a 3% rebate, 30 days interest-free.')
+        on conflict (id) do nothing`;
+      await tx`
+        insert into public.monvelo_brand_terms (id, tenant_id, brand, rebate_bps, valid_from, status,
+                                                proposed_by, approved_by, approved_at, approval_decision_id)
+        values (${sid("terms:purerigin")}, ${T}, 'Purerigin', 300, current_date - 1, 'APPROVED',
+                ${ids.manager}, ${ids.manager}, now(), ${sid("decision:purerigin-terms")})
+        on conflict (id) do nothing`;
 
       // an ACTIVE POS agent the ASA recruited and the operator approved (stands in for
       // monvelo-agent-register + approve_monvelo_agent), with the fintech agent as its staff.
@@ -521,6 +614,7 @@ async function main() {
     console.log("Monvelo: TEAFAIR opted in; ASA, ZSA, operator, shop owner, 1 ACTIVE POS agent with 1 staff member");
     console.log("second tenant LAGOSFMCG: 1 zone, 1 territory, 1 area, 1 depot, 2 SKUs, a TM and an ASA, Monvelo off");
     console.log("device persona redmi-tm@rtm.local: TM in TEAFAIR (primary, PIN 2580) and SUREACH (PIN 1590)");
+    console.log(`catalogue (B7): asa@rtm.local and zsa@rtm.local order from TEAFAIR (PIN ${SEED.fieldPin}); regional warehouses in Ojodu and Omole; the owner's outlet is Monvelo-ready for Purerigin`);
     console.log("vault gateway_secret: set");
   } finally {
     await sql.end();

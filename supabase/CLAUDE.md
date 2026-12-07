@@ -35,7 +35,7 @@ the authority; this file is the working summary.
 | A8. Monvelo cover (GIT, stock cover, loss claims, declarations, insurer webhook, onboarding terms) | done (merged into local main) |
 | Admin provisioning and batch loads (`provision_tenant`, `upsert_tenant_skus`, `post_opening_stock`) | done (local) |
 | Monvelo (A6) §23: field scope and dashboard, TM oversight, partner codes and kinds, 200 m radius, pairing, 15:00 cutoff for next-day supply, owner codes by email | done (local) |
-| 4. Client offline queue | Spec B slice B5 built locally (2026-12-04): the queue in `src/shared/network/queue/`, team chat; tenant-scoped chat reads (migration `20261207120000`, pgTAP 091); B5b: Deliveries and funding reads (migration `20261208120000`, pgTAP 092) and tenant-scoped realtime; B6: the manager account and the Action Inbox (migration `20261209120000`, pgTAP 093) |
+| 4. Client offline queue | Spec B slice B5 built locally (2026-12-04): the queue in `src/shared/network/queue/`, team chat; tenant-scoped chat reads (migration `20261207120000`, pgTAP 091); B5b: Deliveries and funding reads (migration `20261208120000`, pgTAP 092) and tenant-scoped realtime; B6: the manager account and the Action Inbox (migration `20261209120000`, pgTAP 093); B7: the trade catalogue and field checkout (migration `20261210120000`, pgTAP 094) |
 
 Linked to remote project `vwmjyfjdwrohfizljxrq`. Per the 2026-10-15 push
 (GitHub `main` at `42dd15b`), the remote has the 29 migrations up to
@@ -716,6 +716,47 @@ only. Two STABLE SECURITY DEFINER reads, `authenticated`:
   otherwise, tenant staff included): that agent's live CLAIMED financings
   (reference, brand, principal, supply date, expiry, `fundable`). Never the
   shop. Funding stays `monvelo-fund`, a fresh key per attempt.
+
+### Trade catalogue and field checkout (B7, 2026-12-07)
+
+Migration `20261210120000_trade_catalogue_b7`, pgTAP 094, local only. Rulings
+(user, 2026-12-06): only ZSA and ASA order; shop owners and POS agents read
+the shelf; PureRigin keeps the 2026-10-24 quarter cartons (200ml ₦4,000 a
+bottle, pack of 3, carton of 12; 100ml ₦2,500, pack of 6, carton of 24);
+Monvelo at checkout is the order first, then a dependent request.
+
+- `central_products.size_label` (1–16 characters, trimmed) and `image_key`
+  (`^[a-z0-9][a-z0-9-]{0,62}$`, a bundled `assets/products/<key>.webp`); set
+  for the two PureRigin rows.
+- `orders.settlement_method`: CASH_ON_DELIVERY, TRANSFER_ON_DELIVERY or
+  MONVELO, nullable (older and web orders).
+- `place_trade_order(key, shop, lines, territory default null, settlement
+  default 'CASH_ON_DELIVERY')` replaces the four-argument form. The
+  settlement is part of the request hash (a replay with another is TF002).
+  Whole packs, stock and the midnight sweep are unchanged: a cash order still
+  PENDING at Lagos midnight is cancelled (A6 §18.1).
+- `get_trade_catalogue(p_shop_id default null)`: ZSA, ASA, TM, shop owner,
+  POS agent. The territory is the caller's (ASA, TM), the shop's coverage
+  territory in the ZSA's zone (else 42501), or the coverage territory of a
+  shop the owner owns. Stock from that territory's REGIONAL warehouse:
+  `unknown`, `out`, `low` (under one carton) or `in_stock`. `can_order` only
+  for ZSA and ASA. Wholesale prices only; no phone, no supplier.
+- `get_field_order_shops()`: ZSA (zone) and ASA (territory), through
+  coverage, at most 300: id, name, address, territory. Never a phone.
+- `get_monvelo_checkout(p_shop_id)`: ZSA and ASA. Mirrors the gates of
+  `request_monvelo_financing` in order (tenant setting, the raiser's PAR30,
+  enrolment, beat, state, verified email, the 15:00 cutoff, the next supply
+  day, freeze), then per active brand: terms, cure, limit, exposure, room.
+  Read-only; the request still decides.
+- `request_monvelo_financing_for_order(key, p_order_key)`: ZSA, ASA, TM. The
+  order is the caller's COMPLETED `place_trade_order` with that idempotency
+  key in the active tenant, else P0001; then `request_monvelo_financing`.
+  The app queues it with `dependsOn` the order's key, so it waits offline.
+- The RTM functions read no `monvelo_*` table (pgTAP 094 checks the bodies).
+- Seed: a REGIONAL warehouse per territory, Lagos switched on (contact report
+  `CR-SEEDLAGS`), field PINs 2580, and the owned shop Monvelo-ready
+  (enrolled, supply days every day, Purerigin terms at 300 bps, a ₦200,000
+  opening limit).
 
 ### Manager account and Action Inbox (B6, 2026-12-05)
 

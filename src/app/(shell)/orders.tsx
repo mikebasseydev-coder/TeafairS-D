@@ -1,5 +1,16 @@
+// The Orders tab. B7 (2026-12-06): a field rep (ZSA, ASA) orders from the
+// trade catalogue here and reviews the cart at /cart; every other role with
+// this tab (the DSA) keeps the shell's placeholder until Spec C.
+import { useRouter } from "expo-router";
+import { useActiveRole } from "@/features/auth";
+import { CatalogueScreen, ORDERING_ROLES } from "@/features/catalogue";
 import { ShellTabScreen } from "@/features/shell";
 
 export default function OrdersTab() {
+  const router = useRouter();
+  const role = useActiveRole();
+  if (role && (ORDERING_ROLES as readonly string[]).includes(role)) {
+    return <CatalogueScreen onReview={() => router.push("/cart")} testID="tab-orders" />;
+  }
   return <ShellTabScreen tab="orders" />;
 }
