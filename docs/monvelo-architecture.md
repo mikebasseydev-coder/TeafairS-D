@@ -133,7 +133,7 @@ The Custom Access Token Hook writes `app_metadata` claims, which the API tests a
 | **TM** | `rep1@rtm.local`, `rep2@rtm.local` | `tenant_users` TM of a territory | TEAFAIR / `TM` | Sets supply days, raises and approves financing; cannot register agents |
 | **ZSM** | `manager@rtm.local` | `tenant_users` ZSM; `zones.zsm_id` of the zone | TEAFAIR / `ZSM` | Settings and brand terms (with CSM), hold decisions only as fallback; cannot register agents |
 | **Monvelo operator** | `monvelo-ops@rtm.local` | `profiles.platform_role = MONVELO_OPERATOR`, no tenant | `platform_role` only | Approves agents and account changes, sets caps, adds members, runs insurance |
-| **Shop owner** | `shop-owner@rtm.local` | `retail_shops.owner_id` of the first Ojodu outlet, no tenant | none | Receives consent, delivery and repayment codes; withdraws consent; rejects repayments |
+| **Shop owner** | `shop-owner@rtm.local` | `retail_shops.owner_id` of the first Ojodu outlet; ACTIVE `RETAIL_SHOP_OWNER` of TEAFAIR (PIN 2580) | TEAFAIR / `RETAIL_SHOP_OWNER` | Receives consent, delivery and repayment codes; withdraws consent; rejects repayments |
 | **Fintech agent** | `pos-agent@rtm.local` | `ACTIVE` member of the seeded `ACTIVE` POS agent `MP-SEED-OJODU-0001` (recruited by the ASA) | none | Pledges, claims, funds, records repayments, reads its exposure |
 | **LAGOSFMCG TM** | `lagos-tm@rtm.local` | `tenant_users` TM of LAGOSFMCG's territory | LAGOSFMCG / `TM` | Tenant not opted in |
 | **LAGOSFMCG ASA** | `lagos-asa@rtm.local` | `tenant_users` ASA of LAGOSFMCG's Allen area | LAGOSFMCG / `ASA` | Right role, tenant not opted in: refused with 42501 |

@@ -12,7 +12,8 @@
 //   (reports to rep1), the zone's ZSA zsa@rtm.local (reports to the ZSM), an
 //   ACTIVE POS agent the ASA recruited with its staff pos-agent@rtm.local (the
 //   Monvelo "fintech agent"), the platform operator monvelo-ops@rtm.local, and
-//   the owner of the first Ojodu outlet, shop-owner@rtm.local.
+//   the owner of the first Ojodu outlet, shop-owner@rtm.local (an ACTIVE
+//   RETAIL_SHOP_OWNER of TEAFAIR, PIN 2580, so the owner lands on Restock).
 // Plus a second tenant, LAGOSFMCG, with its own zone, territory, depot and
 // SKUs, not opted in to Monvelo, whose only members are a TM
 // (lagos-tm@rtm.local) and an ASA under them (lagos-asa@rtm.local), so the
@@ -73,7 +74,7 @@ export const SEED = {
     monveloOps: { email: "monvelo-ops@rtm.local", phone: "2348000000905", name: "Chidi Obi" },
     /** Monvelo street agent (A6 §3): ZSA of the zone, reports to the ZSM. */
     zsa: { email: "zsa@rtm.local", phone: "2348000000906", name: "Emeka Nnadi" },
-    /** The owner of the first Ojodu outlet (retail_shops.owner_id); no tenant membership. */
+    /** The owner of the first Ojodu outlet (retail_shops.owner_id); RETAIL_SHOP_OWNER in TEAFAIR (PIN 2580). */
     shopOwner: { email: "shop-owner@rtm.local", phone: "2348000000907", name: "Funke Akande" },
     /**
      * Monvelo "fintech agent": staff (monvelo_agent_members) of the seeded ACTIVE POS
@@ -456,6 +457,18 @@ async function main() {
 
       // the shop owner owns the first Ojodu outlet (the owner reads it under retail_shops_select_network)
       await tx`update public.retail_shops set owner_id = ${ids.shopOwner} where id = ${SEED.ownedShopId}`;
+      // ...and is an ACTIVE RETAIL_SHOP_OWNER of TEAFAIR (primary, PIN 2580), so the
+      // universal email sign-in lands on Restock: the buyer reads (B4d) and the
+      // catalogue (B7) assert that role live, and the owner's Monvelo RPCs
+      // (withdraw consent, reject a repayment) need it too. No territory: the
+      // catalogue takes the territory from the owned outlet's coverage.
+      await tx`
+        insert into public.tenant_users (id, tenant_id, profile_id, role, is_primary, status, pin_hash)
+        values (${sid("tu:shop-owner")}, ${T}, ${ids.shopOwner}, 'RETAIL_SHOP_OWNER', true, 'ACTIVE',
+                extensions.crypt(${SEED.fieldPin}, extensions.gen_salt('bf', 10)))
+        on conflict (tenant_id, profile_id) do update
+          set role = 'RETAIL_SHOP_OWNER', status = 'ACTIVE', is_primary = true,
+              pin_hash = excluded.pin_hash, pin_failed_attempts = 0, pin_locked_until = null, pin_pass_at = null`;
 
       // B7: that outlet is ready for Monvelo at checkout (local only). The owner
       // consented (a consumed challenge; the seed draws no code), every day is a
@@ -614,6 +627,7 @@ async function main() {
     console.log("Monvelo: TEAFAIR opted in; ASA, ZSA, operator, shop owner, 1 ACTIVE POS agent with 1 staff member");
     console.log("second tenant LAGOSFMCG: 1 zone, 1 territory, 1 area, 1 depot, 2 SKUs, a TM and an ASA, Monvelo off");
     console.log("device persona redmi-tm@rtm.local: TM in TEAFAIR (primary, PIN 2580) and SUREACH (PIN 1590)");
+    console.log(`shop owner shop-owner@rtm.local: RETAIL_SHOP_OWNER in TEAFAIR (PIN ${SEED.fieldPin}), lands on Restock`);
     console.log(`catalogue (B7): asa@rtm.local and zsa@rtm.local order from TEAFAIR (PIN ${SEED.fieldPin}); regional warehouses in Ojodu and Omole; the owner's outlet is Monvelo-ready for Purerigin`);
     console.log("vault gateway_secret: set");
   } finally {

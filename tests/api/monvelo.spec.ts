@@ -136,7 +136,7 @@ let zsa: Session;          // ZSA of the zone, TEAFAIR
 let rep1: Session;         // TM of Ojodu-Berger
 let manager: Session;      // ZSM of the zone
 let ops: Session;          // MONVELO_OPERATOR, no tenant
-let shopOwner: Session;    // owner of the first Ojodu outlet, no tenant
+let shopOwner: Session;    // owner of the first Ojodu outlet, RETAIL_SHOP_OWNER of TEAFAIR
 let fintechAgent: Session; // staff of the seeded ACTIVE POS agent, no tenant
 let lagosTm: Session;      // TM, LAGOSFMCG (not opted in)
 let lagosAsa: Session;     // ASA, LAGOSFMCG (not opted in)
@@ -218,9 +218,10 @@ test.describe("Monvelo personas: claims and live membership", () => {
     expect(app.tenant_ids ?? []).toEqual([]);
   });
 
-  test("the shop owner has no tenant or platform role and reads their own outlet", async ({ request }) => {
+  test("the shop owner is a RETAIL_SHOP_OWNER of TEAFAIR only, with no platform role, and reads their own outlet", async ({ request }) => {
     const app = shopOwner.claims.app_metadata;
-    expect(app.tenant_ids ?? []).toEqual([]);
+    expect(app).toMatchObject({ active_tenant_id: SEED.teafairTenantId, tenant_role: "RETAIL_SHOP_OWNER" });
+    expect(app.tenant_ids).toEqual([SEED.teafairTenantId]);
     expect(app.platform_role ?? null).toBeNull();
     expect(await rows(request, shopOwner, `retail_shops?owner_id=eq.${shopOwner.userId}&select=id,owner_id`))
       .toEqual([{ id: SEED.ownedShopId, owner_id: shopOwner.userId }]);
@@ -275,10 +276,13 @@ test.describe("Monvelo personas: claims and live membership", () => {
     }
   });
 
-  test("ACTIVE agents are visible to field agents of opted-in tenants only", async ({ request }) => {
+  test("an agent is visible to its recruiter and Monvelo staff, not to other field agents out of scope", async ({ request }) => {
+    // A6 §23: a field agent reads the partners it recruited, plus those paired or
+    // pledged in its own areas; no longer every ACTIVE agent. The ASA recruited the
+    // seeded agent; the ZSA's zone has no pairing or pledge with it yet.
     const q = `monvelo_agents?id=eq.${SEED.monveloAgentId}&select=id`;
-    for (const s of [asa, zsa, ops]) expect(await rows(request, s, q)).toHaveLength(1);
-    for (const s of [rep1, manager, shopOwner, lagosTm, lagosAsa]) expect(await rows(request, s, q)).toHaveLength(0);
+    for (const s of [asa, ops]) expect(await rows(request, s, q)).toHaveLength(1);
+    for (const s of [zsa, rep1, manager, shopOwner, lagosTm, lagosAsa]) expect(await rows(request, s, q)).toHaveLength(0);
   });
 });
 
@@ -311,7 +315,7 @@ test.describe("monvelo-agent-register: refused callers cost no Paystack call", (
     ["the territory's TM", () => rep1, "a TM is not a street agent"],
     ["the zone's ZSM", () => manager, "a ZSM oversees, it does not recruit"],
     ["the Monvelo operator", () => ops, "platform staff hold no tenant role"],
-    ["the shop owner", () => shopOwner, "no tenant membership"],
+    ["the shop owner", () => shopOwner, "a shop owner does not recruit"],
     ["the fintech agent", () => fintechAgent, "a POS agent's staff do not recruit"],
     ["LAGOSFMCG's TM", () => lagosTm, "wrong role, and a tenant not opted in"],
     ["LAGOSFMCG's ASA", () => lagosAsa, "the right role in a tenant not opted in"],
@@ -509,9 +513,11 @@ test.describe("monvelo-agent-register: registration by the ASA, audit and idempo
     expect(await res.text()).not.toContain(accountNumber);
   });
 
-  test("a PENDING agent is invisible to the tenant and to field agents", async ({ request }) => {
+  test("a PENDING agent is visible to its recruiter only, never to the tenant or other field agents", async ({ request }) => {
     await ensureRegistered(request);
-    for (const s of [asa, zsa, rep1, manager, fintechAgent, lagosAsa]) {
+    // A6 §23: a field agent reads its own recruits at any status (recruited_by)
+    expect(await rows(request, asa, `monvelo_agents?id=eq.${agentId}&select=id`)).toHaveLength(1);
+    for (const s of [zsa, rep1, manager, fintechAgent, shopOwner, lagosAsa]) {
       expect(await rows(request, s, `monvelo_agents?id=eq.${agentId}&select=id`)).toHaveLength(0);
     }
   });
