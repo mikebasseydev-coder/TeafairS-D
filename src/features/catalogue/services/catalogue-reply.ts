@@ -5,10 +5,14 @@
 // a phone or an owner: the shop list is name and address only.
 import { z } from "zod";
 
-/** Who orders from the catalogue (user ruling 2026-12-06): field reps only. */
-export const ORDERING_ROLES = ["ZSA", "ASA"] as const;
-/** Who reads it without ordering: shop owners, and a POS agent who owns a shop (B4d). */
-export const READING_ROLES = ["RETAIL_SHOP_OWNER", "POS_AGENT"] as const;
+/**
+ * Who orders from the catalogue: field reps (ZSA, ASA) for the shops on their
+ * beat, and, since the user's ruling of 2026-12-08, a shop owner for their own
+ * shop (the server names the accountable field agent).
+ */
+export const ORDERING_ROLES = ["ZSA", "ASA", "RETAIL_SHOP_OWNER"] as const;
+/** Who reads it without ordering: a POS agent who owns a shop (B4d). */
+export const READING_ROLES = ["POS_AGENT"] as const;
 
 const money = z.union([z.string(), z.number()]).transform((v) => Number(v)).pipe(z.number().nonnegative().finite());
 const units = z.union([z.string(), z.number()]).transform((v) => Number(v)).pipe(z.number().int().positive());

@@ -27,3 +27,23 @@ export function keyboardTopOf(e: { endCoordinates: { screenY: number; height: nu
   const { screenY, height } = e.endCoordinates;
   return screenY > 0 ? screenY : screenHeight - height;
 }
+
+/**
+ * How far to scroll so a focused field whose bottom edge is at `inputBottom`
+ * (window coordinates) sits `margin` dp above a keyboard whose top is at
+ * `keyboardTop`. Zero when it is already clear, or the keyboard is closed
+ * (B7 cart, Redmi 14C, 2026-12-08).
+ */
+export function revealDelta(inputBottom: number, keyboardTop: number | null, margin = 24): number {
+  if (keyboardTop === null || inputBottom <= 0) return 0;
+  return Math.max(0, Math.round(inputBottom + margin - keyboardTop));
+}
+
+/**
+ * The tallest a sheet's list may be so the sheet's title and search field stay
+ * on screen above the keyboard: the window less the keyboard, the top inset
+ * and the sheet's own chrome, never above `max` nor below `min`.
+ */
+export function sheetListHeight(windowHeight: number, keyboardOverlapDp: number, topInset: number, chrome = 200, max = 360, min = 96): number {
+  return Math.max(min, Math.min(max, Math.round(windowHeight - keyboardOverlapDp - topInset - chrome)));
+}

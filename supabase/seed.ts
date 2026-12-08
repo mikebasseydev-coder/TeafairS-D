@@ -628,7 +628,7 @@ async function main() {
     console.log("second tenant LAGOSFMCG: 1 zone, 1 territory, 1 area, 1 depot, 2 SKUs, a TM and an ASA, Monvelo off");
     console.log("device persona redmi-tm@rtm.local: TM in TEAFAIR (primary, PIN 2580) and SUREACH (PIN 1590)");
     console.log(`shop owner shop-owner@rtm.local: RETAIL_SHOP_OWNER in TEAFAIR (PIN ${SEED.fieldPin}), lands on Restock`);
-    console.log(`catalogue (B7): asa@rtm.local and zsa@rtm.local order from TEAFAIR (PIN ${SEED.fieldPin}); regional warehouses in Ojodu and Omole; the owner's outlet is Monvelo-ready for Purerigin`);
+    console.log(`catalogue (B7): asa@rtm.local, zsa@rtm.local and shop-owner@rtm.local order from TEAFAIR (PIN ${SEED.fieldPin}); regional warehouses in Ojodu and Omole; the owner's outlet is Monvelo-ready for Purerigin`);
     console.log("vault gateway_secret: set");
   } finally {
     await sql.end();

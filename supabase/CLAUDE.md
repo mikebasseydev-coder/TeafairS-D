@@ -35,7 +35,7 @@ the authority; this file is the working summary.
 | A8. Monvelo cover (GIT, stock cover, loss claims, declarations, insurer webhook, onboarding terms) | done (merged into local main) |
 | Admin provisioning and batch loads (`provision_tenant`, `upsert_tenant_skus`, `post_opening_stock`) | done (local) |
 | Monvelo (A6) §23: field scope and dashboard, TM oversight, partner codes and kinds, 200 m radius, pairing, 15:00 cutoff for next-day supply, owner codes by email | done (local) |
-| 4. Client offline queue | Spec B slice B5 built locally (2026-12-04): the queue in `src/shared/network/queue/`, team chat; tenant-scoped chat reads (migration `20261207120000`, pgTAP 091); B5b: Deliveries and funding reads (migration `20261208120000`, pgTAP 092) and tenant-scoped realtime; B6: the manager account and the Action Inbox (migration `20261209120000`, pgTAP 093); B7: the trade catalogue and field checkout (migration `20261210120000`, pgTAP 094) |
+| 4. Client offline queue | Spec B slice B5 built locally (2026-12-04): the queue in `src/shared/network/queue/`, team chat; tenant-scoped chat reads (migration `20261207120000`, pgTAP 091); B5b: Deliveries and funding reads (migration `20261208120000`, pgTAP 092) and tenant-scoped realtime; B6: the manager account and the Action Inbox (migration `20261209120000`, pgTAP 093); B7: the trade catalogue and field checkout (migration `20261210120000`, pgTAP 094); its 2026-12-08 amendment, owner orders and Monvelo on demand (migration `20261211120000`, pgTAP 095) |
 
 Linked to remote project `vwmjyfjdwrohfizljxrq`. Per the 2026-10-15 push
 (GitHub `main` at `42dd15b`), the remote has the 29 migrations up to
@@ -757,6 +757,41 @@ Monvelo at checkout is the order first, then a dependent request.
   `CR-SEEDLAGS`), field PINs 2580, and the owned shop Monvelo-ready
   (enrolled, supply days every day, Purerigin terms at 300 bps, a ₦200,000
   opening limit).
+
+### Owner orders and Monvelo on demand (B7 amendment, 2026-12-08)
+
+Migration `20261211120000_owner_orders_monvelo_on_demand`, pgTAP 095, local
+only. User rulings (2026-12-08): the shop owner orders for their own shop;
+Monvelo is open to every shop, onboarded on demand at checkout; only brand
+owners sign contracts.
+
+- `orders.placed_by` (profiles, nullable): who submitted the order when it
+  is not the accountable agent (a shop owner).
+- `place_trade_order` admits RETAIL_SHOP_OWNER for a shop they own and that
+  has coverage (else 42501), in its own territory. The accountable agent
+  (`agent_id`, `teafair_agent_id`) is the ACTIVE ASA of the shop's Monvelo
+  area (`monvelo_shop_area_asa`, internal), else the territory's ACTIVE TM,
+  else P0001. This is the one RTM function that names a `monvelo_` helper;
+  pgTAP 045 and 094 allow exactly that name.
+- `get_trade_catalogue`: `can_order` also for an owner whose shop has a
+  territory. `get_field_order_shops`: an owner gets only their own shops.
+- `get_monvelo_checkout(p_shop_id, p_area_id default null)` replaces the
+  one-argument form: ZSA, ASA and the shop's owner. An unenrolled or
+  WITHDRAWN shop is no longer refused; the reply's `onboarding` gives the
+  mode (`OWNER_CONSENT` for the owner, `OWNER_CODE` for a field rep), the
+  consent version and the areas of the shop's coverage territory the caller
+  may use (an ASA its own, a ZSA its zone's). SUSPENDED and a shop without
+  an owner account still refuse.
+- `consent_monvelo_for_my_shop(key, shop, area, version)`: the owner's own
+  MV-SHARE-2026-10 consent in the app; the tenant must have Monvelo on; the
+  area must be in the shop's territory; writes a consumed challenge
+  (`IN-APP-OWNER-CONSENT`), the enrolment (`recruited_by` the owner) and the
+  shop code; idempotent on an ACTIVE enrolment. A field rep still enrols
+  through `monvelo-shop-consent` with the owner's emailed code.
+- `request_monvelo_financing` and `..._for_order` admit the owner for an
+  order they placed on a shop they own; the owner is the raiser (their own
+  PAR30, the TM above the limit). `start_monvelo_funding` takes the
+  payment's `teafair_agent_id` from the order, not the raiser.
 
 ### Manager account and Action Inbox (B6, 2026-12-05)
 

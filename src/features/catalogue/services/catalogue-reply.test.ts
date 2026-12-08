@@ -1,4 +1,4 @@
-import { parseCatalogue, parseShops } from "./catalogue-reply";
+import { ORDERING_ROLES, parseCatalogue, parseShops, READING_ROLES } from "./catalogue-reply";
 
 const item = {
   sku_code: "PURERIGIN-COCONUT-OIL-200ML",
@@ -44,5 +44,12 @@ describe("catalogue reply (B7)", () => {
     expect(shops).toHaveLength(1);
     expect(Object.keys(shops[0]).sort()).toEqual(["address", "id", "name", "territory", "territory_id"]);
     expect(JSON.stringify(shops)).not.toContain("2348012345678");
+  });
+});
+
+describe("who orders (user ruling 2026-12-08)", () => {
+  it("field reps and the shop owner order; a POS agent who owns a shop only reads", () => {
+    expect([...ORDERING_ROLES]).toEqual(["ZSA", "ASA", "RETAIL_SHOP_OWNER"]);
+    expect([...READING_ROLES]).toEqual(["POS_AGENT"]);
   });
 });

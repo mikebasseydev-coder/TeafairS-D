@@ -543,6 +543,17 @@ export async function catalogueTerritory(
   }
 }
 
+/** Who answers for a shop's orders and who placed them (B7 owner orders, 2026-12-08). */
+export async function shopOrderAgents(shopId: string): Promise<{ teafair_agent_id: string; placed_by: string | null }[]> {
+  const db = sql();
+  try {
+    return await db<{ teafair_agent_id: string; placed_by: string | null }[]>`
+      select teafair_agent_id, placed_by from public.orders where retail_shop_id = ${shopId} order by created_at`;
+  } finally {
+    await db.end();
+  }
+}
+
 /** B7: the trade orders placed for a shop, with their settlement and total. */
 export async function shopOrders(shopId: string): Promise<{ settlement_method: string | null; total_amount: string; channel: string }[]> {
   const db = sql();

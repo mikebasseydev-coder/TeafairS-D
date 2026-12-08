@@ -1,4 +1,5 @@
-// The field rep's cart review (B7), opened from the catalogue's cart bar.
+// The cart review (B7), opened from the catalogue's cart bar: a field rep's,
+// or a shop owner's for their own shop (2026-12-08).
 // Monvelo's panel and its queued request are composed here, because the
 // catalogue feature never imports Monvelo (A6 §15): the panel reads the
 // shop's eligibility live, and once the order is queued the request is queued
@@ -18,7 +19,7 @@ export default function CartRoute() {
   if (ready && !(role && (ORDERING_ROLES as readonly string[]).includes(role))) return <Redirect href="/" />;
   return (
     <CartScreen
-      onBack={() => (router.canGoBack() ? router.back() : router.replace("/orders"))}
+      onBack={() => (router.canGoBack() ? router.back() : router.replace(role === "RETAIL_SHOP_OWNER" ? "/restock" : "/orders"))}
       monveloPanel={(a) => <MonveloCheckoutPanel shopId={a.shopId} amounts={a.amounts} chosen={a.chosen} onState={a.onState} />}
       afterQueued={(orderKey, settlement, shopName) => {
         if (settlement !== "MONVELO") return false;

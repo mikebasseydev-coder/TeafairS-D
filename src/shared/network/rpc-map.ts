@@ -60,6 +60,8 @@ export const APP_RPCS = [
   // B7: Monvelo at checkout, and the request that waits for its queued order
   "get_monvelo_checkout",
   "request_monvelo_financing_for_order",
+  // Monvelo onboarding on demand: the owner's own consent (2026-12-08)
+  "consent_monvelo_for_my_shop",
   "cancel_monvelo_financing",
   "list_monvelo_claim_holds",
   "get_monvelo_claim_hold",

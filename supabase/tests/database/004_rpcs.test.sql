@@ -105,7 +105,7 @@ select is(
       and p.oid <> 'public.get_my_inbox(integer)'::regprocedure
       and p.oid <> 'public.get_trade_catalogue(uuid)'::regprocedure
       and p.oid <> 'public.get_field_order_shops()'::regprocedure
-      and p.oid <> 'public.get_monvelo_checkout(uuid)'::regprocedure
+      and p.oid <> 'public.get_monvelo_checkout(uuid, uuid)'::regprocedure
       and (p.proargnames[1] is distinct from 'p_idempotency_key'
            or p.proargtypes[0] <> 'uuid'::regtype)),
   0, 'every app-callable RPC takes p_idempotency_key uuid first');

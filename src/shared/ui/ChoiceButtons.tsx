@@ -135,7 +135,7 @@ export function ChoiceButtons<K extends string>({ options, value, onChange, labe
               {o.label}
             </Text>
             {o.sublabel ? (
-              <Text variant="caption" color={on ? onText : "muted"} numberOfLines={1}>
+              <Text variant="caption" color={on ? onText : "muted"} numberOfLines={row ? 1 : 3}>
                 {o.sublabel}
               </Text>
             ) : null}

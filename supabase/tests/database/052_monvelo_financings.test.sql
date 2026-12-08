@@ -319,7 +319,7 @@ select pg_temp.act_as(pg_temp.u(4), pg_temp.t1());
 select throws_ok($$select public.request_monvelo_financing(pg_temp.k(125), pg_temp.o('O1'))$$,
   'P0001', 'this order already has a Monvelo financing', 'a second request for the same order');
 select throws_ok($$select public.request_monvelo_financing(pg_temp.k(126), pg_temp.o('O4'))$$,
-  'P0001', 'the shop is not enrolled in Monvelo', 'a withdrawn enrolment');
+  'P0001', 'the shop owner has not consented to Monvelo yet', 'a withdrawn enrolment');
 select throws_ok($$select public.request_monvelo_financing(pg_temp.k(127), pg_temp.o('O6'))$$,
   'P0001', 'the shop owner has no verified email', 'an owner with no verified email (A6 §23.6)');
 select pg_temp.act_as(pg_temp.u(5), pg_temp.t1());

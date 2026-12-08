@@ -6,7 +6,7 @@
 import { memo, useCallback, type ReactElement } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { naira } from "@/shared/format";
-import { Banner, Button, ChoiceButtons, EmptyState, IconDisc, ScreenHeader, Stepper, Text, useTheme, Glyph, type ChoiceOption } from "@/shared/ui";
+import { Banner, Button, ChoiceButtons, EmptyState, IconDisc, KeyboardAwareScroll, ScreenHeader, Stepper, Text, useTheme, Glyph, type ChoiceOption } from "@/shared/ui";
 import { ProductThumb, unitLabel } from "../components/ProductCard";
 import { ShopRow } from "../components/ShopPicker";
 import type { OrderShop, Product } from "../services/catalogue-reply";
@@ -16,7 +16,8 @@ import { SETTLEMENTS, SETTLEMENT_WORDS, type Settlement } from "../services/cata
 const CONTENT_MAX = 720;
 
 /** What the route's Monvelo panel found for the chosen shop. */
-export type MonveloChoice = { state: "unknown" | "checking" | "available" | "unavailable"; reason?: string | null };
+/** onboard: the shop can use Monvelo once its owner consents, in the panel (2026-12-08). */
+export type MonveloChoice = { state: "unknown" | "checking" | "available" | "unavailable" | "onboard"; reason?: string | null };
 
 export type CartViewProps = {
   summary: CartSummary;
@@ -103,12 +104,14 @@ export function settlementOptions(monvelo: MonveloChoice): ChoiceOption<Settleme
     const sub =
       monvelo.state === "available"
         ? SETTLEMENT_WORDS.MONVELO.sub
+        : monvelo.state === "onboard"
+          ? "The shop's consent first, below"
         : monvelo.state === "checking"
           ? "Checking the shop…"
           : monvelo.state === "unknown"
             ? "Needs a connection to check the shop"
             : `Not today: ${monvelo.reason ?? "the shop does not qualify"}`;
-    return { key: s, label: SETTLEMENT_WORDS.MONVELO.label, sublabel: sub, disabled: monvelo.state !== "available" };
+    return { key: s, label: SETTLEMENT_WORDS.MONVELO.label, sublabel: sub, disabled: monvelo.state !== "available" && monvelo.state !== "onboard" };
   });
 }
 
@@ -143,10 +146,18 @@ export function CartView(p: CartViewProps) {
   const { summary, onStep, onRemove } = p;
   const monveloBlocked = p.settlement === "MONVELO" && p.monvelo.state !== "available";
   const canSubmit = summary.rows.length > 0 && p.shop != null && !monveloBlocked;
-  const why = !p.shop ? "Choose the shop first." : summary.rows.length === 0 ? "The cart is empty." : monveloBlocked ? "Monvelo is not available for this shop now." : null;
+  const why = !p.shop
+    ? "Choose the shop first."
+    : summary.rows.length === 0
+      ? "The cart is empty."
+      : monveloBlocked
+        ? p.monvelo.state === "onboard"
+          ? "Give the shop's Monvelo consent above, then place the order."
+          : "Monvelo is not available for this shop now."
+        : null;
   return (
     <View className="flex-1 bg-canvas" testID={p.testID ?? "cart"}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 + (p.safeBottom ?? 0) }} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScroll contentContainerStyle={{ padding: 16 }} paddingBottom={32 + (p.safeBottom ?? 0)}>
         <View style={{ width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center", gap: 16 }}>
           <View className="flex-row">
             <Button label="Back" icon="back" variant="secondary" onPress={p.onBack} testID="cart-back" />
@@ -203,7 +214,7 @@ export function CartView(p: CartViewProps) {
           {why && summary.rows.length > 0 ? <Banner tone="info" title={why} testID="cart-why" /> : null}
           <Button label={`Place order · ${naira(summary.subtotal)}`} onPress={p.onSubmit} disabled={!canSubmit} arrow testID="cart-submit" />
         </View>
-      </ScrollView>
+      </KeyboardAwareScroll>
     </View>
   );
 }

@@ -2198,14 +2198,14 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "agent_id": string | null,"attributed_agent_id": string | null,"attributed_venue_id": string | null,"channel": Database["public"]['Enums']["order_channel_enum"],"created_at": string,"delivery_lga_id": string | null,"discount_amount": number,"fulfilment_warehouse_id": string | null,"id": string,"payment_route": string | null,"policy_accepted_at": string | null,"policy_version_tag": string | null,"public_reference": string | null,"referral_code_id": string | null,"retail_shop_id": string | null,"settlement_method": string | null,"status": string,"teafair_agent_id": string,"tenant_id": string,"territory_id": string | null,"total_amount": number,"tracking_reference": string | null,"transport_fare": number,"updated_at": string,"utm_campaign": string | null,"utm_medium": string | null,"utm_source": string | null
+                    "agent_id": string | null,"attributed_agent_id": string | null,"attributed_venue_id": string | null,"channel": Database["public"]['Enums']["order_channel_enum"],"created_at": string,"delivery_lga_id": string | null,"discount_amount": number,"fulfilment_warehouse_id": string | null,"id": string,"payment_route": string | null,"placed_by": string | null,"policy_accepted_at": string | null,"policy_version_tag": string | null,"public_reference": string | null,"referral_code_id": string | null,"retail_shop_id": string | null,"settlement_method": string | null,"status": string,"teafair_agent_id": string,"tenant_id": string,"territory_id": string | null,"total_amount": number,"tracking_reference": string | null,"transport_fare": number,"updated_at": string,"utm_campaign": string | null,"utm_medium": string | null,"utm_source": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id"?: string | null,"attributed_agent_id"?: string | null,"attributed_venue_id"?: string | null,"channel": Database["public"]['Enums']["order_channel_enum"],"created_at"?: string,"delivery_lga_id"?: string | null,"discount_amount"?: number,"fulfilment_warehouse_id"?: string | null,"id"?: string,"payment_route"?: string | null,"policy_accepted_at"?: string | null,"policy_version_tag"?: string | null,"public_reference"?: string | null,"referral_code_id"?: string | null,"retail_shop_id"?: string | null,"settlement_method"?: string | null,"status"?: string,"teafair_agent_id": string,"tenant_id": string,"territory_id"?: string | null,"total_amount": number,"tracking_reference"?: string | null,"transport_fare"?: number,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null
+                    "agent_id"?: string | null,"attributed_agent_id"?: string | null,"attributed_venue_id"?: string | null,"channel": Database["public"]['Enums']["order_channel_enum"],"created_at"?: string,"delivery_lga_id"?: string | null,"discount_amount"?: number,"fulfilment_warehouse_id"?: string | null,"id"?: string,"payment_route"?: string | null,"placed_by"?: string | null,"policy_accepted_at"?: string | null,"policy_version_tag"?: string | null,"public_reference"?: string | null,"referral_code_id"?: string | null,"retail_shop_id"?: string | null,"settlement_method"?: string | null,"status"?: string,"teafair_agent_id": string,"tenant_id": string,"territory_id"?: string | null,"total_amount": number,"tracking_reference"?: string | null,"transport_fare"?: number,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null
                   }
                   Update: {
-                    "agent_id"?: string | null,"attributed_agent_id"?: string | null,"attributed_venue_id"?: string | null,"channel"?: Database["public"]['Enums']["order_channel_enum"],"created_at"?: string,"delivery_lga_id"?: string | null,"discount_amount"?: number,"fulfilment_warehouse_id"?: string | null,"id"?: string,"payment_route"?: string | null,"policy_accepted_at"?: string | null,"policy_version_tag"?: string | null,"public_reference"?: string | null,"referral_code_id"?: string | null,"retail_shop_id"?: string | null,"settlement_method"?: string | null,"status"?: string,"teafair_agent_id"?: string,"tenant_id"?: string,"territory_id"?: string | null,"total_amount"?: number,"tracking_reference"?: string | null,"transport_fare"?: number,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null
+                    "agent_id"?: string | null,"attributed_agent_id"?: string | null,"attributed_venue_id"?: string | null,"channel"?: Database["public"]['Enums']["order_channel_enum"],"created_at"?: string,"delivery_lga_id"?: string | null,"discount_amount"?: number,"fulfilment_warehouse_id"?: string | null,"id"?: string,"payment_route"?: string | null,"placed_by"?: string | null,"policy_accepted_at"?: string | null,"policy_version_tag"?: string | null,"public_reference"?: string | null,"referral_code_id"?: string | null,"retail_shop_id"?: string | null,"settlement_method"?: string | null,"status"?: string,"teafair_agent_id"?: string,"tenant_id"?: string,"territory_id"?: string | null,"total_amount"?: number,"tracking_reference"?: string | null,"transport_fare"?: number,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null
                   }
                   Relationships: [
                     {
@@ -2238,6 +2238,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "warehouses"
       referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "orders_placed_by_fkey"
+      columns: ["placed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
     },{
       foreignKeyName: "orders_policy_version_tag_fkey"
       columns: ["policy_version_tag"]
@@ -3801,6 +3807,9 @@ isOneToOne: false
 "confirm_web_phone_verification":
 { Args: { "p_code": string,"p_token_hash": string,"p_verification_id": string }; Returns: Json
                            },
+"consent_monvelo_for_my_shop":
+{ Args: { "p_area_id": string,"p_consent_version": string,"p_idempotency_key": string,"p_shop_id": string }; Returns: Json
+                           },
 "consume_pin_pass":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -3828,6 +3837,7 @@ isOneToOne: false
 "fulfilment_warehouse_id": string | null,
 "id": string,
 "payment_route": string | null,
+"placed_by": string | null,
 "policy_accepted_at": string | null,
 "policy_version_tag": string | null,
 "public_reference": string | null,
@@ -3902,6 +3912,7 @@ isOneToOne: false
 "fulfilment_warehouse_id": string | null,
 "id": string,
 "payment_route": string | null,
+"placed_by": string | null,
 "policy_accepted_at": string | null,
 "policy_version_tag": string | null,
 "public_reference": string | null,
@@ -3973,7 +3984,7 @@ isOneToOne: false
             }[]
                            },
 "get_monvelo_checkout":
-{ Args: { "p_shop_id": string }; Returns: Json
+{ Args: { "p_area_id"?: string,"p_shop_id": string }; Returns: Json
                            },
 "get_monvelo_claim_hold":
 { Args: { "p_hold_id": string }; Returns: {
@@ -4474,6 +4485,9 @@ isOneToOne: false
       } },
 "monvelo_settle_claim":
 { Args: { "p_actor": string,"p_claim_id": string,"p_payout_reference": string,"p_settled_amount": number }; Returns: Json
+                           },
+"monvelo_shop_area_asa":
+{ Args: { "p_shop": string,"p_tenant": string }; Returns: string
                            },
 "monvelo_shop_cover_status":
 { Args: { "p_principal": number,"p_shop_id": string,"p_through": string }; Returns: {
@@ -5135,6 +5149,7 @@ isOneToOne: false
 "fulfilment_warehouse_id": string | null,
 "id": string,
 "payment_route": string | null,
+"placed_by": string | null,
 "policy_accepted_at": string | null,
 "policy_version_tag": string | null,
 "public_reference": string | null,

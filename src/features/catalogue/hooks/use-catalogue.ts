@@ -2,7 +2,8 @@
 // read live while online, and each good read saved in the tenant's cart store,
 // so with no signal the last copy is shown with its time instead of nothing.
 // A ZSA's catalogue is read through the chosen shop (its territory's stock);
-// an ASA's, a TM's and a shop owner's through their own territory.
+// an ASA's, a TM's and a shop owner's through their own territory. A shop
+// owner with a single shop orders for it without choosing (2026-12-08).
 import { useCallback, useEffect } from "react";
 import { useActiveRole, useClaims } from "@/features/auth";
 import type { AppError } from "@/shared/network/errors";
@@ -23,7 +24,7 @@ export type CatalogueData = {
   offline: boolean;
   error: AppError | null;
   refresh: () => void;
-  /** Field reps only. */
+  /** Field reps and shop owners. */
   orders: boolean;
   namesTerritory: boolean;
   shops: OrderShop[] | null;
@@ -43,6 +44,15 @@ export function useCatalogue(): CatalogueData {
 
   const shopsKey = activeTenantId && orders ? `order-shops:${activeTenantId}` : null;
   const shopsLive = useLiveRead(shopsKey, readOrderShops, SHOPS_POLL_MS);
+
+  const setShop = useCartStore((s) => s.setShop);
+  const ownShops = role === "RETAIL_SHOP_OWNER" ? shopsLive.view : null;
+  useEffect(() => {
+    // the owner's one shop is the order's shop; a shop no longer theirs is dropped
+    if (!bound || !ownShops) return;
+    if (ownShops.length === 1 && shop?.id !== ownShops[0].id) setShop(ownShops[0]);
+    else if (shop && !ownShops.some((s) => s.id === shop.id)) setShop(null);
+  }, [bound, ownShops, shop, setShop]);
 
   const saved = useCartStore((s) => s.catalogue);
   const savedShops = useCartStore((s) => s.shops);

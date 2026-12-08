@@ -86,6 +86,10 @@ select is((select array_agg(proname::text order by proname) from pg_proc
             where pronamespace = 'public'::regnamespace and proname !~ 'monvelo'
               -- A6 §19: the lender summary is Monvelo's, under the name the user approved
               and proname <> 'get_lender_reconciliation_summary'
+              -- 2026-12-08: an owner's trade order names the ASA of the shop's
+              -- Monvelo area through one helper, monvelo_shop_area_asa
+              and not (proname = 'place_trade_order'
+                       and regexp_replace(prosrc, 'monvelo_shop_area_asa', '', 'g') !~ '(^|[^a-z_])monvelo_[a-z]')
               and prosrc ~ '(^|[^a-z_])monvelo_[a-z]'),
   null::text[], 'no function without monvelo in its name reads a Monvelo table');
 -- positive control: the boundary pattern bites a known Monvelo body

@@ -1,9 +1,13 @@
 // The shop the order is for (B7): a row showing the chosen shop, and a sheet
-// listing the shops the field rep may order for (get_field_order_shops), by
-// name, address and territory. Never a phone or an owner.
+// listing the shops the caller may order for (get_field_order_shops: a field
+// rep's beat, or a shop owner's own shops), by name, address and territory.
+// Never a phone or an owner. With the keyboard open the sheet rises above it
+// and its list shrinks, so "Find a shop" and the matches stay in view (Redmi
+// 14C, 2026-12-08).
 import { memo, useCallback, useMemo, useState } from "react";
-import { FlatList, Pressable, View, type ListRenderItem } from "react-native";
-import { Field, Glyph, IconDisc, Sheet, Text, useTheme } from "@/shared/ui";
+import { FlatList, Pressable, View, useWindowDimensions, type ListRenderItem } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Field, Glyph, IconDisc, Sheet, Text, sheetListHeight, useTheme } from "@/shared/ui";
 import type { OrderShop } from "../services/catalogue-reply";
 
 export function ShopRow({ shop, onChange, testID = "order-shop" }: { shop: OrderShop | null; onChange: () => void; testID?: string }) {
@@ -69,6 +73,8 @@ export function ShopPickerSheet(p: {
   onClose: () => void;
 }) {
   const [q, setQ] = useState("");
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
     const all = p.shops ?? [];
@@ -81,20 +87,24 @@ export function ShopPickerSheet(p: {
   );
   return (
     <Sheet visible={p.visible} onClose={p.onClose} title="Order for which shop?" testID="shop-sheet">
-      <Field label="Find a shop" value={q} onChangeText={setQ} placeholder="Name or street" testID="shop-search" />
-      <FlatList
-        data={list}
-        keyExtractor={(s) => s.id}
-        renderItem={render}
-        style={{ maxHeight: 360 }}
-        contentContainerStyle={{ gap: 8, paddingBottom: 8 }}
-        keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={
-          <Text variant="caption" color="muted" testID="shop-sheet-empty">
-            {p.loading ? "Loading shops…" : p.shops == null ? "Shops are unavailable offline until they have been read once." : "No shop matches."}
-          </Text>
-        }
-      />
+      {(keyboard) => (
+        <>
+          <Field label="Find a shop" value={q} onChangeText={setQ} placeholder="Name or street" testID="shop-search" />
+          <FlatList
+            data={list}
+            keyExtractor={(s) => s.id}
+            renderItem={render}
+            style={{ maxHeight: sheetListHeight(height, keyboard, insets.top) }}
+            contentContainerStyle={{ gap: 8, paddingBottom: 8 }}
+            keyboardShouldPersistTaps="handled"
+            ListEmptyComponent={
+              <Text variant="caption" color="muted" testID="shop-sheet-empty">
+                {p.loading ? "Loading shops…" : p.shops == null ? "Shops are unavailable offline until they have been read once." : "No shop matches."}
+              </Text>
+            }
+          />
+        </>
+      )}
     </Sheet>
   );
 }

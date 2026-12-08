@@ -4,7 +4,9 @@
 // shop, never cached. It tells the route whether Monvelo can be chosen (the
 // shop's gates and every brand of the cart), and, once chosen, shows each
 // brand's room: the limit less what is open, against this order's share.
-import { useCallback, useEffect, useMemo } from "react";
+// A shop that has not consented yet gets the onboarding step here (2026-12-08):
+// Monvelo can be chosen, and the order waits for the consent.
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { useClaims } from "@/features/auth";
 import { networkError, type AppError } from "@/shared/network/errors";
@@ -13,8 +15,9 @@ import { Badge, Banner, Text } from "@/shared/ui";
 import { useLiveRead } from "../common/live-read";
 import { verdict, type CheckoutVerdict, type MonveloCheckout } from "./checkout-reply";
 import { readMonveloCheckout } from "./checkout-service";
+import { MonveloOnboarding, type OnboardingActions } from "./MonveloOnboarding";
 
-export type MonveloCheckoutState = { state: "unknown" | "checking" | "available" | "unavailable"; reason?: string | null };
+export type MonveloCheckoutState = { state: "unknown" | "checking" | "available" | "unavailable" | "onboard"; reason?: string | null };
 
 type Read = { view: MonveloCheckout | null; error: AppError | null; loading: boolean; offline: boolean };
 
@@ -36,10 +39,12 @@ export type MonveloCheckoutViewProps = {
   /** Monvelo is the chosen way to pay: show the detail. */
   chosen: boolean;
   onState: (s: MonveloCheckoutState) => void;
+  /** The onboarding step's wiring, while the shop's consent is still to be given. */
+  onboard?: { shopId: string; onArea: (areaId: string) => void; onDone: () => void; actions?: OnboardingActions };
   testID?: string;
 };
 
-export function MonveloCheckoutView({ read, amounts, chosen, onState, testID = "monvelo-checkout" }: MonveloCheckoutViewProps) {
+export function MonveloCheckoutView({ read, amounts, chosen, onState, onboard, testID = "monvelo-checkout" }: MonveloCheckoutViewProps) {
   const { s, v } = useMemo(() => checkoutState(read, amounts), [read, amounts]);
   const sig = `${s.state}|${s.reason ?? ""}`;
   useEffect(() => {
@@ -47,10 +52,17 @@ export function MonveloCheckoutView({ read, amounts, chosen, onState, testID = "
     // the signature is the state; onState is the route's setter
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig, onState]);
-  if (!chosen || !v || v.state !== "available" || !read.view) return null;
+  if (!chosen || !v || v.state === "unavailable" || !read.view) return null;
   const c = read.view;
+  const step =
+    v.state === "onboard" && v.onboarding && onboard ? (
+      <MonveloOnboarding shopId={onboard.shopId} onboarding={v.onboarding} onArea={onboard.onArea} onDone={onboard.onDone} actions={onboard.actions} />
+    ) : null;
+  if (!v.rows.length) return step;
   return (
-    <View className="rounded-lg border border-hairline bg-surface" style={{ padding: 12, gap: 8 }} testID={testID}>
+    <View style={{ gap: 12 }}>
+      {step}
+      <View className="rounded-lg border border-hairline bg-surface" style={{ padding: 12, gap: 8 }} testID={testID}>
       <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
         <Text variant="label">{`Monvelo for supply on ${day(c.supply_date)}`}</Text>
         <Badge tone="info" label={`Closes ${lagosTime(c.cutoff_at)} Lagos`} testID={`${testID}-cutoff`} />
@@ -71,6 +83,7 @@ export function MonveloCheckoutView({ read, amounts, chosen, onState, testID = "
       <Text variant="caption" color="muted">
         The request follows the order in the queue. A POS partner funds it; the shop repays the partner.
       </Text>
+      </View>
     </View>
   );
 }
@@ -78,20 +91,29 @@ export function MonveloCheckoutView({ read, amounts, chosen, onState, testID = "
 /** The live panel for the chosen shop. */
 export function MonveloCheckoutPanel({ shopId, amounts, chosen, onState }: { shopId: string | null; amounts: Readonly<Record<string, number>>; chosen: boolean; onState: (s: MonveloCheckoutState) => void }) {
   const { activeTenantId } = useClaims();
+  // the area chosen for a shop being onboarded; a new shop starts with none
+  const [area, setArea] = useState<{ shop: string | null; id: string | null }>({ shop: shopId, id: null });
+  const areaId = area.shop === shopId ? area.id : null;
   // a stable loader: a new function each render would restart the read every render
-  const load = useCallback(() => readMonveloCheckout(shopId ?? ""), [shopId]);
-  const read = useLiveRead(activeTenantId && shopId ? `monvelo-checkout:${activeTenantId}:${shopId}` : null, load);
+  const load = useCallback(() => readMonveloCheckout(shopId ?? "", areaId), [shopId, areaId]);
+  const read = useLiveRead(activeTenantId && shopId ? `monvelo-checkout:${activeTenantId}:${shopId}:${areaId ?? "-"}` : null, load);
   const view: Read = shopId ? read : { view: null, error: null, loading: false, offline: false };
-  return <MonveloCheckoutView read={view} amounts={amounts} chosen={chosen} onState={onState} />;
+  const { refresh } = read;
+  const onboard = useMemo(
+    () => (shopId ? { shopId, onArea: (id: string) => setArea({ shop: shopId, id }), onDone: refresh } : undefined),
+    [shopId, refresh],
+  );
+  return <MonveloCheckoutView read={view} amounts={amounts} chosen={chosen} onState={onState} onboard={onboard} />;
 }
 
-export type MonveloCheckoutSample = "available" | "approval" | "not-enrolled" | "no-terms" | "offline";
+export type MonveloCheckoutSample = "available" | "approval" | "not-enrolled" | "no-terms" | "offline" | "onboard-owner" | "onboard-agent";
 
 const SAMPLE: MonveloCheckout = {
   available: true,
   reason: null,
   supply_date: "2026-12-08",
   cutoff_at: "2026-12-07T14:00:00Z",
+  onboarding: null,
   brands: [
     { brand: "Purerigin", blocked: null, limit: 200000, exposure: 0, remaining: 200000 },
     { brand: "Sunbloom", blocked: "no approved Monvelo terms", limit: 200000, exposure: 0, remaining: 200000 },
@@ -105,11 +127,26 @@ export function MonveloCheckoutPanelSample({ state, amounts, chosen, onState }: 
     state === "offline"
       ? { ...base, view: null, error: networkError("The device is offline"), offline: true }
       : state === "not-enrolled"
-        ? { ...base, view: { ...SAMPLE, available: false, reason: "the shop is not enrolled in Monvelo", brands: [] } }
+        ? { ...base, view: { ...SAMPLE, available: false, reason: "the shop has no owner account, so it cannot use Monvelo", brands: [] } }
+        : state === "onboard-owner"
+          ? { ...base, view: { ...SAMPLE, brands: [SAMPLE.brands[0]], onboarding: { ...SAMPLE_ONBOARDING("OWNER_CONSENT"), area_id: SAMPLE_AREAS[0].id } } }
+          : state === "onboard-agent"
+            ? { ...base, view: { ...SAMPLE, brands: [SAMPLE.brands[0]], onboarding: { ...SAMPLE_ONBOARDING("OWNER_CODE"), area_id: SAMPLE_AREAS[0].id } } }
         : state === "approval"
           ? { ...base, view: { ...SAMPLE, brands: [{ ...SAMPLE.brands[0], exposure: 150000, remaining: 50000 }] } }
           : state === "no-terms"
             ? { ...base, view: { ...SAMPLE, brands: [SAMPLE.brands[1]] } }
             : { ...base, view: SAMPLE };
-  return <MonveloCheckoutView read={read} amounts={amounts} chosen={chosen} onState={onState} />;
+  return <MonveloCheckoutView read={read} amounts={amounts} chosen={chosen} onState={onState} onboard={SAMPLE_ONBOARD} />;
 }
+
+const SAMPLE_AREAS = [
+  { id: "00000000-0000-4000-8000-0000000000a1", name: "Ojodu Central" },
+  { id: "00000000-0000-4000-8000-0000000000a2", name: "Berger" },
+];
+function SAMPLE_ONBOARDING(mode: "OWNER_CONSENT" | "OWNER_CODE") {
+  return { mode, consent_version: "MV-SHARE-2026-10", area_id: null, areas: SAMPLE_AREAS };
+}
+const offlineReply = async () => ({ ok: false as const, error: networkError("This is a sample: nothing is sent") });
+/** The gallery's onboarding: made-up areas, and every action answers that nothing is sent. */
+const SAMPLE_ONBOARD = { shopId: "sample", onArea: () => {}, onDone: () => {}, actions: { consent: offlineReply, send: offlineReply, enrol: offlineReply } };

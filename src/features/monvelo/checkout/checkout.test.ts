@@ -33,8 +33,46 @@ describe("Monvelo at checkout (B7)", () => {
   });
 
   it("carries the shop's own reason when the gates fail", () => {
-    const off = parseCheckout({ ...OK, available: false, reason: "the shop is not enrolled in Monvelo", brands: [] });
-    expect(verdict(off, { Purerigin: 1 })).toMatchObject({ state: "unavailable", reason: "the shop is not enrolled in Monvelo" });
+    const off = parseCheckout({ ...OK, available: false, reason: "the shop has no owner account, so it cannot use Monvelo", brands: [] });
+    expect(verdict(off, { Purerigin: 1 })).toMatchObject({ state: "unavailable", reason: "the shop has no owner account, so it cannot use Monvelo" });
+  });
+
+  describe("onboarding on demand (2026-12-08)", () => {
+    const AREAS = [
+      { id: "00000000-0000-4000-8000-0000000000a1", name: "Ola" },
+      { id: "00000000-0000-4000-8000-0000000000a2", name: "Xenon" },
+    ];
+    const ob = (area_id: string | null, mode: "OWNER_CONSENT" | "OWNER_CODE" = "OWNER_CONSENT") => ({
+      mode,
+      consent_version: "MV-SHARE-2026-10",
+      area_id,
+      areas: AREAS,
+    });
+
+    it("an older reply without onboarding still parses", () => {
+      expect(OK.onboarding).toBeNull();
+    });
+
+    it("a shop not yet onboarded is no longer refused: Monvelo is chosen, the consent comes first", () => {
+      const c = parseCheckout({ ...OK, onboarding: ob(AREAS[0].id, "OWNER_CODE") });
+      const v = verdict(c, { Purerigin: 111000 });
+      expect(v.state).toBe("onboard");
+      expect(v.onboarding?.mode).toBe("OWNER_CODE");
+      expect(v.rows[0]).toMatchObject({ brand: "Purerigin", remaining: 200000 });
+      expect(checkoutState({ view: c, error: null, loading: false, offline: false }, { Purerigin: 1 }).s.state).toBe("onboard");
+    });
+
+    it("with several areas, the area is chosen before the other gates speak", () => {
+      const c = parseCheckout({ ...OK, available: false, reason: "choose the shop's Monvelo area", brands: [], onboarding: ob(null) });
+      expect(verdict(c, { Purerigin: 1 })).toMatchObject({ state: "onboard", rows: [], onboarding: { area_id: null } });
+    });
+
+    it("the brand's room and the tenant's switch still hold while onboarding", () => {
+      const noTerms = parseCheckout({ ...OK, onboarding: ob(AREAS[0].id) });
+      expect(verdict(noTerms, { Sunbloom: 9500 })).toMatchObject({ state: "unavailable", onboarding: null });
+      const shut = parseCheckout({ ...OK, available: false, reason: "Monvelo trade credit is closed for the day", brands: [], onboarding: ob(AREAS[0].id) });
+      expect(verdict(shut, { Purerigin: 1 }).state).toBe("unavailable");
+    });
   });
 
   it("cannot be chosen offline or while checking; a role refusal says so", () => {

@@ -133,7 +133,7 @@ The Custom Access Token Hook writes `app_metadata` claims, which the API tests a
 | **TM** | `rep1@rtm.local`, `rep2@rtm.local` | `tenant_users` TM of a territory | TEAFAIR / `TM` | Sets supply days, raises and approves financing; cannot register agents |
 | **ZSM** | `manager@rtm.local` | `tenant_users` ZSM; `zones.zsm_id` of the zone | TEAFAIR / `ZSM` | Settings and brand terms (with CSM), hold decisions only as fallback; cannot register agents |
 | **Monvelo operator** | `monvelo-ops@rtm.local` | `profiles.platform_role = MONVELO_OPERATOR`, no tenant | `platform_role` only | Approves agents and account changes, sets caps, adds members, runs insurance |
-| **Shop owner** | `shop-owner@rtm.local` | `retail_shops.owner_id` of the first Ojodu outlet; ACTIVE `RETAIL_SHOP_OWNER` of TEAFAIR (PIN 2580) | TEAFAIR / `RETAIL_SHOP_OWNER` | Receives consent, delivery and repayment codes; withdraws consent; rejects repayments |
+| **Shop owner** | `shop-owner@rtm.local` | `retail_shops.owner_id` of the first Ojodu outlet; ACTIVE `RETAIL_SHOP_OWNER` of TEAFAIR (PIN 2580) | TEAFAIR / `RETAIL_SHOP_OWNER` | Orders for their own shop from Restock; consents to Monvelo in the app at checkout; requests financing on their own orders; receives consent, delivery and repayment codes; withdraws consent; rejects repayments |
 | **Fintech agent** | `pos-agent@rtm.local` | `ACTIVE` member of the seeded `ACTIVE` POS agent `MP-SEED-OJODU-0001` (recruited by the ASA) | none | Pledges, claims, funds, records repayments, reads its exposure |
 | **LAGOSFMCG TM** | `lagos-tm@rtm.local` | `tenant_users` TM of LAGOSFMCG's territory | LAGOSFMCG / `TM` | Tenant not opted in |
 | **LAGOSFMCG ASA** | `lagos-asa@rtm.local` | `tenant_users` ASA of LAGOSFMCG's Allen area | LAGOSFMCG / `ASA` | Right role, tenant not opted in: refused with 42501 |
@@ -154,10 +154,11 @@ Derived from each RPC's `assert_tenant_role(...)`, `assert_platform_role(...)`, 
 | Create or rename an area (`upsert_area`) | | | cond.² | cond.² | | | |
 | Set a supply day (`set_monvelo_supply_day`) | | | cond.³ | | | | |
 | Enrol a shop: start consent, enrol (`monvelo-shop-consent`) | cond.⁴ | cond.⁴ | | | code holder | | |
+| Consent for one's own shop in the app (`consent_monvelo_for_my_shop`, 2026-12-08) | | | | | cond.¹⁰ | | |
 | Withdraw shop consent | | | | | ✓ | | |
 | Nominate a POS agent (`nominate_monvelo_agent`) | ✓ | ✓ | | | cond.⁹ | | |
 | Pledge funds for a supply day | | | | | | ✓ | |
-| Request financing (`request_monvelo_financing`) | ✓ | ✓ | ✓ | | | | |
+| Request financing (`request_monvelo_financing`) | ✓ | ✓ | ✓ | | cond.¹¹ | | |
 | Approve financing above the limit | | | cond.⁵ | | | | |
 | Cancel financing | cond.⁶ | cond.⁶ | ✓ | | | | |
 | Claim an offer / start funding (`monvelo-fund`) | | | | | | ✓ | |
@@ -178,7 +179,9 @@ Derived from each RPC's `assert_tenant_role(...)`, `assert_platform_role(...)`, 
 6. The raiser of the request, or the TM.
 7. Deciders are ACTIVE ZSAs of the request's zone and ASAs of its area (A6 §22); ZSMs in reach decide only when no field agent is eligible. Never the raiser, never anyone with a membership row in the held agent (R78).
 8. A ZSA sees their zone, an ASA their area, in the active tenant; an agent's member sees their own agent across tenants.
-9. The shop's owner must also be an ACTIVE `RETAIL_SHOP_OWNER` member of the tenant in their session (re-verified live). The seeded shop owner has no membership, so it is refused.
+9. The shop's owner must also be an ACTIVE `RETAIL_SHOP_OWNER` member of the tenant in their session (re-verified live). The seeded shop owner is such a member since 2026-12-08.
+10. A shop the owner owns, in an area of its coverage territory, with Monvelo on for the tenant; the MV-SHARE-2026-10 wording is ticked in the app (user ruling 2026-12-08: onboarding on demand).
+11. An order the owner placed (`orders.placed_by`) on a shop they own; the owner is the raiser, so their own PAR30 applies and the TM approves above the limit.
 
 Dispatch and delivery are decided by the fulfilment helpers (`fulfilment_can_dispatch`, `fulfilment_delivery_path`), as for web orders. The shop owner never calls the delivery or repayment gateway; they read the code out to the deliverer or recorder, who types it in.
 
@@ -540,7 +543,8 @@ The tables below are generated from `pg_proc` on the migrated database. **Gate**
 | `register_monvelo_insurer` | `p_idempotency_key uuid, p_code text, p_legal_name text, p_naicom_licence_no text, p_api_provider text` | `jsonb` | platform: MONVELO_OPERATOR | idem | v |
 | `reject_monvelo_repayment` | `p_idempotency_key uuid, p_repayment_id uuid` | `jsonb` | the shop owner | owner, idem | v |
 | `report_monvelo_loss` | `p_idempotency_key uuid, p_financing_id uuid, p_kind text, p_peril text, p_incident_at timestamp with time zone, p_description text, p_evidence_paths text[]` | `jsonb` | tenant: ZSA, ASA, LOGISTICS_MANAGER, CLIENT_SERVICE_MANAGER | idem | v |
-| `request_monvelo_financing` | `p_idempotency_key uuid, p_order_id uuid` | `jsonb` | tenant: ZSA, ASA, TM | owner, idem | v |
+| `request_monvelo_financing` | `p_idempotency_key uuid, p_order_id uuid` | `jsonb` | tenant: ZSA, ASA, TM, RETAIL_SHOP_OWNER (own order, 2026-12-08) | owner, idem | v |
+| `consent_monvelo_for_my_shop` | `p_idempotency_key uuid, p_shop_id uuid, p_area_id uuid, p_consent_version text` | `jsonb` | tenant: RETAIL_SHOP_OWNER (own shop) | owner, idem | v |
 | `request_monvelo_settlement_change` | `p_idempotency_key uuid, p_gateway_proof text, p_agent_id uuid, p_account jsonb` | `jsonb` | tenant: ZSA, ASA | proof, idem | v |
 | `review_monvelo_flag` | `p_idempotency_key uuid, p_flag_id uuid, p_note text` | `jsonb` | platform: MONVELO_OPERATOR | idem | v |
 | `review_monvelo_shop_policy` | `p_idempotency_key uuid, p_policy_id uuid, p_verify boolean, p_note text` | `jsonb` | platform: MONVELO_OPERATOR | idem | v |
@@ -739,7 +743,8 @@ It writes nothing and needs no gateway proof: it hands back only the caller's ow
 1. The ASA (own area) or ZSA (an area in its zone) calls `monvelo-shop-consent` `start`. The database draws a code; the gateway sends it over WhatsApp to the **owner's verified profile phone** (never the shop's contact number).
 2. The owner reads the code to the street agent, who sends `enrol`. The enrolment (`ACTIVE`, `consent_version`, `consent_at`) gives the shop a shop code (`monvelo_assign_shop_code`).
 3. The owner may withdraw at any time (`withdraw_monvelo_shop_consent`); every ACTIVE or SUSPENDED enrolment of the shop becomes `WITHDRAWN`.
-4. Shop owners and street agents may nominate a POS agent they know (`nominate_monvelo_agent`); the nomination keeps the phone's last four digits only.
+4. **On demand (2026-12-08).** Enrolment is no longer a step before checkout. `get_monvelo_checkout` returns `onboarding` for a shop not yet enrolled: the owner ordering for themselves ticks the consent wording (`consent_monvelo_for_my_shop`); a ZSA or ASA ordering for the shop emails the owner a code from the checkout (`start`) and types it in (`enrol`). Both are online only. Only brand owners sign contracts; a shop with no owner account cannot use Monvelo.
+5. Shop owners and street agents may nominate a POS agent they know (`nominate_monvelo_agent`); the nomination keeps the phone's last four digits only.
 
 ### 6.4 The financing lifecycle
 

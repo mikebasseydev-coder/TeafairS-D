@@ -88,7 +88,7 @@ export function CartScreen({ onBack, monveloPanel, afterQueued }: CartScreenProp
         onChooseShop={() => setPicking(true)}
         settlement={settlement}
         onSettlement={setSettlement}
-        monvelo={monveloPanel ? monvelo : { state: "unavailable", reason: "Monvelo is for field reps" }}
+        monvelo={monveloPanel ? monvelo : { state: "unavailable", reason: "Monvelo is not offered here" }}
         monveloPanel={panel}
         onStep={stepLine}
         onRemove={remove}

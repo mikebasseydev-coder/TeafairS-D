@@ -24,6 +24,7 @@
   "close_monvelo_nomination",
   "confirm_monvelo_delivery",
   "confirm_monvelo_repayment",
+  "consent_monvelo_for_my_shop",
   "create_zone",
   "decide_monvelo_claim_hold",
   "decline_tenant_invitation",

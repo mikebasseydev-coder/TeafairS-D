@@ -7,7 +7,9 @@ import { MonveloCheckoutPanelSample } from "@/features/monvelo";
 export default function CataloguePreviewRoute() {
   return (
     <CataloguePreviewScreen
-      monvelo={(a) => <MonveloCheckoutPanelSample state="available" amounts={a.amounts} chosen={a.chosen} onState={a.onState} />}
+      monvelo={(a, consent) => (
+        <MonveloCheckoutPanelSample state={consent ? "onboard-owner" : "available"} amounts={a.amounts} chosen={a.chosen} onState={a.onState} />
+      )}
     />
   );
 }

@@ -156,7 +156,7 @@ select is((select public.get_trade_catalogue() -> 'items' -> 0 -> 'stock'), '{"s
 select is((public.get_trade_catalogue() ->> 'can_order')::boolean, false, 'a TM reads but does not order here');
 
 select pg_temp.act(pg_temp.p(7), pg_temp.t1());
-select is((public.get_trade_catalogue() ->> 'can_order')::boolean, false, 'a shop owner reads without ordering');
+select is((public.get_trade_catalogue() ->> 'can_order')::boolean, true, 'a shop owner orders for their own shop (2026-12-08)');
 select is(pg_temp.item(public.get_trade_catalogue(), 'PURERIGIN-COCONUT-OIL-200ML') -> 'stock' ->> 'status', 'in_stock',
           'the owner sees the stock of their shop''s territory');
 
@@ -217,9 +217,9 @@ select throws_ok($$ update public.orders set settlement_method = 'BARTER' where 
 
 -- ── 5. get_monvelo_checkout ─────────────────────────────────────────────
 select pg_temp.act(pg_temp.p(4), pg_temp.t1());
-select is(public.get_monvelo_checkout(pg_temp.shop(2)) - 'supply_date' - 'cutoff_at',
-          '{"available":false,"reason":"the shop is not enrolled in Monvelo","brands":[]}'::jsonb,
-          'an unenrolled shop: the request''s own reason');
+select is(public.get_monvelo_checkout(pg_temp.shop(2)) - 'supply_date' - 'cutoff_at' - 'onboarding',
+          '{"available":false,"reason":"the shop has no owner account, so it cannot use Monvelo","brands":[]}'::jsonb,
+          'an unenrolled shop with no owner account: onboarding cannot reach anyone (2026-12-08)');
 create temp table mv on commit drop as select public.get_monvelo_checkout(pg_temp.shop(1)) as c;
 select is((select (c ->> 'available')::boolean from mv), true, 'the enrolled shop passes every gate');
 select is((select b - 'brand' from mv, jsonb_array_elements(c -> 'brands') b where b ->> 'brand' = 'Purerigin'),
@@ -261,13 +261,13 @@ select is((select count(*)::int from public.monvelo_financings f join public.ord
 -- ── 7. grants and the domain boundary ───────────────────────────────────
 select ok(has_function_privilege('authenticated', 'public.get_trade_catalogue(uuid)', 'execute')
           and has_function_privilege('authenticated', 'public.get_field_order_shops()', 'execute')
-          and has_function_privilege('authenticated', 'public.get_monvelo_checkout(uuid)', 'execute')
+          and has_function_privilege('authenticated', 'public.get_monvelo_checkout(uuid, uuid)', 'execute')
           and has_function_privilege('authenticated', 'public.request_monvelo_financing_for_order(uuid, uuid)', 'execute')
           and has_function_privilege('authenticated', 'public.place_trade_order(uuid, uuid, jsonb, uuid, text)', 'execute'),
           'authenticated calls the five');
 select ok(not has_function_privilege('anon', 'public.get_trade_catalogue(uuid)', 'execute')
           and not has_function_privilege('anon', 'public.get_field_order_shops()', 'execute')
-          and not has_function_privilege('anon', 'public.get_monvelo_checkout(uuid)', 'execute')
+          and not has_function_privilege('anon', 'public.get_monvelo_checkout(uuid, uuid)', 'execute')
           and not has_function_privilege('anon', 'public.request_monvelo_financing_for_order(uuid, uuid)', 'execute')
           and not has_function_privilege('anon', 'public.place_trade_order(uuid, uuid, jsonb, uuid, text)', 'execute'),
           'anon calls none of them');
@@ -276,8 +276,8 @@ select is((select count(*)::int from pg_proc where proname = 'place_trade_order'
 select is((select array_agg(proname::text order by proname) from pg_proc
             where pronamespace = 'public'::regnamespace
               and proname in ('get_trade_catalogue', 'get_field_order_shops', 'place_trade_order')
-              and prosrc ~ 'monvelo_'),
-          null, 'the RTM reads and the order read no Monvelo table (A6 §15)');
+              and regexp_replace(prosrc, 'monvelo_shop_area_asa', '', 'g') ~ 'monvelo_'),
+          null, 'the RTM reads and the order read no Monvelo table; the order''s one exception is monvelo_shop_area_asa (A6 §15)');
 
 select * from finish();
 rollback;
