@@ -56,7 +56,14 @@ export function MonveloCheckoutView({ read, amounts, chosen, onState, onboard, t
   const c = read.view;
   const step =
     v.state === "onboard" && v.onboarding && onboard ? (
-      <MonveloOnboarding shopId={onboard.shopId} onboarding={v.onboarding} onArea={onboard.onArea} onDone={onboard.onDone} actions={onboard.actions} />
+      <MonveloOnboarding
+        shopId={onboard.shopId}
+        onboarding={v.onboarding}
+        after={v.reason}
+        onArea={onboard.onArea}
+        onDone={onboard.onDone}
+        actions={onboard.actions}
+      />
     ) : null;
   if (!v.rows.length) return step;
   return (

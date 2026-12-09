@@ -33,6 +33,8 @@ function words(e: AppError): string {
 export type MonveloOnboardingProps = {
   shopId: string;
   onboarding: Onboarding;
+  /** What still stops today's request once the consent is in (the cutoff, the supply day), or null. */
+  after?: string | null;
   /** Choose the area (with several in the shop's territory); the panel reads again. */
   onArea: (areaId: string) => void;
   /** Consent is in: the panel reads again. */
@@ -41,7 +43,7 @@ export type MonveloOnboardingProps = {
   testID?: string;
 };
 
-export function MonveloOnboarding({ shopId, onboarding: ob, onArea, onDone, actions = LIVE, testID = "monvelo-onboarding" }: MonveloOnboardingProps) {
+export function MonveloOnboarding({ shopId, onboarding: ob, after = null, onArea, onDone, actions = LIVE, testID = "monvelo-onboarding" }: MonveloOnboardingProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<ConsentCodeSent | null>(null);
@@ -131,6 +133,11 @@ export function MonveloOnboarding({ shopId, onboarding: ob, onArea, onDone, acti
           />
         </>
       )}
+      {after ? (
+        <Text variant="caption" color="muted" testID={`${testID}-after`}>
+          {`The consent can be given now. This order still cannot use Monvelo: ${after}.`}
+        </Text>
+      ) : null}
       {error ? <Banner tone="danger" title={error} testID={`${testID}-error`} /> : null}
     </View>
   );

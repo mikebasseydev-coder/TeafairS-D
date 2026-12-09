@@ -44,7 +44,10 @@ export const parseCheckout = (raw: unknown): MonveloCheckout => reply.parse(raw)
 
 export type CheckoutRow = CheckoutBrand & { amount: number; overRoom: boolean };
 export type CheckoutVerdict = {
-  /** onboard: Monvelo can be chosen, and the shop's consent comes before the order. */
+  /**
+   * onboard: Monvelo can be chosen and the shop's consent comes first; `reason`
+   * is then what still stops today's request after the consent (or null).
+   */
   state: "available" | "unavailable" | "onboard";
   reason: string | null;
   rows: CheckoutRow[];
@@ -57,12 +60,14 @@ export type CheckoutVerdict = {
 /** The cart's brands (and their amounts) against the reply. */
 export function verdict(c: MonveloCheckout, amounts: Readonly<Record<string, number>>): CheckoutVerdict {
   const ob = c.onboarding;
-  // the area is still to be chosen: every other gate waits on it
-  if (ob && !c.available && ob.area_id == null && ob.areas.length > 1) {
-    return { state: "onboard", reason: null, rows: [], needsApproval: false, onboarding: ob };
-  }
   const v = brandVerdict(c, amounts);
-  return v.state === "available" && ob ? { ...v, state: "onboard", onboarding: ob } : v;
+  if (!ob) return v;
+  // The server offers onboarding only when consent can be given now, so the
+  // step always shows (2026-12-09): the day's gates (the cutoff, the supply
+  // day) never hide it. Their reason rides along, for after the consent; the
+  // area choice is not a reason, it is the step's first question.
+  const later = v.state === "unavailable" && !(ob.area_id == null && ob.areas.length > 1) ? v.reason : null;
+  return { ...v, state: "onboard", reason: later, onboarding: ob };
 }
 
 function brandVerdict(c: MonveloCheckout, amounts: Readonly<Record<string, number>>): CheckoutVerdict {

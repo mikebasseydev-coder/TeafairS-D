@@ -77,6 +77,12 @@ export const SEED = {
     /** The owner of the first Ojodu outlet (retail_shops.owner_id); RETAIL_SHOP_OWNER in TEAFAIR (PIN 2580). */
     shopOwner: { email: "shop-owner@rtm.local", phone: "2348000000907", name: "Funke Akande" },
     /**
+     * The owner of the second Ojodu outlet, NOT enrolled in Monvelo: the
+     * on-demand consent step at checkout (2026-12-09), for the owner ordering
+     * themselves or the ASA/ZSA with the owner's emailed code. TEAFAIR, PIN 2580.
+     */
+    newShopOwner: { email: "new-shop-owner@rtm.local", phone: "2348000000914", name: "Kemi Lawal" },
+    /**
      * Monvelo "fintech agent": staff (monvelo_agent_members) of the seeded ACTIVE POS
      * agent the ASA recruited. Not the web POS_AGENT tenant role (A6 §15).
      */
@@ -96,6 +102,8 @@ export const SEED = {
   otherAreaId: sid("area:lagosfmcg-allen"),
   /** The first Ojodu outlet, owned by the shop owner persona. */
   ownedShopId: sid("shop:0"),
+  /** The second Ojodu outlet: owned by newShopOwner, never enrolled in Monvelo. */
+  newOwnedShopId: sid("shop:1"),
   /** An ACTIVE Monvelo POS agent recruited by the ASA; the fintech agent is its staff. */
   monveloAgentId: sid("monvelo-agent:ojodu-liquidity"),
   monveloAgentNetworkId: "MP-SEED-OJODU-0001",
@@ -285,6 +293,7 @@ async function main() {
       monveloOps: await ensureUser(supabase.auth.admin, SEED.users.monveloOps),
       zsa: await ensureUser(supabase.auth.admin, SEED.users.zsa),
       shopOwner: await ensureUser(supabase.auth.admin, SEED.users.shopOwner),
+      newShopOwner: await ensureUser(supabase.auth.admin, SEED.users.newShopOwner),
       fintechAgent: await ensureUser(supabase.auth.admin, SEED.users.fintechAgent),
       lagosTm: await ensureUser(supabase.auth.admin, SEED.users.lagosTm),
       lagosAsa: await ensureUser(supabase.auth.admin, SEED.users.lagosAsa),
@@ -470,6 +479,18 @@ async function main() {
           set role = 'RETAIL_SHOP_OWNER', status = 'ACTIVE', is_primary = true,
               pin_hash = excluded.pin_hash, pin_failed_attempts = 0, pin_locked_until = null, pin_pass_at = null`;
 
+      // 2026-12-09: a second owner whose Ojodu outlet is not enrolled, so the
+      // Monvelo consent step at checkout can be seen and tested on a device
+      await tx`update public.retail_shops set owner_id = ${ids.newShopOwner} where id = ${SEED.newOwnedShopId}`;
+      await tx`
+        insert into public.tenant_users (id, tenant_id, profile_id, role, is_primary, status, pin_hash)
+        values (${sid("tu:new-shop-owner")}, ${T}, ${ids.newShopOwner}, 'RETAIL_SHOP_OWNER', true, 'ACTIVE',
+                extensions.crypt(${SEED.fieldPin}, extensions.gen_salt('bf', 10)))
+        on conflict (tenant_id, profile_id) do update
+          set role = 'RETAIL_SHOP_OWNER', status = 'ACTIVE', is_primary = true,
+              pin_hash = excluded.pin_hash, pin_failed_attempts = 0, pin_locked_until = null, pin_pass_at = null`;
+      await tx`delete from public.monvelo_shop_enrolments where tenant_id = ${T} and shop_id = ${SEED.newOwnedShopId}`;
+
       // B7: that outlet is ready for Monvelo at checkout (local only). The owner
       // consented (a consumed challenge; the seed draws no code), every day is a
       // supply day in Ojodu Central, Purerigin has approved terms citing a seed
@@ -628,6 +649,7 @@ async function main() {
     console.log("second tenant LAGOSFMCG: 1 zone, 1 territory, 1 area, 1 depot, 2 SKUs, a TM and an ASA, Monvelo off");
     console.log("device persona redmi-tm@rtm.local: TM in TEAFAIR (primary, PIN 2580) and SUREACH (PIN 1590)");
     console.log(`shop owner shop-owner@rtm.local: RETAIL_SHOP_OWNER in TEAFAIR (PIN ${SEED.fieldPin}), lands on Restock`);
+    console.log(`shop owner new-shop-owner@rtm.local (PIN ${SEED.fieldPin}): the second Ojodu outlet, not in Monvelo: the consent step at checkout`);
     console.log(`catalogue (B7): asa@rtm.local, zsa@rtm.local and shop-owner@rtm.local order from TEAFAIR (PIN ${SEED.fieldPin}); regional warehouses in Ojodu and Omole; the owner's outlet is Monvelo-ready for Purerigin`);
     console.log("vault gateway_secret: set");
   } finally {

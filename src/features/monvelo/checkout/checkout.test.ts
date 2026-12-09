@@ -62,16 +62,29 @@ describe("Monvelo at checkout (B7)", () => {
       expect(checkoutState({ view: c, error: null, loading: false, offline: false }, { Purerigin: 1 }).s.state).toBe("onboard");
     });
 
-    it("with several areas, the area is chosen before the other gates speak", () => {
+    it("with several areas, the area is the step's first question, not a reason", () => {
       const c = parseCheckout({ ...OK, available: false, reason: "choose the shop's Monvelo area", brands: [], onboarding: ob(null) });
-      expect(verdict(c, { Purerigin: 1 })).toMatchObject({ state: "onboard", rows: [], onboarding: { area_id: null } });
+      expect(verdict(c, { Purerigin: 1 })).toMatchObject({ state: "onboard", reason: null, rows: [], onboarding: { area_id: null } });
     });
 
-    it("the brand's room and the tenant's switch still hold while onboarding", () => {
+    it("the day's gates never hide the consent step; their reason rides along (Redmi, 2026-12-09)", () => {
+      for (const reason of ["today's Monvelo order cutoff has passed", "the next supply date is not a supply day for this area"]) {
+        const c = parseCheckout({ ...OK, available: false, reason, brands: [], onboarding: ob(AREAS[0].id) });
+        const v = verdict(c, { Purerigin: 1 });
+        expect(v).toMatchObject({ state: "onboard", reason, onboarding: { mode: "OWNER_CONSENT" } });
+        expect(checkoutState({ view: c, error: null, loading: false, offline: false }, { Purerigin: 1 }).s.state).toBe("onboard");
+      }
+    });
+
+    it("a brand without terms rides along too; after the consent it is what refuses", () => {
       const noTerms = parseCheckout({ ...OK, onboarding: ob(AREAS[0].id) });
-      expect(verdict(noTerms, { Sunbloom: 9500 })).toMatchObject({ state: "unavailable", onboarding: null });
-      const shut = parseCheckout({ ...OK, available: false, reason: "Monvelo trade credit is closed for the day", brands: [], onboarding: ob(AREAS[0].id) });
-      expect(verdict(shut, { Purerigin: 1 }).state).toBe("unavailable");
+      expect(verdict(noTerms, { Sunbloom: 9500 })).toMatchObject({ state: "onboard", reason: "Sunbloom: no approved Monvelo terms" });
+      expect(verdict({ ...noTerms, onboarding: null }, { Sunbloom: 9500 }).state).toBe("unavailable");
+    });
+
+    it("no onboarding in the reply (Monvelo off, no owner) is a plain refusal", () => {
+      const shut = parseCheckout({ ...OK, available: false, reason: "Monvelo is not switched on for this tenant", brands: [] });
+      expect(verdict(shut, { Purerigin: 1 })).toMatchObject({ state: "unavailable", onboarding: null });
     });
   });
 

@@ -1,7 +1,7 @@
 import { __setSupabaseForTest } from "@/shared/network/supabase";
 import { __clearResetsForTest, registerReset } from "@/shared/storage/reset-registry";
 import { setLogSink, type LogLevel } from "@/shared/observability/log";
-import { AUTH_COPY, classifyAuthError, classifyThrown, refreshSession, requestCode, signOut, staleSession, verifyCode } from "./auth-service";
+import { AUTH_COPY, classifyAuthError, classifyThrown, keptAccessToken, refreshSession, requestCode, signOut, staleSession, verifyCode } from "./auth-service";
 
 afterEach(() => {
   setLogSink(() => {});
@@ -105,5 +105,18 @@ describe("sign-out (Spec B §5)", () => {
     __setSupabaseForTest({ auth: { signOut: jest.fn(async () => void order.push("auth.signOut")) } } as never);
     await signOut();
     expect(order).toEqual(["tenant", "session", "auth.signOut"]);
+  });
+});
+
+describe("the session kept offline (Redmi cold start, 2026-12-09)", () => {
+  it("stands in while Tier 1 still holds the session supabase-js kept after a network failure", () => {
+    expect(keptAccessToken({ access_token: "a.b.c", refresh_token: "r", expires_at: 1 })).toBe("a.b.c");
+  });
+  it("is nothing once supabase-js removed it (a refused refresh token, a sign-out) or it is malformed", () => {
+    expect(keptAccessToken(null)).toBeNull();
+    expect(keptAccessToken("a.b.c")).toBeNull();
+    expect(keptAccessToken({ access_token: "a.b.c" })).toBeNull();
+    expect(keptAccessToken({ access_token: "", refresh_token: "r" })).toBeNull();
+    expect(keptAccessToken({ access_token: 1, refresh_token: "r" })).toBeNull();
   });
 });

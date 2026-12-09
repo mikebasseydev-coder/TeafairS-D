@@ -8,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(37);
+select plan(38);
 
 -- ── fixtures (as postgres) ──────────────────────────────────────────────
 -- T1 = TEAFAIR. Zone Osun:
@@ -174,8 +174,18 @@ select throws_ok($$ select public.get_monvelo_checkout(pg_temp.shop(1)) $$, 'P00
 select pg_temp.act(pg_temp.p(4));
 create temp table c3 on commit drop as select public.get_monvelo_checkout(pg_temp.shop(4)) as c;
 select is((select jsonb_build_object('reason', c -> 'reason', 'mode', c -> 'onboarding' -> 'mode', 'area', c -> 'onboarding' -> 'area_id') from c3),
-          jsonb_build_object('reason', 'the shop has no owner account, so it cannot use Monvelo', 'mode', 'OWNER_CODE', 'area', pg_temp.area('Ola')),
-          'a field agent onboards with the owner''s code; a shop with no owner cannot');
+          jsonb_build_object('reason', 'the shop has no owner account, so it cannot use Monvelo', 'mode', null, 'area', null),
+          'a shop with no owner cannot be onboarded, so no consent step is offered (2026-12-09)');
+select pg_temp.reset();
+update public.retail_shops set owner_id = pg_temp.p(10) where id = pg_temp.shop(4);
+select pg_temp.act(pg_temp.p(4));
+create temp table c4 on commit drop as select public.get_monvelo_checkout(pg_temp.shop(4)) as c;
+select pg_temp.reset();
+update public.retail_shops set owner_id = null where id = pg_temp.shop(4);
+select pg_temp.act(pg_temp.p(4));
+select is((select jsonb_build_object('mode', c -> 'onboarding' -> 'mode', 'area', c -> 'onboarding' -> 'area_id') from c4),
+          jsonb_build_object('mode', 'OWNER_CODE', 'area', pg_temp.area('Ola')),
+          'a field agent onboards an owned shop with the owner''s code, in the agent''s own area');
 select ok((select c::text !~ '(phone|\+234|@)' from c3), 'no phone or email in the checkout read');
 
 -- ── 4. the owner's own consent ──────────────────────────────────────────

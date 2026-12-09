@@ -116,7 +116,7 @@ test("an ASA orders 2 cartons and a pack at 360 dp, offline, and it lands once w
   await expect(page.getByTestId("cart-bar")).toHaveCount(0);
 });
 
-test("a shop owner orders for their own shop from Restock at 360 dp, and the order names the territory's TM", async ({ page }) => {
+test("a shop owner orders for their own shop from Restock at 360 dp, offline from the saved shelf, and the order names the territory's TM", async ({ page, context }) => {
   await page.setViewportSize(SMALL_PHONE);
   const placed: Record<string, unknown>[] = [];
   page.on("request", (r) => {
@@ -145,15 +145,42 @@ test("a shop owner orders for their own shop from Restock at 360 dp, and the ord
   await expectNothingCut(shelf.getByTestId(`product-${PR200}`));
   await expect(page.getByText(t.phone.slice(-8))).toHaveCount(0);
 
-  // the review: the shop, cash on delivery, placed online
+  // the review online: the shop, and Monvelo's consent step for a shop not yet in Monvelo,
+  // whatever the hour (the cutoff or the supply day never hide it, 2026-12-09)
   await page.getByTestId("cart-bar").click();
   const cart = page.getByTestId("cart");
   await expect(cart.getByTestId("cart-total")).toHaveText("₦48,000", { timeout: 20_000 });
   await expect(cart.getByTestId("cart-shop")).toContainText(t.shopName);
-  await expect(cart.getByTestId("settle-MONVELO")).toBeVisible();
+  await cart.getByTestId("settle-MONVELO").click();
+  const step = cart.getByTestId("monvelo-onboarding");
+  await expect(step).toContainText("First, your Monvelo consent", { timeout: 20_000 });
+  await expect(step.getByTestId("monvelo-onboarding-words")).toContainText("registered Monvelo partners");
+  await expect(step.getByTestId("monvelo-onboarding-agree")).toBeVisible();
+  await expect(cart.getByTestId("cart-submit")).toBeDisabled();
   await expectNothingCut(cart);
+  await cart.getByTestId("settle-CASH_ON_DELIVERY").click();
+
+  // Airplane Mode: the saved shelf, the cart kept, and the order queued on the phone
+  await cart.getByTestId("cart-back").click();
+  await page.getByTestId("catalogue-owner").getByTestId("catalogue-back").click();
+  await expect(page.getByTestId("tab-restock")).toBeVisible();
+  await context.setOffline(true);
+  await page.getByTestId("restock-browse").click();
+  const saved = page.getByTestId("catalogue-owner");
+  await expect(saved.getByTestId("catalogue-saved")).toContainText("Prices and stock as read at", { timeout: 20_000 });
+  await expect(saved.getByTestId("order-shop-name")).toHaveText(t.shopName);
+  await expect(page.getByTestId("cart-bar-total")).toHaveText("₦48,000");
+  await page.getByTestId("cart-bar").click();
+  await expect(cart.getByTestId("cart-status")).toHaveText("Offline · it will queue");
+  await expect(cart.getByTestId("settle-MONVELO")).toBeDisabled();
   await cart.getByTestId("cart-submit").click();
   await expect(page.getByTestId("cart-queued")).toContainText(`Order for ${t.shopName} is in the queue`);
+  await expect(page.getByTestId("cart-queued-offline")).toContainText("Offline — will send when connected");
+  expect(await shopOrders(t.shopId)).toEqual([]);
+  await expectNothingCut(page.getByTestId("cart"));
+
+  // back online: placed once
+  await context.setOffline(false);
   await expect.poll(async () => (await shopOrders(t.shopId)).length, { timeout: 40_000 }).toBe(1);
   expect(await shopOrders(t.shopId)).toEqual([{ settlement_method: "CASH_ON_DELIVERY", total_amount: "48000.00", channel: "FIELD_SALES" }]);
   // the territory's TM is accountable; the owner placed it
@@ -162,6 +189,37 @@ test("a shop owner orders for their own shop from Restock at 360 dp, and the ord
 
   await page.getByTestId("cart-new-order").click();
   await expect(page.getByTestId("cart-bar")).toHaveCount(0);
+});
+
+test("an ASA sees the owner's-code consent step for an owned shop not yet in Monvelo (2026-12-09)", async ({ page }) => {
+  await page.setViewportSize(SMALL_PHONE);
+  const asa = await createPerson("b7-consent-asa");
+  const tm = await createPerson("b7-consent-tm");
+  const owner = await createPerson("b7-consent-owner");
+  const t = await catalogueTerritory("b7-consent", asa.id, owner.id);
+  const tmTu = await addMembership(tm.id, "TM", { territoryId: t.territoryId });
+  await addAsaMembership(asa.id, t.territoryId, t.areaId, tmTu);
+  await signIn(page, asa.email);
+  await setPin(page);
+  await page.getByTestId("tabbar-orders").click();
+  const tab = page.getByTestId("tab-orders");
+  await expect(tab.getByTestId(`product-${PR200}`)).toBeVisible({ timeout: 20_000 });
+  await tab.getByTestId(`product-${PR200}-stepper-plus`).click();
+  await tab.getByTestId("order-shop").click();
+  await page.getByTestId(`shop-option-${t.shopId}`).click();
+  await page.getByTestId("cart-bar").click();
+  const cart = page.getByTestId("cart");
+  await expect(cart.getByTestId("settle-MONVELO")).toContainText("The shop's consent first", { timeout: 20_000 });
+  await cart.getByTestId("settle-MONVELO").click();
+  const step = cart.getByTestId("monvelo-onboarding");
+  await expect(step).toContainText("First, the owner's Monvelo consent");
+  await expect(step.getByTestId("monvelo-onboarding-send")).toHaveText(/Email the owner a code/);
+  await expect(cart.getByTestId("cart-why")).toHaveText("Give the shop's Monvelo consent above, then place the order.");
+  await expect(cart.getByTestId("cart-submit")).toBeDisabled();
+  // no owner address on screen before a code is sent, and never a phone
+  await expect(step).not.toContainText("@");
+  await expect(page.getByText(t.phone.slice(-8))).toHaveCount(0);
+  await expectNothingCut(cart);
 });
 
 test("the gallery's catalogue samples, nothing cut at 360 dp, 48 dp targets", async ({ page }) => {

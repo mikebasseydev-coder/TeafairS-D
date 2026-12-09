@@ -792,6 +792,12 @@ owners sign contracts.
   order they placed on a shop they own; the owner is the raiser (their own
   PAR30, the TM above the limit). `start_monvelo_funding` takes the
   payment's `teafair_agent_id` from the order, not the raiser.
+- 2026-12-09, migration `20261212120000_monvelo_checkout_consent_first`:
+  `get_monvelo_checkout` offers `onboarding` only when consent can be given
+  now (Monvelo on, an owner account, an area the caller may use); the app
+  shows the step whatever the cutoff or supply day says. pgTAP 095 (38).
+  Seed: `new-shop-owner@rtm.local` (Kemi Lawal, PIN 2580) owns the second
+  Ojodu outlet, never enrolled, to test the consent step on a device.
 
 ### Manager account and Action Inbox (B6, 2026-12-05)
 

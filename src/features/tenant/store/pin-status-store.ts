@@ -19,6 +19,8 @@ type PinStatusState = {
   setStatus: (s: { tenantId: string; tenantUserId: string; pinSet: boolean; lockedUntil: string | null }) => void;
   setAttempts: (attemptsRemaining: number | null, lockedUntil: string | null) => void;
   unlock: () => void;
+  /** A remembered unlock (pin-unlock-memory) opens this tenant without the server. */
+  restoreUnlock: (tenantId: string) => void;
 };
 
 const empty = { loaded: false, tenantId: null, tenantUserId: null, pinSet: false, lockedUntil: null, attemptsRemaining: null, unlocked: false };
@@ -28,6 +30,7 @@ export const usePinStatusStore = create<PinStatusState>((set) => ({
   setStatus: (s) => set({ ...empty, loaded: true, ...s }),
   setAttempts: (attemptsRemaining, lockedUntil) => set({ attemptsRemaining, lockedUntil }),
   unlock: () => set({ unlocked: true, pinSet: true, attemptsRemaining: null, lockedUntil: null }),
+  restoreUnlock: (tenantId) => set({ ...empty, loaded: true, tenantId, pinSet: true, unlocked: true }),
 }));
 
 /** Loaded and unlocked count only for the tenant the status was read for. */

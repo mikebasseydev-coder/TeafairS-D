@@ -137,6 +137,7 @@ export function CartView(p: CartViewProps) {
               If the order is refused, it moves to Needs attention with the reason.
             </Text>
           </View>
+          {p.offline ? <Banner tone="warning" title="Offline — will send when connected" message="The order waits on this phone, once only, and sends by itself." testID="cart-queued-offline" /> : null}
           <Button label="Start a new order" onPress={p.onDone} testID="cart-new-order" />
         </View>
       </ScrollView>

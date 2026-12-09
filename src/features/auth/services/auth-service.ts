@@ -5,6 +5,7 @@ import type { AuthError, Session } from "@supabase/supabase-js";
 import { supabase } from "@/shared/network/supabase";
 import { runResets } from "@/shared/storage/reset-registry";
 import { forgetOpenStores } from "@/shared/storage/mmkv";
+import { secureAuthStorage } from "@/shared/storage/secure";
 import { log } from "@/shared/observability/log";
 
 export type AuthFailureKind = "no_access" | "invalid_code" | "rate_limited" | "busy" | "network" | "unknown";
@@ -104,6 +105,38 @@ export function staleSession(error: Pick<AuthError, "status" | "code">): boolean
     error.code === "session_expired" ||
     (error.status === 400 && !error.code)
   );
+}
+
+/**
+ * The session supabase-js keeps in Tier 1, read as stored, with no refresh.
+ * Only for the offline restore below; never sent anywhere.
+ */
+export async function storedSession(): Promise<unknown> {
+  const key = (supabase().auth as unknown as { storageKey?: string }).storageKey;
+  if (!key) return null;
+  const raw = await secureAuthStorage.getItem(key);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Offline cold start (Redmi, 2026-12-09). supabase-js answers "no session"
+ * when an expired access token cannot be refreshed, even for want of a
+ * network, and the app then showed Sign in with every radio off. It deletes
+ * the stored session only when the server refuses the refresh token (a
+ * reset, a sign-out elsewhere), never on a network failure. So while Tier 1
+ * still holds a session, it stands in: its claims route the app and the
+ * queue holds the writes until a refresh succeeds. The server decides every
+ * write; a refused refresh token still signs the person out.
+ */
+export function keptAccessToken(stored: unknown): string | null {
+  if (!stored || typeof stored !== "object") return null;
+  const s = stored as { access_token?: unknown; refresh_token?: unknown };
+  return typeof s.access_token === "string" && s.access_token && typeof s.refresh_token === "string" && s.refresh_token ? s.access_token : null;
 }
 
 export async function currentSession(): Promise<Session | null> {
