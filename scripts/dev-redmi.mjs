@@ -3,7 +3,10 @@
 //
 //   1. checks the phone is connected over adb and the app is installed, then
 //      tunnels Metro (8081), the local Supabase API (54321) and the fake Resend
-//      (8097) to it with `adb reverse`;
+//      (8097) to it with `adb reverse`, and keeps them up: every 2 s it checks
+//      `adb reverse --list` and restores a tunnel the phone lost (turning
+//      Airplane Mode off can reset the USB link and adbd with it; Redmi check,
+//      2026-12-10; scripts/adb-tunnels.mjs);
 //   2. runs, with labelled output: scripts/fake-resend.mjs, the Edge Functions
 //      with supabase/functions/.env.app.local (written by api-test-env.mjs
 //      --app: Resend points at the fake, so the sign-in hook sends locally and
@@ -22,6 +25,7 @@ import { execFileSync, execSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { watchTunnels } from "./adb-tunnels.mjs";
 import { adbPath, assertLocal, FAKE_RESEND, FAKE_RESEND_PORT, stackEnv } from "./local-stack.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -159,6 +163,7 @@ async function ensureRedis() {
 // ---- children ---------------------------------------------------------------
 const children = [];
 let stopping = false;
+let stopTunnels = () => {};
 
 function run(label, command, { critical = true } = {}) {
   const child = spawn(command, { cwd: ROOT, shell: true, env: { ...process.env, FORCE_COLOR: "1" }, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
@@ -194,6 +199,7 @@ function run(label, command, { critical = true } = {}) {
 function shutdown(code = 0) {
   if (stopping) return;
   stopping = true;
+  stopTunnels();
   for (const c of children) {
     if (c.exitCode !== null || !c.pid) continue;
     try {
@@ -222,7 +228,8 @@ try {
   await assertGateway(env.API_URL);
 
   for (const port of [METRO_PORT, API_PORT, FAKE_RESEND_PORT]) adb("reverse", `tcp:${port}`, `tcp:${port}`);
-  say("redmi", `adb reverse ${METRO_PORT}, ${API_PORT}, ${FAKE_RESEND_PORT}`);
+  say("redmi", `adb reverse ${METRO_PORT}, ${API_PORT}, ${FAKE_RESEND_PORT} (kept up while this runs)`);
+  stopTunnels = watchTunnels({ adb: ADB, serial, ports: [METRO_PORT, API_PORT, FAKE_RESEND_PORT], say: (l) => say("redmi", l) });
 
   if ((await answers(`${FAKE_RESEND}/`)) === "fake resend") say("resend", `already running on ${FAKE_RESEND_PORT}, reused`);
   else run("resend", "node scripts/fake-resend.mjs");

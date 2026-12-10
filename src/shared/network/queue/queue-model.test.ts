@@ -1,6 +1,7 @@
 import type { AppError } from "../errors";
 import {
   BACKOFF_MAX_MS,
+  NETWORK_BACKOFF_MAX_MS,
   DONE_KEEP_MS,
   MAX_IN_FLIGHT,
   WAITING_ON_EARLIER,
@@ -105,6 +106,13 @@ describe("backoff", () => {
     expect(backoffMs(30, 0.5)).toBe(BACKOFF_MAX_MS);
     expect(backoffMs(1, 0)).toBe(1600);
     expect(backoffMs(1, 1)).toBe(2400);
+  });
+  it("a request that never reached the server waits at most 30 s; a 503 still backs off to 5 min", () => {
+    const a = entry({ attempts: 20 });
+    const [net] = applyOutcome([a], a.id, { ok: false, error: err("NETWORK", "transient", false) }, 0, 0.5);
+    expect(net.nextAttemptAt).toBe(NETWORK_BACKOFF_MAX_MS);
+    const [busy] = applyOutcome([a], a.id, { ok: false, error: err("40001", "transient", false) }, 0, 0.5);
+    expect(busy.nextAttemptAt).toBe(BACKOFF_MAX_MS);
   });
 });
 

@@ -50,6 +50,12 @@ export type QueueSession = { userId: string; tenantId: string | null };
 export const MAX_IN_FLIGHT = 4;
 export const BACKOFF_MIN_MS = 2_000;
 export const BACKOFF_MAX_MS = 5 * 60_000;
+/**
+ * A request that never reached the server (code NETWORK) waits at most this
+ * long: it costs the server nothing, and a dropped link (the Redmi's adb
+ * tunnels, 2026-12-10; a flaky network) must not hold an order for minutes.
+ */
+export const NETWORK_BACKOFF_MAX_MS = 30_000;
 /** A DONE entry is forgotten after this long. */
 export const DONE_KEEP_MS = 2 * 60_000;
 /** The code a dependent carries while its parent needs attention. */
@@ -62,9 +68,9 @@ export function startState(parent: QueuedMutation | undefined): Pick<QueuedMutat
   return { status: "PENDING" };
 }
 
-/** The delay before attempt n+1, doubling from 2 s to 5 min, with ±20% jitter. */
-export function backoffMs(attempts: number, rand: number): number {
-  const base = Math.min(BACKOFF_MAX_MS, BACKOFF_MIN_MS * 2 ** Math.max(0, attempts - 1));
+/** The delay before attempt n+1, doubling from 2 s to 5 min (30 s for a network failure), with ±20% jitter. */
+export function backoffMs(attempts: number, rand: number, max = BACKOFF_MAX_MS): number {
+  const base = Math.min(max, BACKOFF_MIN_MS * 2 ** Math.max(0, attempts - 1));
   return Math.round(base * (0.8 + 0.4 * Math.min(1, Math.max(0, rand))));
 }
 
@@ -136,7 +142,7 @@ export function applyOutcome(entries: QueuedMutation[], id: string, outcome: Sen
     return entries.map((e) => (e.id === id ? { ...e, status: "PENDING", nextAttemptAt: now, lastError } : e));
   if (!err.terminal) {
     const attempts = target.attempts + 1;
-    return entries.map((e) => (e.id === id ? { ...e, status: "PENDING", attempts, nextAttemptAt: now + backoffMs(attempts, rand), lastError } : e));
+    return entries.map((e) => (e.id === id ? { ...e, status: "PENDING", attempts, nextAttemptAt: now + backoffMs(attempts, rand, err.code === "NETWORK" ? NETWORK_BACKOFF_MAX_MS : BACKOFF_MAX_MS), lastError } : e));
   }
   const after = dependentsOf(entries, id);
   return entries.map((e) => {

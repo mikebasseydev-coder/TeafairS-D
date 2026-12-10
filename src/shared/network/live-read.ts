@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDeviceOffline } from "./connectivity";
 import { networkError, type AppError, type Result } from "./errors";
+import { onServerBack, RECONNECT_RETRY_MS } from "./reachability";
 import type { TileState } from "../ui/Bento";
 
 export const LIVE_POLL_MS = 30_000;
@@ -75,6 +76,19 @@ export function useLiveRead<T>(key: string | null, load: () => Promise<Result<T>
     const id = setInterval(() => void read(), pollMs);
     return () => clearInterval(id);
   }, [deviceOffline, key, pollMs, read]);
+
+  // the server out of reach while the device is online (a dropped link, the
+  // Redmi's adb tunnels): try again soon, and at once when anything reaches it
+  const unreachable = !deviceOffline && key !== null && s.key === key && !s.loading && s.error?.code === "NETWORK";
+  useEffect(() => {
+    if (!unreachable) return;
+    const id = setTimeout(() => void read(), RECONNECT_RETRY_MS);
+    const off = onServerBack(() => void read());
+    return () => {
+      clearTimeout(id);
+      off();
+    };
+  }, [unreachable, read]);
 
   // stable, so a caller can run it from an effect (a focus refresh, B6) without a read loop
   const refresh = useCallback(() => void read(), [read]);

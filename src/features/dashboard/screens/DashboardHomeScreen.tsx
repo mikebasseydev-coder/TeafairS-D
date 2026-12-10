@@ -37,6 +37,7 @@ import { BUCKET_COPY, activeCount, pipelineStages, tileLayout, trend, waitingWor
 
 const PERIODS = DASHBOARD_BUCKETS.map((b) => ({ key: b, label: BUCKET_COPY[b].label }));
 const OFFLINE = "Unavailable offline";
+const RECONNECTING = "Can't reach the server. Trying again…";
 const MISSING = "This figure is missing from the reply.";
 
 function errorWords(e: AppError): string {
@@ -72,6 +73,8 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
   const error = entry?.error ?? null;
   // the device's own state, or a request that could not reach the server
   const offline = deviceOffline || error?.code === "NETWORK";
+  // online, but the server is out of reach: said apart, and tried again every few seconds (use-dashboard)
+  const reconnecting = offline && !deviceOffline;
   const view = offline ? null : (entry?.view ?? null);
   const loading = !offline && (!entry || entry.loading);
   const copy = BUCKET_COPY[bucket];
@@ -219,14 +222,16 @@ export function DashboardHomeScreen({ readOnly = false, onOpenWeb, testID = "das
           subtitle={context}
           subtitleTestID="dashboard-context"
           pills={[
-            offline ? { tone: "warning", label: "Offline", testID: "dashboard-status" } : { tone: "success", label: "Online", testID: "dashboard-status" },
+            offline
+              ? { tone: "warning", label: reconnecting ? "Reconnecting" : "Offline", testID: "dashboard-status" }
+              : { tone: "success", label: "Online", testID: "dashboard-status" },
             ...(readOnly ? [{ tone: "neutral" as const, label: "Read only", testID: "read-only-badge" }] : []),
           ]}
           testID="dashboard-header"
         >
           <ChoiceButtons options={PERIODS} value={bucket} onChange={setBucket} label="Period" testIDPrefix="bucket" direction="strip" bleed={16} />
           <Text variant="caption" color="muted" testID="dashboard-updated">
-            {offline ? OFFLINE : view ? updatedAgo(view.generatedAt, now) : loading ? "Loading…" : ""}
+            {reconnecting ? RECONNECTING : offline ? OFFLINE : view ? updatedAgo(view.generatedAt, now) : loading ? "Loading…" : ""}
           </Text>
         </ScreenHeader>
 

@@ -11,6 +11,7 @@ import { gateway } from "../gateway";
 import { gatewaySchemas, type GatewayName } from "../gateways";
 import { newIdempotencyKey } from "../idempotency";
 import { log } from "../../observability/log";
+import { onServerBack } from "../reachability";
 import { rpc } from "../rpc";
 import type { AppRpcName } from "../rpc-map";
 import { supabase } from "../supabase";
@@ -81,6 +82,10 @@ export function resumeQueue(now = Date.now()): void {
   useQueueStore.getState().wake(now);
   kick();
 }
+
+// The server answers again after a network failure (any read or write, the
+// queue's own included): what waits is due now (Redmi, 2026-12-10).
+onServerBack(() => resumeQueue());
 
 /**
  * Validates and queues a write; returns its id, which is its idempotency

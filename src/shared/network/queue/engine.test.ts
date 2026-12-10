@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { AppError } from "../errors";
 import { __resetEngineForTest, discardQueued, drainOnce, enqueue, resumeQueue, retryQueued, SEND_TIMEOUT_MS, setQueueOnline, setSender, type Sender } from "./engine";
 import type { QueuedMutation } from "./queue-model";
+import { reportReach } from "../reachability";
 import { useQueueStatusStore } from "./queue-status-store";
 import { useQueueStore } from "./queue-store";
 import { __clearQueueablesForTest, registerQueueable } from "./registry";
@@ -205,5 +206,31 @@ describe("the way back online (Redmi, 2026-12-10: a queued order stayed queued a
     } finally {
       jest.useRealTimers();
     }
+  });
+  it("the server answering again after a network failure sends what waits at once (Redmi, 2026-12-10: the adb tunnels dropped)", async () => {
+    const sent = server((_e, attempt) => (attempt === 1 ? { ok: false, error: transient } : { ok: true, data: {} }));
+    const id = post("order");
+    await drainOnce(() => 0, () => 0.5);
+    expect(useQueueStore.getState().entries[0].nextAttemptAt).toBeGreaterThan(0);
+    // the device said online throughout; a read fails, then one reaches the server
+    reportReach(false);
+    jest.spyOn(Date, "now").mockReturnValue(3);
+    try {
+      reportReach(true);
+      expect(useQueueStore.getState().entries[0]).toMatchObject({ status: "PENDING", nextAttemptAt: 3, attempts: 1 });
+      expect(await drainOnce(() => 3)).toBe(1);
+      expect(sent.map((s) => s.key)).toEqual([id, id]);
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+
+  it("a network failure waits at most 30 s, however many tries it took", async () => {
+    server(() => ({ ok: false, error: transient }));
+    post("order");
+    for (let t = 0; t < 12; t++) await drainOnce(() => t * 10 * 60_000, () => 0.5);
+    const e = useQueueStore.getState().entries[0];
+    expect(e.attempts).toBe(12);
+    expect(e.nextAttemptAt - 11 * 10 * 60_000).toBe(30_000);
   });
 });

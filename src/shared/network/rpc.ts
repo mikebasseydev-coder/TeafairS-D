@@ -4,6 +4,7 @@ import type { Database } from "./database.types";
 import { fromPostgrest, networkError, type Result } from "./errors";
 import { UUID_V4 } from "./idempotency";
 import { APP_RPCS, type AppRpcName } from "./rpc-map";
+import { reportReach } from "./reachability";
 import { supabase } from "./supabase";
 
 type Fns = Database["public"]["Functions"];
@@ -22,9 +23,15 @@ export async function rpc<N extends AppRpcName>(name: N, args: RpcArgs<N>): Prom
   try {
     // The generated overloads make `rpc`'s own generics too narrow for a mapped name.
     const { data, error, status } = await (supabase().rpc as (n: string, a: object) => PromiseLike<{ data: unknown; error: { code?: string; message?: string; details?: unknown } | null; status: number }>)(name, a);
-    if (error) return { ok: false, error: fromPostgrest(error, status) };
+    if (error) {
+      const err = fromPostgrest(error, status);
+      reportReach(err.code !== "NETWORK");
+      return { ok: false, error: err };
+    }
+    reportReach(true);
     return { ok: true, data: data as RpcReturn<N> };
   } catch (e) {
+    reportReach(false);
     return { ok: false, error: networkError(e instanceof Error ? e.message : undefined) };
   }
 }

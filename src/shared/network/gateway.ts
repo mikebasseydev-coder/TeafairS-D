@@ -3,6 +3,7 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { fromGateway, networkError, type Result } from "./errors";
 import { gatewaySchemas, type GatewayBody, type GatewayName } from "./gateways";
+import { reportReach } from "./reachability";
 import { supabase } from "./supabase";
 
 export async function gateway<G extends GatewayName, R = unknown>(name: G, body: GatewayBody<G>): Promise<Result<R>> {
@@ -10,8 +11,12 @@ export async function gateway<G extends GatewayName, R = unknown>(name: G, body:
   if ("tenant_id" in (parsed as object)) throw new Error("the client never sends a tenant id (Spec A §9)");
   try {
     const { data, error } = await supabase().functions.invoke<R>(name, { body: parsed });
-    if (!error) return { ok: true, data: data as R };
+    if (!error) {
+      reportReach(true);
+      return { ok: true, data: data as R };
+    }
     if (error instanceof FunctionsHttpError) {
+      reportReach(true);
       const res = error.context as Response;
       let json: unknown = null;
       try {
@@ -21,8 +26,10 @@ export async function gateway<G extends GatewayName, R = unknown>(name: G, body:
       }
       return { ok: false, error: fromGateway(res.status, json as Parameters<typeof fromGateway>[1]) };
     }
+    reportReach(false);
     return { ok: false, error: networkError(error.message) };
   } catch (e) {
+    reportReach(false);
     return { ok: false, error: networkError(e instanceof Error ? e.message : undefined) };
   }
 }
