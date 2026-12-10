@@ -82,6 +82,18 @@ describe("Monvelo at checkout (B7)", () => {
       expect(verdict({ ...noTerms, onboarding: null }, { Sunbloom: 9500 }).state).toBe("unavailable");
     });
 
+    it("consent on file, only the cutoff stops it: the reason says so (Redmi, 2026-12-10)", () => {
+      const late = parseCheckout({ ...OK, available: false, reason: "today's Monvelo order cutoff has passed", brands: [], enrolled: true });
+      expect(verdict(late, { Purerigin: 1 })).toMatchObject({
+        state: "unavailable",
+        reason: "today's Monvelo order cutoff has passed (consent on file)",
+        onboarding: null,
+      });
+      // an available enrolled shop says nothing extra; an older reply is not enrolled
+      expect(verdict(parseCheckout({ ...OK, enrolled: true }), { Purerigin: 1 })).toMatchObject({ state: "available", reason: null });
+      expect(OK.enrolled).toBe(false);
+    });
+
     it("no onboarding in the reply (Monvelo off, no owner) is a plain refusal", () => {
       const shut = parseCheckout({ ...OK, available: false, reason: "Monvelo is not switched on for this tenant", brands: [] });
       expect(verdict(shut, { Purerigin: 1 })).toMatchObject({ state: "unavailable", onboarding: null });

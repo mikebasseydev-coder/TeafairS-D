@@ -214,6 +214,9 @@ test("an ASA sees the owner's-code consent step for an owned shop not yet in Mon
   await tab.getByTestId(`product-${PR200}-stepper-plus`).click();
   await tab.getByTestId("order-shop").click();
   await page.getByTestId(`shop-option-${t.shopId}`).click();
+  // the sheet must be gone first, or it swallows the cart bar's tap (flaked twice, 2026-12-10)
+  await expect(page.getByTestId("shop-sheet")).toBeHidden();
+  await expect(tab.getByTestId("order-shop-name")).toHaveText(t.shopName);
   await page.getByTestId("cart-bar").click();
   const cart = page.getByTestId("cart");
   await expect(cart.getByTestId("settle-MONVELO")).toContainText("The shop's consent first", { timeout: 20_000 });

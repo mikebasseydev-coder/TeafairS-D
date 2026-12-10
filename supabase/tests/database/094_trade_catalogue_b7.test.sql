@@ -217,7 +217,7 @@ select throws_ok($$ update public.orders set settlement_method = 'BARTER' where 
 
 -- ── 5. get_monvelo_checkout ─────────────────────────────────────────────
 select pg_temp.act(pg_temp.p(4), pg_temp.t1());
-select is(public.get_monvelo_checkout(pg_temp.shop(2)) - 'supply_date' - 'cutoff_at' - 'onboarding',
+select is(public.get_monvelo_checkout(pg_temp.shop(2)) - 'supply_date' - 'cutoff_at' - 'onboarding' - 'enrolled',
           '{"available":false,"reason":"the shop has no owner account, so it cannot use Monvelo","brands":[]}'::jsonb,
           'an unenrolled shop with no owner account: onboarding cannot reach anyone (2026-12-08)');
 create temp table mv on commit drop as select public.get_monvelo_checkout(pg_temp.shop(1)) as c;

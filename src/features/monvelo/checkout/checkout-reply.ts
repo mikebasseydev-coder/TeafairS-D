@@ -36,6 +36,8 @@ const reply = z.object({
   supply_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   cutoff_at: z.string(),
   onboarding: onboarding.nullable().optional().transform((v) => v ?? null),
+  /** The shop's consent is on file (an ACTIVE enrolment; 2026-12-10). Older replies: false. */
+  enrolled: z.boolean().optional().transform((v) => v ?? false),
   brands: z.array(brand).max(200),
 });
 export type MonveloCheckout = z.infer<typeof reply>;
@@ -61,7 +63,9 @@ export type CheckoutVerdict = {
 export function verdict(c: MonveloCheckout, amounts: Readonly<Record<string, number>>): CheckoutVerdict {
   const ob = c.onboarding;
   const v = brandVerdict(c, amounts);
-  if (!ob) return v;
+  // consent given, only the day stops it (Redmi, 2026-12-10): say so, or it
+  // reads as a missing consent step
+  if (!ob) return v.state === "unavailable" && c.enrolled ? { ...v, reason: `${v.reason} (consent on file)` } : v;
   // The server offers onboarding only when consent can be given now, so the
   // step always shows (2026-12-09): the day's gates (the cutoff, the supply
   // day) never hide it. Their reason rides along, for after the consent; the

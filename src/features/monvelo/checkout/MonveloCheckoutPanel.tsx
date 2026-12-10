@@ -121,6 +121,7 @@ const SAMPLE: MonveloCheckout = {
   supply_date: "2026-12-08",
   cutoff_at: "2026-12-07T14:00:00Z",
   onboarding: null,
+  enrolled: true,
   brands: [
     { brand: "Purerigin", blocked: null, limit: 200000, exposure: 0, remaining: 200000 },
     { brand: "Sunbloom", blocked: "no approved Monvelo terms", limit: 200000, exposure: 0, remaining: 200000 },
@@ -134,7 +135,7 @@ export function MonveloCheckoutPanelSample({ state, amounts, chosen, onState }: 
     state === "offline"
       ? { ...base, view: null, error: networkError("The device is offline"), offline: true }
       : state === "not-enrolled"
-        ? { ...base, view: { ...SAMPLE, available: false, reason: "the shop has no owner account, so it cannot use Monvelo", brands: [] } }
+        ? { ...base, view: { ...SAMPLE, available: false, enrolled: false, reason: "the shop has no owner account, so it cannot use Monvelo", brands: [] } }
         : state === "onboard-owner"
           ? { ...base, view: { ...SAMPLE, brands: [SAMPLE.brands[0]], onboarding: { ...SAMPLE_ONBOARDING("OWNER_CONSENT"), area_id: SAMPLE_AREAS[0].id } } }
           : state === "onboard-agent"

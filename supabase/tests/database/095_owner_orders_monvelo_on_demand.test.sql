@@ -157,7 +157,7 @@ select is((select jsonb_build_object('teafair', o.teafair_agent_id, 'placed', o.
 select pg_temp.act(pg_temp.p(9));
 create temp table c1 on commit drop as select public.get_monvelo_checkout(pg_temp.shop(2)) as c;
 select is((select c - 'supply_date' - 'cutoff_at' from c1),
-          jsonb_build_object('available', false, 'reason', 'choose the shop''s Monvelo area', 'brands', '[]'::jsonb,
+          jsonb_build_object('available', false, 'reason', 'choose the shop''s Monvelo area', 'brands', '[]'::jsonb, 'enrolled', false,
             'onboarding', jsonb_build_object('mode', 'OWNER_CONSENT', 'consent_version', 'MV-SHARE-2026-10', 'area_id', null,
               'areas', jsonb_build_array(jsonb_build_object('id', pg_temp.area('Xenon'), 'name', 'Xenon'),
                                          jsonb_build_object('id', pg_temp.area('Yaba'), 'name', 'Yaba')))),
@@ -200,10 +200,10 @@ select is((select jsonb_build_object('mode', c -> 'onboarding' -> 'mode', 'cutof
           jsonb_build_object('mode', 'OWNER_CONSENT', 'cutoff', true, 'available', false),
           'after the cutoff an unenrolled shop still gets the consent step, the cutoff beside it');
 select pg_temp.act(pg_temp.p(7));
-select is((select jsonb_build_object('onboarding', c -> 'onboarding', 'cutoff', c ->> 'reason' ~ 'cutoff has passed')
+select is((select jsonb_build_object('onboarding', c -> 'onboarding', 'enrolled', c -> 'enrolled', 'cutoff', c ->> 'reason' ~ 'cutoff has passed')
              from (select public.get_monvelo_checkout(pg_temp.shop(1)) as c) x),
-          jsonb_build_object('onboarding', null, 'cutoff', true),
-          'after the cutoff an enrolled shop gets no consent step, only the cutoff');
+          jsonb_build_object('onboarding', null, 'enrolled', true, 'cutoff', true),
+          'after the cutoff an enrolled shop gets no consent step: its consent is on file, only the cutoff stops it');
 select pg_temp.reset();
 update public.monvelo_platform_settings set order_cutoff_local = '23:59:59';
 
