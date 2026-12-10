@@ -6,7 +6,8 @@
 import { memo, useCallback, type ReactElement } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { naira } from "@/shared/format";
-import { Banner, Button, ChoiceButtons, EmptyState, IconDisc, KeyboardAwareScroll, ScreenHeader, Stepper, Text, useTheme, Glyph, type ChoiceOption } from "@/shared/ui";
+import { queueLabel, queueTone, type QueueStatus } from "@/shared/network/queue/queue-tone";
+import { Badge, Banner, Button, ChoiceButtons, EmptyState, IconDisc, KeyboardAwareScroll, ScreenHeader, Stepper, Text, useTheme, Glyph, type ChoiceOption } from "@/shared/ui";
 import { ProductThumb, unitLabel } from "../components/ProductCard";
 import { ShopRow } from "../components/ShopPicker";
 import type { OrderShop, Product } from "../services/catalogue-reply";
@@ -14,6 +15,20 @@ import { lineWords, roomFor, unitSize, MAX_UNITS_PER_LINE, type CartRow, type Ca
 import { SETTLEMENTS, SETTLEMENT_WORDS, type Settlement } from "../services/catalogue-service";
 
 const CONTENT_MAX = 720;
+
+/** The confirmation follows the order's own queue entry (Redmi, 2026-12-10). */
+const QUEUED_TITLE: Record<QueueStatus, (shop: string) => string> = {
+  PENDING: (shop) => `Order for ${shop} is in the queue`,
+  IN_FLIGHT: (shop) => `Sending the order for ${shop}`,
+  DONE: (shop) => `Order for ${shop} is placed`,
+  TERMINAL: (shop) => `The order for ${shop} needs attention`,
+};
+const QUEUED_LINE: Record<QueueStatus, string> = {
+  PENDING: "It sends now, or as soon as this phone reconnects, once only.",
+  IN_FLIGHT: "Sending now, once only.",
+  DONE: "The server has it.",
+  TERMINAL: "It was refused: the reason is in Needs attention.",
+};
 
 /** What the route's Monvelo panel found for the chosen shop. */
 /** onboard: the shop can use Monvelo once its owner consents, in the panel (2026-12-08). */
@@ -32,7 +47,7 @@ export type CartViewProps = {
   onRemove: (sku: string) => void;
   onSubmit: () => void;
   /** Set once the order is queued: the shop's name and whether Monvelo follows it. */
-  queued?: { shop: string; total: number; monvelo: boolean } | null;
+  queued?: { shop: string; total: number; monvelo: boolean; status: QueueStatus } | null;
   onDone: () => void;
   onBack: () => void;
   offline: boolean;
@@ -123,10 +138,11 @@ export function CartView(p: CartViewProps) {
           <View className="items-center rounded-lg border border-hairline bg-surface" style={{ padding: 24, gap: 12 }} testID="cart-queued">
             <IconDisc name="check" size={56} />
             <Text variant="title" style={{ textAlign: "center" }}>
-              {`Order for ${p.queued.shop} is in the queue`}
+              {QUEUED_TITLE[p.queued.status](p.queued.shop)}
             </Text>
+            <Badge tone={queueTone[p.queued.status]} label={queueLabel[p.queued.status]} testID="cart-queued-status" />
             <Text variant="body" color="muted" style={{ textAlign: "center" }}>
-              {`${naira(p.queued.total)}. It sends now, or as soon as this phone reconnects, once only.`}
+              {`${naira(p.queued.total)}. ${QUEUED_LINE[p.queued.status]}`}
             </Text>
             {p.queued.monvelo ? (
               <Text variant="body" color="muted" style={{ textAlign: "center" }} testID="cart-queued-monvelo">
@@ -137,7 +153,7 @@ export function CartView(p: CartViewProps) {
               If the order is refused, it moves to Needs attention with the reason.
             </Text>
           </View>
-          {p.offline ? <Banner tone="warning" title="Offline — will send when connected" message="The order waits on this phone, once only, and sends by itself." testID="cart-queued-offline" /> : null}
+          {p.offline && (p.queued.status === "PENDING" || p.queued.status === "IN_FLIGHT") ? <Banner tone="warning" title="Offline — will send when connected" message="The order waits on this phone, once only, and sends by itself." testID="cart-queued-offline" /> : null}
           <Button label="Start a new order" onPress={p.onDone} testID="cart-new-order" />
         </View>
       </ScrollView>

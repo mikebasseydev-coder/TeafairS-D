@@ -8,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(38);
+select plan(40);
 
 -- ── fixtures (as postgres) ──────────────────────────────────────────────
 -- T1 = TEAFAIR. Zone Osun:
@@ -187,6 +187,25 @@ select is((select jsonb_build_object('mode', c -> 'onboarding' -> 'mode', 'area'
           jsonb_build_object('mode', 'OWNER_CODE', 'area', pg_temp.area('Ola')),
           'a field agent onboards an owned shop with the owner''s code, in the agent''s own area');
 select ok((select c::text !~ '(phone|\+234|@)' from c3), 'no phone or email in the checkout read');
+
+-- ── 3b. past the day's cutoff (Redmi, 2026-12-10) ───────────────────────
+-- The consent step is still offered, with the cutoff beside it; a shop that
+-- has already consented gets no step, only the cutoff (that is what the Redmi
+-- showed for a shop its owner had enrolled earlier the same evening).
+select pg_temp.reset();
+update public.monvelo_platform_settings set order_cutoff_local = '00:00:00';
+select pg_temp.act(pg_temp.p(9));
+select is((select jsonb_build_object('mode', c -> 'onboarding' -> 'mode', 'cutoff', c ->> 'reason' ~ 'cutoff has passed', 'available', c -> 'available')
+             from (select public.get_monvelo_checkout(pg_temp.shop(2), pg_temp.area('Xenon')) as c) x),
+          jsonb_build_object('mode', 'OWNER_CONSENT', 'cutoff', true, 'available', false),
+          'after the cutoff an unenrolled shop still gets the consent step, the cutoff beside it');
+select pg_temp.act(pg_temp.p(7));
+select is((select jsonb_build_object('onboarding', c -> 'onboarding', 'cutoff', c ->> 'reason' ~ 'cutoff has passed')
+             from (select public.get_monvelo_checkout(pg_temp.shop(1)) as c) x),
+          jsonb_build_object('onboarding', null, 'cutoff', true),
+          'after the cutoff an enrolled shop gets no consent step, only the cutoff');
+select pg_temp.reset();
+update public.monvelo_platform_settings set order_cutoff_local = '23:59:59';
 
 -- ── 4. the owner's own consent ──────────────────────────────────────────
 select pg_temp.act(pg_temp.p(9));

@@ -109,6 +109,17 @@ export function dependentsOf(entries: QueuedMutation[], id: string): Set<string>
 export type SendOutcome = { ok: true; data: unknown } | { ok: false; error: AppError };
 
 /**
+ * Back online, or back in the foreground (Redmi, 2026-12-10): every queued
+ * entry still waiting out a backoff is due now. The backoff spaces out tries
+ * against a server that keeps failing; it must not hold an order for minutes
+ * after the phone reconnects. Attempts are kept; only the wait is waived.
+ */
+export function dueNow(entries: QueuedMutation[], now: number): QueuedMutation[] {
+  if (!entries.some((e) => e.status === "PENDING" && e.nextAttemptAt > now)) return entries;
+  return entries.map((e) => (e.status === "PENDING" && e.nextAttemptAt > now ? { ...e, nextAttemptAt: now } : e));
+}
+
+/**
  * What a reply does. Success: DONE, with the reply. A transient failure
  * (network, 503, timeout): PENDING again, same key, after the backoff. A
  * session failure: PENDING, not counted as an attempt (the runner refreshes

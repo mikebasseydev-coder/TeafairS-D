@@ -104,6 +104,13 @@ export const SEED = {
   ownedShopId: sid("shop:0"),
   /** The second Ojodu outlet: owned by newShopOwner, never enrolled in Monvelo. */
   newOwnedShopId: sid("shop:1"),
+  /**
+   * The two owned outlets carry their owners' names (2026-12-10): with faker
+   * names ("Ajakaiye Supermarket") nobody could tell Kemi Lawal's outlet in the
+   * ASA's "Order for which shop?" list. The other 13 keep faker names.
+   */
+  ownedShopName: "Funke Akande Provisions",
+  newOwnedShopName: "Kemi Lawal Supermarket",
   /** An ACTIVE Monvelo POS agent recruited by the ASA; the fintech agent is its staff. */
   monveloAgentId: sid("monvelo-agent:ojodu-liquidity"),
   monveloAgentNetworkId: "MP-SEED-OJODU-0001",
@@ -465,7 +472,7 @@ async function main() {
          where id in (${sid("tu:asa")}, ${sid("tu:zsa")})`;
 
       // the shop owner owns the first Ojodu outlet (the owner reads it under retail_shops_select_network)
-      await tx`update public.retail_shops set owner_id = ${ids.shopOwner} where id = ${SEED.ownedShopId}`;
+      await tx`update public.retail_shops set owner_id = ${ids.shopOwner}, shop_name = ${SEED.ownedShopName} where id = ${SEED.ownedShopId}`;
       // ...and is an ACTIVE RETAIL_SHOP_OWNER of TEAFAIR (primary, PIN 2580), so the
       // universal email sign-in lands on Restock: the buyer reads (B4d) and the
       // catalogue (B7) assert that role live, and the owner's Monvelo RPCs
@@ -481,7 +488,7 @@ async function main() {
 
       // 2026-12-09: a second owner whose Ojodu outlet is not enrolled, so the
       // Monvelo consent step at checkout can be seen and tested on a device
-      await tx`update public.retail_shops set owner_id = ${ids.newShopOwner} where id = ${SEED.newOwnedShopId}`;
+      await tx`update public.retail_shops set owner_id = ${ids.newShopOwner}, shop_name = ${SEED.newOwnedShopName} where id = ${SEED.newOwnedShopId}`;
       await tx`
         insert into public.tenant_users (id, tenant_id, profile_id, role, is_primary, status, pin_hash)
         values (${sid("tu:new-shop-owner")}, ${T}, ${ids.newShopOwner}, 'RETAIL_SHOP_OWNER', true, 'ACTIVE',
@@ -648,8 +655,8 @@ async function main() {
     console.log("Monvelo: TEAFAIR opted in; ASA, ZSA, operator, shop owner, 1 ACTIVE POS agent with 1 staff member");
     console.log("second tenant LAGOSFMCG: 1 zone, 1 territory, 1 area, 1 depot, 2 SKUs, a TM and an ASA, Monvelo off");
     console.log("device persona redmi-tm@rtm.local: TM in TEAFAIR (primary, PIN 2580) and SUREACH (PIN 1590)");
-    console.log(`shop owner shop-owner@rtm.local: RETAIL_SHOP_OWNER in TEAFAIR (PIN ${SEED.fieldPin}), lands on Restock`);
-    console.log(`shop owner new-shop-owner@rtm.local (PIN ${SEED.fieldPin}): the second Ojodu outlet, not in Monvelo: the consent step at checkout`);
+    console.log(`shop owner shop-owner@rtm.local: RETAIL_SHOP_OWNER in TEAFAIR (PIN ${SEED.fieldPin}), owns "${SEED.ownedShopName}", lands on Restock`);
+    console.log(`shop owner new-shop-owner@rtm.local (PIN ${SEED.fieldPin}): owns "${SEED.newOwnedShopName}" (Ojodu), not in Monvelo: the consent step at checkout, once; a re-seed clears the consent`);
     console.log(`catalogue (B7): asa@rtm.local, zsa@rtm.local and shop-owner@rtm.local order from TEAFAIR (PIN ${SEED.fieldPin}); regional warehouses in Ojodu and Omole; the owner's outlet is Monvelo-ready for Purerigin`);
     console.log("vault gateway_secret: set");
   } finally {

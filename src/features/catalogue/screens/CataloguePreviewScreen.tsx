@@ -72,7 +72,7 @@ export function CataloguePreviewScreen({ monvelo }: { monvelo: (a: MonveloPanelA
             return rest;
           })}
           onSubmit={() => setState("queued")}
-          queued={state === "queued" ? { shop: SHOPS[0].name, total: summary.subtotal || 111000, monvelo: settlement === "MONVELO" } : null}
+          queued={state === "queued" ? { shop: SHOPS[0].name, total: summary.subtotal || 111000, monvelo: settlement === "MONVELO", status: "PENDING" } : null}
           onDone={() => setState("shelf")}
           onBack={() => setState("shelf")}
           offline={false}

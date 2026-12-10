@@ -6,6 +6,7 @@
 // another user or tenant. The database stays the judge: assert_tenant_role
 // re-checks the live membership and the role on every write, and
 // idempotency_begin turns a resend into the first answer.
+import { networkError } from "../errors";
 import { gateway } from "../gateway";
 import { gatewaySchemas, type GatewayName } from "../gateways";
 import { newIdempotencyKey } from "../idempotency";
@@ -35,6 +36,24 @@ export const liveSender: Sender = async (e) => {
   return gateway(e.operation as GatewayName, { idempotency_key: e.id, ...e.payload } as never);
 };
 
+/**
+ * A send that has not answered by then counts as a network failure, so one
+ * hung request (React Native's fetch has no timeout of its own) can never
+ * hold the drain: the entry is retried with the same key, and the server's
+ * idempotency turns a late duplicate into the first answer.
+ */
+export const SEND_TIMEOUT_MS = 30_000;
+
+function withTimeout(p: Promise<SendOutcome>, ms: number): Promise<SendOutcome> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<SendOutcome>((resolve) => {
+    t = setTimeout(() => resolve({ ok: false, error: networkError("No answer in time") }), ms);
+  });
+  return Promise.race([p.catch((e: unknown) => ({ ok: false as const, error: networkError(e instanceof Error ? e.message : undefined) })), late]).finally(() =>
+    clearTimeout(t),
+  );
+}
+
 let sender: Sender = liveSender;
 let online = true;
 let draining = false;
@@ -45,10 +64,22 @@ export function setSender(s: Sender): void {
   sender = s;
 }
 
-/** The runtime reports the device's connectivity (expo-network). */
-export function setQueueOnline(value: boolean): void {
+/**
+ * The runtime reports the device's connectivity (expo-network). Coming back
+ * online waives every pending backoff and sends at once (Redmi, 2026-12-10).
+ */
+export function setQueueOnline(value: boolean, now = Date.now()): void {
+  const back = value && !online;
   online = value;
+  if (back) useQueueStore.getState().wake(now);
   if (value) kick();
+}
+
+/** Back in the foreground: what waits is due now, if the device is online. */
+export function resumeQueue(now = Date.now()): void {
+  if (!online) return;
+  useQueueStore.getState().wake(now);
+  kick();
 }
 
 /**
@@ -100,7 +131,7 @@ export async function drainOnce(now = () => Date.now(), rand = Math.random): Pro
       const batch = readyToSend(useQueueStore.getState().entries, session, now());
       if (!batch.length || !online) break;
       useQueueStore.getState().markInFlight(batch.map((e) => e.id));
-      const outcomes = await Promise.all(batch.map(async (e) => [e, await sender(e)] as const));
+      const outcomes = await Promise.all(batch.map(async (e) => [e, await withTimeout(sender(e), SEND_TIMEOUT_MS)] as const));
       // the queue was rebound (tenant switch, sign-out) mid-send: the replies belong to the old queue
       if (useQueueStore.getState().boundTo !== boundTo) break;
       let refreshFailed = false;

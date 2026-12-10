@@ -13,6 +13,7 @@ import {
   applyOutcome,
   countsFor,
   discardEntry,
+  dueNow,
   pruneDone,
   recoverEntries,
   retryEntry,
@@ -36,6 +37,8 @@ type QueueState = {
   retry: (id: string, now: number) => void;
   discard: (id: string, now: number) => void;
   prune: (now: number) => void;
+  /** Waive every pending backoff (a reconnect, a return to the foreground). */
+  wake: (now: number) => void;
   /** After a rehydrate: repair, then mark who owns the queue. */
   markBound: (ns: string, session: QueueSession, now: number) => void;
 };
@@ -54,6 +57,11 @@ export const useQueueStore = create<QueueState>()(
       prune: (now) =>
         set((s) => {
           const entries = pruneDone(s.entries, now);
+          return entries === s.entries ? s : { entries };
+        }),
+      wake: (now) =>
+        set((s) => {
+          const entries = dueNow(s.entries, now);
           return entries === s.entries ? s : { entries };
         }),
       markBound: (boundTo, session, now) => set((s) => ({ boundTo, session, entries: recoverEntries(s.entries, now) })),

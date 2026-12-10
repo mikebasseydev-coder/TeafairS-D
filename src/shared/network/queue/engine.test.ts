@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { AppError } from "../errors";
-import { __resetEngineForTest, discardQueued, drainOnce, enqueue, retryQueued, setQueueOnline, setSender, type Sender } from "./engine";
+import { __resetEngineForTest, discardQueued, drainOnce, enqueue, resumeQueue, retryQueued, SEND_TIMEOUT_MS, setQueueOnline, setSender, type Sender } from "./engine";
 import type { QueuedMutation } from "./queue-model";
 import { useQueueStatusStore } from "./queue-status-store";
 import { useQueueStore } from "./queue-store";
@@ -145,5 +145,65 @@ describe("the offline queue engine (Spec B §8)", () => {
     expect(sent).toEqual([]);
     useQueueStore.setState({ session: null, boundTo: null });
     expect(() => post("nowhere")).toThrow(/not ready/);
+  });
+});
+
+describe("the way back online (Redmi, 2026-12-10: a queued order stayed queued after Airplane Mode went off)", () => {
+  const transient = err("NETWORK", "transient", false);
+
+  it("a reconnect waives the backoff: what failed while the signal dropped is sent at once", async () => {
+    const sent = server((_e, attempt) => (attempt === 1 ? { ok: false, error: transient } : { ok: true, data: {} }));
+    const id = post("order");
+    await drainOnce(() => 0, () => 0.5);
+    const waiting = useQueueStore.getState().entries[0];
+    expect(waiting).toMatchObject({ status: "PENDING", attempts: 1 });
+    expect(waiting.nextAttemptAt).toBeGreaterThan(1_000);
+
+    setQueueOnline(false);
+    setQueueOnline(true, 1_000);
+    expect(useQueueStore.getState().entries[0]).toMatchObject({ nextAttemptAt: 1_000, attempts: 1 });
+    expect(await drainOnce(() => 1_000)).toBe(1);
+    expect(sent.map((s) => s.key)).toEqual([id, id]);
+  });
+
+  it("staying online does not waive anything: only the way back does", async () => {
+    server(() => ({ ok: false, error: transient }));
+    post("order");
+    await drainOnce(() => 0, () => 0.5);
+    const before = useQueueStore.getState().entries[0].nextAttemptAt;
+    setQueueOnline(true, 10);
+    expect(useQueueStore.getState().entries[0].nextAttemptAt).toBe(before);
+  });
+
+  it("back in the foreground, online: due at once; offline: left alone", async () => {
+    server(() => ({ ok: false, error: transient }));
+    post("order");
+    await drainOnce(() => 0, () => 0.5);
+    const before = useQueueStore.getState().entries[0].nextAttemptAt;
+    setQueueOnline(false);
+    resumeQueue(5);
+    expect(useQueueStore.getState().entries[0].nextAttemptAt).toBe(before);
+    // online all along (a missed network event): the foreground alone wakes it
+    __resetEngineForTest();
+    server(() => ({ ok: false, error: transient }));
+    resumeQueue(7);
+    expect(useQueueStore.getState().entries[0].nextAttemptAt).toBe(7);
+  });
+
+  it("a send that never answers times out as a network failure, so the drain is never held", async () => {
+    jest.useFakeTimers();
+    try {
+      setSender(() => new Promise(() => undefined));
+      post("order");
+      const run = drainOnce(() => 0, () => 0.5);
+      await jest.advanceTimersByTimeAsync(SEND_TIMEOUT_MS);
+      expect(await run).toBe(0);
+      expect(useQueueStore.getState().entries[0]).toMatchObject({ status: "PENDING", attempts: 1, lastError: { code: "NETWORK" } });
+      // the drain is free again
+      setSender(async () => ({ ok: true, data: {} }));
+      expect(await drainOnce(() => 10 * 60_000)).toBe(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

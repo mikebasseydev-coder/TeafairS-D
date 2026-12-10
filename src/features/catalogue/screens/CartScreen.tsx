@@ -12,6 +12,8 @@ import type { OrderShop } from "../services/catalogue-reply";
 import { orderLines, summarise } from "../services/cart";
 import { queueOrder, type Settlement } from "../services/catalogue-service";
 import { naira } from "@/shared/format";
+import { useQueueStore } from "@/shared/network/queue/queue-store";
+import type { QueueStatus } from "@/shared/network/queue/queue-tone";
 import { Banner } from "@/shared/ui";
 import { useCartStore } from "../store/cart-store";
 import { CartView, type MonveloChoice } from "./CartView";
@@ -51,7 +53,10 @@ export function CartScreen({ onBack, monveloPanel, afterQueued }: CartScreenProp
   const clearOrder = useCartStore((s) => s.clearOrder);
   const [picking, setPicking] = useState(false);
   const [monvelo, setMonvelo] = useState<MonveloChoice>({ state: "unknown" });
-  const [queued, setQueued] = useState<{ shop: string; total: number; monvelo: boolean } | null>(null);
+  const [queued, setQueued] = useState<{ key: string; shop: string; total: number; monvelo: boolean } | null>(null);
+  // the order's own entry, live (Redmi 2026-12-10: the screen said "in the
+  // queue" long after it had sent); a pruned entry was sent
+  const status = useQueueStore((s): QueueStatus | null => (queued ? (s.entries.find((e) => e.id === queued.key)?.status ?? "DONE") : null));
   const [note, setNote] = useState<string | null>(null);
 
   const summary = useMemo(() => summarise(cart, d.catalogue?.products ?? []), [cart, d.catalogue]);
@@ -69,7 +74,7 @@ export function CartScreen({ onBack, monveloPanel, afterQueued }: CartScreenProp
     try {
       const key = queueOrder({ shop, lines: orderLines(summary), settlement, namesTerritory: d.namesTerritory, totalWords: naira(summary.subtotal) });
       const mv = settlement === "MONVELO" && afterQueued ? afterQueued(key, settlement, shop.name) : false;
-      setQueued({ shop: shop.name, total: summary.subtotal, monvelo: mv });
+      setQueued({ key, shop: shop.name, total: summary.subtotal, monvelo: mv });
       setNote(null);
       clearOrder();
     } catch (e) {
@@ -93,7 +98,7 @@ export function CartScreen({ onBack, monveloPanel, afterQueued }: CartScreenProp
         onStep={stepLine}
         onRemove={remove}
         onSubmit={submit}
-        queued={queued}
+        queued={queued && status ? { shop: queued.shop, total: queued.total, monvelo: queued.monvelo, status } : null}
         onDone={() => {
           setQueued(null);
           onBack();

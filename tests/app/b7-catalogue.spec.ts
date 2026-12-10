@@ -97,11 +97,15 @@ test("an ASA orders 2 cartons and a pack at 360 dp, offline, and it lands once w
   await expect(cart.getByTestId("cart-status")).toHaveText("Offline · it will queue");
   await cart.getByTestId("cart-submit").click();
   await expect(page.getByTestId("cart-queued")).toContainText(`Order for ${shopName} is in the queue`);
+  await expect(page.getByTestId("cart-queued-status")).toHaveText("Queued");
   expect(await shopOrders(shopId)).toEqual([]);
 
   // back online: placed once, with the key made at enqueue on every try
   await context.setOffline(false);
   await expect.poll(async () => (await shopOrders(shopId)).length, { timeout: 40_000 }).toBe(1);
+  // the confirmation follows the order's own entry (Redmi, 2026-12-10)
+  await expect(page.getByTestId("cart-queued-status")).toHaveText("Sent", { timeout: 20_000 });
+  await expect(page.getByTestId("cart-queued")).toContainText(`Order for ${shopName} is placed`);
   expect(await shopOrders(shopId)).toEqual([{ settlement_method: "TRANSFER_ON_DELIVERY", total_amount: "111000.00", channel: "FIELD_SALES" }]);
   expect(new Set(placed.map((b) => b.p_idempotency_key)).size).toBe(1);
   expect(placed[0]).toMatchObject({
@@ -182,6 +186,9 @@ test("a shop owner orders for their own shop from Restock at 360 dp, offline fro
   // back online: placed once
   await context.setOffline(false);
   await expect.poll(async () => (await shopOrders(t.shopId)).length, { timeout: 40_000 }).toBe(1);
+  await expect(page.getByTestId("cart-queued-status")).toHaveText("Sent", { timeout: 20_000 });
+  await expect(page.getByTestId("cart-queued")).toContainText(`Order for ${t.shopName} is placed`);
+  await expect(page.getByTestId("cart-queued-offline")).toHaveCount(0);
   expect(await shopOrders(t.shopId)).toEqual([{ settlement_method: "CASH_ON_DELIVERY", total_amount: "48000.00", channel: "FIELD_SALES" }]);
   // the territory's TM is accountable; the owner placed it
   expect(await shopOrderAgents(t.shopId)).toEqual([{ teafair_agent_id: tm.id, placed_by: owner.id }]);

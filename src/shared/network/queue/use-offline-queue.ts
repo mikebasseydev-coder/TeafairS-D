@@ -5,11 +5,17 @@
 // because over `adb reverse` a fetch to the local stack still succeeds).
 // It takes the user and tenant as arguments: shared code never imports a
 // feature, so the route passes them in from auth.
+//
+// Redmi, 2026-12-10: an order queued in Airplane Mode stayed queued after
+// Airplane Mode went off. Now the device state is re-read on the way back
+// (connectivity.ts), a reconnect or a return to the foreground waives the
+// backoff and drains at once, and a send that never answers times out.
 import { useEffect } from "react";
+import { AppState } from "react-native";
 import { log } from "../../observability/log";
 import { namespaceId, openTenantStore } from "../../storage/mmkv";
 import { useDeviceOffline } from "../connectivity";
-import { kick, setQueueOnline } from "./engine";
+import { kick, resumeQueue, setQueueOnline } from "./engine";
 import { queueStorage, useQueueStore } from "./queue-store";
 
 export function useOfflineQueue(userId: string | null, tenantId: string | null): void {
@@ -19,6 +25,13 @@ export function useOfflineQueue(userId: string | null, tenantId: string | null):
   useEffect(() => {
     setQueueOnline(!offline);
   }, [offline]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") resumeQueue();
+    });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     if (!userId || !tenantId) return;

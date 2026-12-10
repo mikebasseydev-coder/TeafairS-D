@@ -228,6 +228,23 @@ test.describe("Monvelo personas: claims and live membership", () => {
     expect(await rows(request, shopOwner, `monvelo_agents?select=id`)).toHaveLength(0);
   });
 
+  test("the ASA's 'Order for which shop?' list holds both owned Ojodu outlets by their owners' names, with no phone (Redmi 2026-12-10)", async ({ request }) => {
+    const res = await request.post("/rest/v1/rpc/get_field_order_shops", {
+      headers: { ...authHeaders(asa), "Content-Type": "application/json" }, data: {},
+    });
+    expect(res.status()).toBe(200);
+    const shops = (await res.json()) as Record<string, unknown>[];
+    expect(shops).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: SEED.newOwnedShopId, name: SEED.newOwnedShopName, territory_id: SEED.ojoduTerritoryId }),
+      expect.objectContaining({ id: SEED.ownedShopId, name: SEED.ownedShopName, territory_id: SEED.ojoduTerritoryId }),
+    ]));
+    // territory scope: every shop is the ASA's own territory's; zero phone exposure
+    for (const s of shops) {
+      expect(s.territory_id).toBe(SEED.ojoduTerritoryId);
+      expect(Object.keys(s).sort()).toEqual(["address", "id", "name", "territory", "territory_id"]);
+    }
+  });
+
   test("the fintech agent is staff of the ACTIVE POS agent and reads it and its own exposure", async ({ request }) => {
     const app = fintechAgent.claims.app_metadata;
     expect(app.tenant_ids ?? []).toEqual([]);
