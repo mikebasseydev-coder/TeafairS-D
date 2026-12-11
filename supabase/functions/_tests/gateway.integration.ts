@@ -1144,7 +1144,7 @@ Deno.test({
     await must(client.auth.resetPasswordForEmail(u.email, { redirectTo: "http://127.0.0.1:3000/reset-password" }));
     const mail = resendEmails.slice(before).find((m) => m.to.includes(u.email));
     assert(mail, "Resend got the recovery email");
-    assertEquals(mail.subject, "Reset your Teafair password");
+    assertEquals(mail.subject, "Set or reset your Teafair password");
     assert(mail.idempotencyKey?.endsWith(":recovery"), String(mail.idempotencyKey));
 
     const link = new URL(/href="([^"]+)"/.exec(mail.html)![1].replaceAll("&amp;", "&"));

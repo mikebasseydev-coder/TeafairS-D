@@ -56,9 +56,12 @@ describe("the role shells (Spec B §10)", () => {
   });
 });
 
-describe("B4a: the DSA (Direct Sales Manager) gets a manager's home", () => {
-  it("home, team, orders and chat", () => {
-    expect(tabsForRole("DSA")).toEqual(["home", "team", "orders", "chat"]);
+describe("B8a: the DSM (Direct Sales Manager) gets the manager's home; the DSA (Direct Sales Agent) waits for B9", () => {
+  it("DSM: home, team, orders and chat", () => {
+    expect(tabsForRole("DSM")).toEqual(["home", "team", "orders", "chat"]);
+  });
+  it("DSA: a placeholder home only", () => {
+    expect(tabsForRole("DSA")).toEqual(["home"]);
   });
 });
 

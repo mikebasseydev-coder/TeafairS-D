@@ -93,7 +93,7 @@ test("the sign-in emblem is the 112 dp hero, centred above Sign in", async ({ pa
 
 test("an unknown email sees the access message", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("Email").fill(`nobody-${Date.now()}@rtm.local`);
+  await page.getByLabel("Email", { exact: true }).fill(`nobody-${Date.now()}@rtm.local`);
   await page.getByTestId("sign-in-send").click();
   await expect(page.getByTestId("sign-in-failure")).toHaveText("This email has no Teafair access.");
   await expect(page.getByTestId("sign-in-email")).toBeVisible();

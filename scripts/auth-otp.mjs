@@ -11,7 +11,10 @@
 //             any code sent before it. It skips the Send Email hook's
 //             access check, so it works for any existing local user; it
 //             refuses an address with no account (generate_link would
-//             create one).
+//             create one). B8a: staff sign in with a password, so for a
+//             staff address it mints a reset code (type recovery) for the
+//             app's "Set or reset password" step instead; a sign-in code
+//             would only give a session the server strips.
 //   --adb     also type the code into the focused field on the connected phone
 //   --no-copy do not touch the clipboard
 //
@@ -38,6 +41,9 @@ async function codeFromFakeResend() {
   }
 }
 
+/** magiclink (a sign-in code) or, for staff since B8a, recovery (a reset code). */
+let mintType = "magiclink";
+
 /** Mints a code with the local admin API; no email is sent. */
 async function mintCode() {
   const env = stackEnv();
@@ -48,8 +54,10 @@ async function mintCode() {
   assertLocal(env.DB_URL.replace(/^postgres(ql)?:/, "http:"));
   const sql = postgres(env.DB_URL, { max: 1, onnotice: () => {} });
   try {
-    const [user] = await sql`select 1 from auth.users where lower(email) = ${email} and deleted_at is null`;
+    const [user] = await sql`
+      select public.auth_sign_in_method(id) as method from auth.users where lower(email) = ${email} and deleted_at is null`;
     if (!user) throw new Error(`${email} has no local account; invite them first (no code minted, no account created)`);
+    mintType = user.method === "PASSWORD" ? "recovery" : "magiclink";
   } finally {
     await sql.end();
   }
@@ -61,7 +69,7 @@ async function mintCode() {
   const res = await fetch(`${env.API_URL}/auth/v1/admin/generate_link`, {
     method: "POST",
     headers,
-    body: JSON.stringify({ type: "magiclink", email }),
+    body: JSON.stringify({ type: mintType, email }),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -104,6 +112,7 @@ try {
   } else {
     code = await mintCode();
     source = flag("--mint") ? "minted (no email sent)" : "minted (fake Resend held no code for this address)";
+    if (mintType === "recovery") source += "; a reset code: staff sign in with a password, so use it on Set or reset password";
   }
   const notes = [source];
   if (!flag("--no-copy")) notes.push(copy(code) ? "copied" : "clipboard unavailable");

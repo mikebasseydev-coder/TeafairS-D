@@ -4,9 +4,9 @@ export type EmailKind = "recovery" | "signup" | "invite" | "email_change_current
 
 const COPY: Record<EmailKind, { subject: string; heading: string; body: string; button: string }> = {
   recovery: {
-    subject: "Reset your Teafair password",
-    heading: "Reset your password",
-    body: "Someone asked to reset the password on your Teafair account. If it was you, choose a new password below. If not, ignore this email: your password stays the same.",
+    subject: "Set or reset your Teafair password",
+    heading: "Set or reset your password",
+    body: "Someone asked to set or reset the password on your Teafair account. If it was you, enter the code in the Teafair app, or choose a new password below. If not, ignore this email: your password stays the same.",
     button: "Choose a new password",
   },
   signup: {
@@ -83,9 +83,20 @@ export function renderSignInCode(audience: SignInAudience, code: string): { subj
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function renderEmail(kind: EmailKind, link: string): { subject: string; html: string; text: string } {
+/**
+ * A link email. B8a: a recovery email may also carry its 6-digit code (digits
+ * only, checked here), for the app's "Set or reset password" step.
+ */
+export function renderEmail(kind: EmailKind, link: string, code?: string): { subject: string; html: string; text: string } {
   const c = COPY[kind];
   const href = escapeHtml(link);
+  if (code !== undefined && !/^[0-9]{6,10}$/.test(code)) throw new Error("a reset code is digits only");
+  const codeHtml = code
+    ? `<tr><td style="font-size:15px;line-height:22px;padding-bottom:8px">In the Teafair app, enter this code:</td></tr>
+<tr><td align="center" style="font-size:32px;font-weight:bold;letter-spacing:8px;padding-bottom:24px;font-family:Menlo,Consolas,monospace">${code}</td></tr>
+`
+    : "";
+  const codeText = code ? `In the Teafair app, enter this code:\n\n${code}\n\n` : "";
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${c.subject}</title></head>
@@ -95,11 +106,11 @@ export function renderEmail(kind: EmailKind, link: string): { subject: string; h
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:8px;padding:32px 24px">
 <tr><td style="font-size:20px;font-weight:bold;padding-bottom:16px">${c.heading}</td></tr>
 <tr><td style="font-size:15px;line-height:22px;padding-bottom:24px">${c.body}</td></tr>
-<tr><td align="center" style="padding-bottom:24px">
+${codeHtml}<tr><td align="center" style="padding-bottom:24px">
 <a href="${href}" style="display:inline-block;background:#2f5d34;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:12px 24px;border-radius:6px">${c.button}</a>
 </td></tr>
 <tr><td style="font-size:12px;line-height:18px;color:#5b665b">The link works once and expires soon. Teafair will never ask for your password, PIN or codes.</td></tr>
 </table></td></tr></table></body></html>`;
-  const text = `${c.heading}\n\n${c.body}\n\n${c.button}: ${link}\n\nThe link works once and expires soon. Teafair will never ask for your password, PIN or codes.`;
+  const text = `${c.heading}\n\n${c.body}\n\n${codeText}${c.button}: ${link}\n\nThe link works once and expires soon. Teafair will never ask for your password, PIN or codes.`;
   return { subject: c.subject, html, text };
 }

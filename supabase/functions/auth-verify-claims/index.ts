@@ -10,5 +10,6 @@ const rpc = serviceRpc();
 
 Deno.serve(observe("auth-verify-claims", createAuthHookHandler({
   verifyHook,
-  claimsFor: (userId) => rpc<Record<string, unknown>>("access_token_claims", { p_user_id: userId }),
+  claimsFor: (userId, methods) =>
+    rpc<Record<string, unknown>>("access_token_claims", { p_user_id: userId, p_methods: methods }),
 })));

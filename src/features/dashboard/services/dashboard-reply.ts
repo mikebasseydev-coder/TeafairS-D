@@ -9,8 +9,8 @@ import { TENANT_ROLES } from "@/shared/tokens";
 export const DASHBOARD_BUCKETS = ["today", "7d", "30d"] as const;
 export type Bucket = (typeof DASHBOARD_BUCKETS)[number];
 
-/** B4a's roles (user 2026-12-03). DSM is not one: the RPC refuses it. */
-export const OPERATIONAL_DASHBOARD_ROLES = ["ZSM", "TM", "ASM", "DSA"] as const;
+/** B4a's roles; B8a (user 2026-12-11) moved the direct-sales manager's scope from DSA to DSM. The RPC refuses the DSA. */
+export const OPERATIONAL_DASHBOARD_ROLES = ["ZSM", "TM", "ASM", "DSM"] as const;
 export const READ_ONLY_DASHBOARD_ROLES = ["CLIENT_SERVICE_MANAGER", "TENANT_ADMIN"] as const;
 
 const money = z.union([z.string(), z.number()]).transform((v, ctx) => {

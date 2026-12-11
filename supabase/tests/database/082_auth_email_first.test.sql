@@ -74,21 +74,21 @@ insert into public.retail_shops (id, shop_name, contact_phone, owner_id, density
 
 -- ── auth_email_context ──────────────────────────────────────────────────
 select is(public.auth_email_context('20000000-0000-0000-0000-000000000001'),
-  '{"allowed": false, "audience": "TEAM"}'::jsonb, 'no role, no membership: no sign-in code');
+  '{"allowed": false, "audience": "TEAM", "method": "CODE"}'::jsonb, 'no role, no membership: no sign-in code');
 select is(public.auth_email_context('20000000-0000-0000-0000-000000000002'),
-  '{"allowed": true, "audience": "TEAM"}'::jsonb, 'the platform administrator gets the TEAM copy');
+  '{"allowed": true, "audience": "TEAM", "method": "PASSWORD"}'::jsonb, 'the platform administrator gets the TEAM copy');
 select is(public.auth_email_context('20000000-0000-0000-0000-000000000003'),
-  '{"allowed": true, "audience": "MONVELO"}'::jsonb, 'Monvelo staff get the MONVELO copy');
+  '{"allowed": true, "audience": "MONVELO", "method": "PASSWORD"}'::jsonb, 'Monvelo staff get the MONVELO copy');
 select is(public.auth_email_context('20000000-0000-0000-0000-000000000004'),
-  '{"allowed": true, "audience": "TEAM"}'::jsonb, 'an ACTIVE tenant member gets the TEAM copy');
+  '{"allowed": true, "audience": "TEAM", "method": "PASSWORD"}'::jsonb, 'an ACTIVE tenant member gets the TEAM copy');
 select is(public.auth_email_context('20000000-0000-0000-0000-000000000005'),
-  '{"allowed": true, "audience": "MONVELO"}'::jsonb, 'an ACTIVE agent member gets the MONVELO copy');
+  '{"allowed": true, "audience": "MONVELO", "method": "CODE"}'::jsonb, 'an ACTIVE agent member gets the MONVELO copy');
 select is(public.auth_email_context('20000000-0000-0000-0000-000000000006'),
-  '{"allowed": true, "audience": "TRADE"}'::jsonb, 'a registered shop owner gets the TRADE copy');
+  '{"allowed": true, "audience": "TRADE", "method": "CODE"}'::jsonb, 'a registered shop owner gets the TRADE copy');
 select is(public.auth_email_context('20000000-0000-0000-0000-000000000007'),
-  '{"allowed": true, "audience": "TEAM"}'::jsonb, 'an INVITED staff member who is also an agent member: TEAM wins');
+  '{"allowed": true, "audience": "TEAM", "method": "PASSWORD"}'::jsonb, 'an INVITED staff member who is also an agent member: TEAM wins');
 select is(public.auth_email_context('20000000-0000-0000-0000-000000000008'),
-  '{"allowed": false, "audience": "TEAM"}'::jsonb, 'a DISABLED membership alone gets no code');
+  '{"allowed": false, "audience": "TEAM", "method": "CODE"}'::jsonb, 'a DISABLED membership alone gets no code');
 update public.monvelo_agent_members set status = 'REVOKED' where profile_id = '20000000-0000-0000-0000-000000000005';
 select is(public.auth_email_context('20000000-0000-0000-0000-000000000005') ->> 'allowed',
   'false', 'a revoked agent member gets no code');
@@ -139,7 +139,7 @@ select is((select status::text from public.tenant_users
              and tenant_id = '10000000-0000-0000-0000-000000000001'),
   'INVITED', 'the appointed person is an INVITED ZSM');
 select is(public.auth_email_context('20000000-0000-0000-0000-000000000001'),
-  '{"allowed": true, "audience": "TEAM"}'::jsonb, 'once invited, the person may sign in by email to accept');
+  '{"allowed": true, "audience": "TEAM", "method": "PASSWORD"}'::jsonb, 'once invited, the person may get an email (staff: a reset code, then a password)');
 select ok(not exists (select 1 from public.audit_logs
                       where operation = 'appoint_zone_manager'
                         and (coalesce(after::text, '') ~* 'example\.com' or coalesce(before::text, '') ~* 'example\.com')),

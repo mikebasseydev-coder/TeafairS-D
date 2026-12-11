@@ -36,9 +36,11 @@ const SHELL_BY_ROLE: Record<TenantRole, ShellKind> = {
   ZSM: "field-manager",
   ASM: "field-manager",
   TM: "field-manager",
+  // B8a (user 2026-12-11): the DSM is the Direct Sales Manager (the direct and
+  // affinity channel, within territories and zones), so a manager's home; the
+  // DSA, the Direct Sales Agent who reports to a DSM, has no workspace until B9
   DSM: "field-manager",
-  // B4a (user 2026-12-03): the DSA is the Direct Sales Manager (web orders and
-  // fulfilment, the door-to-door and street teams), so a manager's home
+  // a placeholder home only (the Home tab), on the manager shell's frame
   DSA: "field-manager",
   ZSA: "field-agent",
   ASA: "field-agent",
@@ -65,7 +67,8 @@ export function tabsForRole(role: TenantRole, opts: { ownsShop?: boolean } = {})
   switch (shellForRole(role)) {
     case "field-manager":
       if (role === "TM") return ["home", "team", "approvals", "monvelo", "chat"];
-      if (role === "DSA") return ["home", "team", "orders", "chat"];
+      if (role === "DSM") return ["home", "team", "orders", "chat"];
+      if (role === "DSA") return ["home"];
       return ["home", "team", "territories", "approvals", "chat"];
     case "field-agent":
       return role === "ZSA" || role === "ASA" ? ["today", "shops", "orders", "monvelo"] : ["today", "shops", "orders"];

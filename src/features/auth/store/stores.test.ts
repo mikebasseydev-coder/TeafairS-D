@@ -30,3 +30,36 @@ describe("useOtpStore (Tier 3)", () => {
     expect(useOtpStore.getState().resendAvailableAt).toBe(61_000);
   });
 });
+
+describe("B8a: a staff session owed a password", () => {
+  it("is never signed in: no user, no claims, the passwordRequired status", () => {
+    useSessionStore.getState().setAccessToken(token({ tenant_ids: [], password_setup_required: true }));
+    expect(useSessionStore.getState()).toMatchObject({ status: "passwordRequired", userId: null });
+    expect(useSessionStore.getState().claims.activeTenantId).toBeNull();
+    useSessionStore.getState().setAccessToken(token({ active_tenant_id: "t-1", tenant_ids: ["t-1"], tenant_role: "TM" }));
+    expect(useSessionStore.getState().status).toBe("signedIn");
+  });
+});
+
+describe("B8a: passwords in the Tier 3 store", () => {
+  it("the background drops every password and code; the step and email stay", () => {
+    useOtpStore.getState().resetCodeSent("a@b.co", 0);
+    useOtpStore.getState().setCode("123456");
+    useOtpStore.getState().setNewPassword("correct horse 1");
+    useOtpStore.getState().setConfirmPassword("correct horse 1");
+    onAppStateChange("background");
+    expect(useOtpStore.getState()).toMatchObject({ step: "reset", email: "a@b.co", code: "", newPassword: "", confirmPassword: "" });
+    useOtpStore.getState().toPassword("a@b.co", "note");
+    useOtpStore.getState().setPassword("pw");
+    onAppStateChange("background");
+    expect(useOtpStore.getState()).toMatchObject({ step: "password", password: "", notice: "note" });
+  });
+  it("moving between steps never carries a password along", () => {
+    useOtpStore.getState().toPassword("a@b.co");
+    useOtpStore.getState().setPassword("pw");
+    useOtpStore.getState().resetCodeSent("a@b.co", 0);
+    expect(useOtpStore.getState().password).toBe("");
+    useOtpStore.getState().backToEmail();
+    expect(useOtpStore.getState()).toMatchObject({ step: "email", email: "a@b.co", notice: null });
+  });
+});

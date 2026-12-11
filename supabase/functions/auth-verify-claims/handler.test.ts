@@ -1,6 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { hookResultCode } from "../_shared/auth/hook.ts";
-import { createAuthHookHandler } from "./handler.ts";
+import { createAuthHookHandler, signInMethods } from "./handler.ts";
 
 const event = {
   user_id: "20000000-0000-0000-0000-000000000003",
@@ -59,4 +59,37 @@ Deno.test("a database failure fails the sign-in closed, in the hook error shape"
   const res = await handler(post(event));
   assertEquals(await hookResultCode(res), 500);
   assertEquals((await res.json()).error.http_code, 500);
+});
+
+// B8a (2026-12-11): the session's sign-in methods reach access_token_claims
+Deno.test("the amr methods go to the claims function (a refresh keeps the session's first method)", async () => {
+  const seen: string[][] = [];
+  const handler = createAuthHookHandler({
+    verifyHook: (payload) => JSON.parse(payload),
+    claimsFor: (_id, methods) => {
+      seen.push(methods);
+      return Promise.resolve(tenantClaims);
+    },
+  });
+  await handler(post({ ...event, claims: { ...event.claims, amr: [{ method: "otp", timestamp: 1 }] }, authentication_method: "token_refresh" }));
+  await handler(post({ ...event, claims: { ...event.claims, amr: [{ method: "password", timestamp: 1 }] } }));
+  assertEquals(seen, [["otp"], ["password"]]);
+});
+
+Deno.test("without amr, this mint's method is used; a bare refresh or nothing sends an empty list (stripped for staff)", async () => {
+  assertEquals(signInMethods({}, "password"), ["password"]);
+  assertEquals(signInMethods({}, "token_refresh"), []);
+  assertEquals(signInMethods({}, null), []);
+  assertEquals(signInMethods({ amr: ["recovery", "recovery"] }), ["recovery"]);
+  assertEquals(signInMethods({ amr: [{ method: "" }, { nope: 1 }] }, undefined), []);
+});
+
+Deno.test("a stripped reply (password_setup_required) is passed through as given", async () => {
+  const stripped = { tenant_ids: [], active_tenant_id: null, tenant_role: null, platform_role: null, password_setup_required: true };
+  const handler = createAuthHookHandler({
+    verifyHook: (payload) => JSON.parse(payload),
+    claimsFor: () => Promise.resolve(stripped),
+  });
+  const res = await handler(post({ ...event, claims: { ...event.claims, amr: [{ method: "otp", timestamp: 1 }] } }));
+  assertEquals((await res.json()).claims.app_metadata, { provider: "email", ...stripped });
 });

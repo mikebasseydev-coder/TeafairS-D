@@ -1,7 +1,21 @@
 import { __setSupabaseForTest } from "@/shared/network/supabase";
 import { __clearResetsForTest, registerReset } from "@/shared/storage/reset-registry";
 import { setLogSink, type LogLevel } from "@/shared/observability/log";
-import { AUTH_COPY, classifyAuthError, classifyThrown, keptAccessToken, refreshSession, requestCode, signOut, staleSession, verifyCode } from "./auth-service";
+import {
+  AUTH_COPY,
+  classifyAuthError,
+  classifyThrown,
+  keptAccessToken,
+  refreshSession,
+  requestCode,
+  requestPasswordCode,
+  setNewPassword,
+  signInWithPassword,
+  signOut,
+  staleSession,
+  verifyCode,
+  verifyPasswordCode,
+} from "./auth-service";
 
 afterEach(() => {
   setLogSink(() => {});
@@ -118,5 +132,45 @@ describe("the session kept offline (Redmi cold start, 2026-12-09)", () => {
     expect(keptAccessToken({ access_token: "a.b.c" })).toBeNull();
     expect(keptAccessToken({ access_token: "", refresh_token: "r" })).toBeNull();
     expect(keptAccessToken({ access_token: 1, refresh_token: "r" })).toBeNull();
+  });
+});
+
+describe("B8a: staff sign in with a password", () => {
+  it("the hook's refusal of a code to staff is password_required, by its exact words only", () => {
+    expect(classifyAuthError({ status: 403, code: undefined, message: "This account signs in with a password." }, "request")).toBe("password_required");
+    expect(classifyAuthError({ status: 403, code: undefined, message: "This email has no Teafair access." }, "request")).toBe("no_access");
+  });
+  it("wrong credentials, a weak password and the same password are named", () => {
+    expect(classifyAuthError({ status: 400, code: "invalid_credentials" }, "password")).toBe("invalid_password");
+    expect(classifyAuthError({ status: 422, code: "weak_password" }, "update")).toBe("weak_password");
+    expect(classifyAuthError({ status: 422, code: "same_password" }, "update")).toBe("same_password");
+  });
+  it("calls Auth's password sign-in, the recovery email and code, and the password update", async () => {
+    const auth = {
+      signInWithPassword: jest.fn().mockResolvedValue({ error: null }),
+      resetPasswordForEmail: jest.fn().mockResolvedValue({ error: null }),
+      verifyOtp: jest.fn().mockResolvedValue({ error: null }),
+      updateUser: jest.fn().mockResolvedValue({ error: null }),
+    };
+    __setSupabaseForTest({ auth } as never);
+    expect(await signInWithPassword("a@b.co", "correct horse 1")).toEqual({ ok: true });
+    expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: "a@b.co", password: "correct horse 1" });
+    expect(await requestPasswordCode("a@b.co")).toEqual({ ok: true });
+    expect(auth.resetPasswordForEmail).toHaveBeenCalledWith("a@b.co");
+    expect(await verifyPasswordCode("a@b.co", "123456")).toEqual({ ok: true });
+    expect(auth.verifyOtp).toHaveBeenCalledWith({ email: "a@b.co", token: "123456", type: "recovery" });
+    expect(await setNewPassword("correct horse 2")).toEqual({ ok: true });
+    expect(auth.updateUser).toHaveBeenCalledWith({ password: "correct horse 2" });
+  });
+  it("a refused password is logged by event and status only, never the password", async () => {
+    const lines: [LogLevel, string, unknown][] = [];
+    setLogSink((level, message, data) => void lines.push([level, message, data]));
+    __setSupabaseForTest({ auth: { signInWithPassword: jest.fn().mockResolvedValue({ error: { status: 400, code: "invalid_credentials" } }) } } as never);
+    expect(await signInWithPassword("a@b.co", "secret-pass-123")).toEqual({
+      ok: false,
+      failure: { kind: "invalid_password", message: AUTH_COPY.invalid_password },
+    });
+    expect(JSON.stringify(lines)).not.toContain("secret-pass-123");
+    expect(lines[0]?.[1]).toBe("auth.password_refused");
   });
 });

@@ -1,6 +1,12 @@
 // Email-first sign-in (Spec B §9.1): a 6-digit code sent by the Send Email
 // hook to a known person only. No SMS, no WhatsApp, no magic link. These
 // functions talk to Supabase Auth and nothing else; they hold no state.
+//
+// B8a (user 2026-12-11): staff sign in with a password; the emailed code is
+// for shop owners, POS agents and Monvelo partner members only. The hook
+// refuses a code to staff (password_required). A first or forgotten
+// password: a reset code by email, then updateUser, then a password sign-in,
+// because the server strips a staff session that did not start with one.
 import type { AuthError, Session } from "@supabase/supabase-js";
 import { supabase } from "@/shared/network/supabase";
 import { runResets } from "@/shared/storage/reset-registry";
@@ -8,12 +14,26 @@ import { forgetOpenStores } from "@/shared/storage/mmkv";
 import { secureAuthStorage } from "@/shared/storage/secure";
 import { log } from "@/shared/observability/log";
 
-export type AuthFailureKind = "no_access" | "invalid_code" | "rate_limited" | "busy" | "network" | "unknown";
+export type AuthFailureKind =
+  | "no_access"
+  | "password_required"
+  | "invalid_code"
+  | "invalid_password"
+  | "weak_password"
+  | "same_password"
+  | "rate_limited"
+  | "busy"
+  | "network"
+  | "unknown";
 export type AuthFailure = { kind: AuthFailureKind; message: string };
 export type AuthResult = { ok: true } | { ok: false; failure: AuthFailure };
 
 export const AUTH_COPY: Record<AuthFailureKind, string> = {
   no_access: "This email has no Teafair access.",
+  password_required: "This account signs in with a password.",
+  invalid_password: "That email and password do not match. Check them, or set or reset your password.",
+  weak_password: "Choose a stronger password: at least 12 characters, with letters and digits.",
+  same_password: "That is your current password. Sign in with it, or choose another.",
   invalid_code: "That code is wrong or has expired. Check the latest email, or send a new code.",
   rate_limited: "Too many attempts. Wait a minute, then try again.",
   busy: "Sign-in is busy. Try again in a moment.",
@@ -28,7 +48,13 @@ const fail = (kind: AuthFailureKind): AuthResult => ({ ok: false, failure: { kin
  * unclassified one is a warning (in development a warning raises React
  * Native's on-screen log bar, which is not app UI).
  */
-function refused(event: string, error: Pick<AuthError, "status" | "code">, step: "request" | "verify"): AuthResult {
+type AuthStep = "request" | "verify" | "password" | "update";
+type AuthErrorLike = Pick<AuthError, "status" | "code"> & { message?: string };
+
+/** The Send Email hook's refusal for staff (supabase/functions/send-auth-email, PASSWORD_REQUIRED). */
+export const PASSWORD_REQUIRED_MESSAGE = "This account signs in with a password.";
+
+function refused(event: string, error: AuthErrorLike, step: AuthStep): AuthResult {
   const kind = classifyAuthError(error, step);
   (kind === "unknown" ? log.warn : log.info)(event, { status: error.status, code: error.code, kind });
   return fail(kind);
@@ -50,13 +76,17 @@ function threw(event: string, e: unknown): AuthResult {
   return fail(kind);
 }
 
-/** Classifies a Supabase Auth error. The hook refuses an unknown person with 403. */
-export function classifyAuthError(error: Pick<AuthError, "status" | "code"> | null, step: "request" | "verify"): AuthFailureKind {
+/** Classifies a Supabase Auth error. The hook refuses an unknown person with 403, and staff (B8a) with 403 and its own words. */
+export function classifyAuthError(error: AuthErrorLike | null, step: AuthStep): AuthFailureKind {
   if (!error) return "unknown";
   const code = error.code ?? "";
   if (error.status === 429 || code.startsWith("over_")) return "rate_limited";
   // a hook that did not answer in time (Auth gives it 5 s) is not a refusal
   if (code === "hook_timeout" || code === "hook_payload_over_size_limit") return "busy";
+  if (step === "request" && error.status === 403 && error.message === PASSWORD_REQUIRED_MESSAGE) return "password_required";
+  if (step === "password" && (code === "invalid_credentials" || error.status === 400)) return "invalid_password";
+  if (step === "update" && code === "weak_password") return "weak_password";
+  if (step === "update" && code === "same_password") return "same_password";
   if (step === "verify" && (code === "otp_expired" || error.status === 403 || error.status === 401)) return "invalid_code";
   // unknown email: Auth refuses before the hook (422 otp_disabled); a known person
   // without access: the hook refuses (403)
@@ -72,6 +102,52 @@ export async function requestCode(email: string): Promise<AuthResult> {
     return refused("auth.request_code_refused", error, "request");
   } catch (e) {
     return threw("auth.request_code_threw", e);
+  }
+}
+
+export async function signInWithPassword(email: string, password: string): Promise<AuthResult> {
+  try {
+    const { error } = await supabase().auth.signInWithPassword({ email, password });
+    if (!error) return { ok: true };
+    return refused("auth.password_refused", error, "password");
+  } catch (e) {
+    return threw("auth.password_threw", e);
+  }
+}
+
+/**
+ * A set-or-reset code by email (GoTrue's recovery). Auth answers alike for an
+ * unknown address, so this never says whether an account exists.
+ */
+export async function requestPasswordCode(email: string): Promise<AuthResult> {
+  try {
+    const { error } = await supabase().auth.resetPasswordForEmail(email);
+    if (!error) return { ok: true };
+    return refused("auth.reset_request_refused", error, "request");
+  } catch (e) {
+    return threw("auth.reset_request_threw", e);
+  }
+}
+
+/** The reset code: a short session that may only set the password (a staff token carries no tenant). */
+export async function verifyPasswordCode(email: string, token: string): Promise<AuthResult> {
+  try {
+    const { error } = await supabase().auth.verifyOtp({ email, token, type: "recovery" });
+    if (!error) return { ok: true };
+    return refused("auth.reset_verify_refused", error, "verify");
+  } catch (e) {
+    return threw("auth.reset_verify_threw", e);
+  }
+}
+
+/** Sets the password on the reset session. The password is never logged. */
+export async function setNewPassword(password: string): Promise<AuthResult> {
+  try {
+    const { error } = await supabase().auth.updateUser({ password });
+    if (!error) return { ok: true };
+    return refused("auth.password_update_refused", error, "update");
+  } catch (e) {
+    return threw("auth.password_update_threw", e);
   }
 }
 

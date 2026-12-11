@@ -1,4 +1,4 @@
-// The live field-manager home (B4a, user 2026-12-03): ZSM, TM, ASM and DSA,
+// The live field-manager home (B4a, user 2026-12-03; B8a: DSM, not DSA): ZSM, TM, ASM and DSM,
 // and the same figures read-only for CSM and TENANT_ADMIN. One gateway read
 // (`dashboard-read`, 60 s cache) feeds every tile; each tile owns its loading,
 // empty and error state, so a slice missing from the reply fails that tile

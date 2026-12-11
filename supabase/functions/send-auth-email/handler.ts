@@ -8,6 +8,12 @@
 // agent membership, or a registered shop), as the code only, never a link, in
 // the copy of its audience. Reauthentication is still refused.
 //
+// B8a (2026-12-11): staff sign in with a password. A sign-in code goes only to
+// a CODE person (shop owners, POS agents, Monvelo partner members); a PASSWORD
+// person is refused with 403 "This account signs in with a password." and is
+// not counted. The reset email (recovery) carries the 6-digit code beside the
+// link, so the app sets or resets a password without a web page.
+//
 // Links point at Supabase Auth's /auth/v1/verify with the token hash, never
 // the raw token. redirect_to is used only when it matches an allowed URL
 // exactly (origin and path; query and fragment dropped), else the default:
@@ -24,7 +30,12 @@ import type { RateLimitResult } from "../_shared/cache/redis.ts";
 export { parseRateLimit as parseLimit } from "../_shared/cache/redis.ts";
 import { type EmailKind, renderEmail, renderSignInCode, type SignInAudience } from "./templates.ts";
 
-export type AuthEmailContext = { allowed: boolean; audience: SignInAudience };
+export type SignInMethod = "PASSWORD" | "CODE";
+/** `method` absent (an older database): CODE, as before B8a. */
+export type AuthEmailContext = { allowed: boolean; audience: SignInAudience; method?: SignInMethod };
+
+/** The hook's refusal for staff; the app matches it to switch to the password step. */
+export const PASSWORD_REQUIRED = "This account signs in with a password.";
 
 export type SendAuthEmailConfig = {
   /** Public base URL of Supabase Auth, e.g. https://<ref>.supabase.co (no /auth/v1). */
@@ -95,7 +106,7 @@ function verifyLink(base: string, tokenHash: string, type: string, redirect: str
   return u.toString();
 }
 
-type Outgoing = { to: string; kind: EmailKind; tokenHash: string };
+type Outgoing = { to: string; kind: EmailKind; tokenHash: string; code?: string };
 
 export function createSendAuthEmailHandler(deps: SendAuthEmailDeps): (req: Request) => Promise<Response> {
   const { config } = deps;
@@ -133,7 +144,9 @@ export function createSendAuthEmailHandler(deps: SendAuthEmailDeps): (req: Reque
         out.push({ to: user.new_email, kind: "email_change_new", tokenHash: data.token_hash });
       }
     } else if (data.token_hash && user.email) {
-      out.push({ to: user.email, kind: action as EmailKind, tokenHash: data.token_hash });
+      // B8a: the reset email also carries the code the app asks for
+      const code = action === "recovery" && data.token && /^[0-9]{6,10}$/.test(data.token) ? data.token : undefined;
+      out.push({ to: user.email, kind: action as EmailKind, tokenHash: data.token_hash, code });
     }
     if (out.length === 0) return hookError(400, "unexpected hook payload");
 
@@ -149,7 +162,7 @@ export function createSendAuthEmailHandler(deps: SendAuthEmailDeps): (req: Reque
         const link = verifyLink(config.linkBase, o.tokenHash, action, redirect);
         await deps.sendEmail({
           to: o.to,
-          ...renderEmail(o.kind, link),
+          ...renderEmail(o.kind, link, o.code),
           ...(hookId ? { idempotencyKey: `${hookId}:${o.kind}` } : {}),
         });
       }
@@ -181,6 +194,7 @@ async function sendSignInCode(
     return hookError(503, "Sign-in is unavailable. Try again shortly.");
   }
   if (!ctx?.allowed) return hookError(403, "This email has no Teafair access.");
+  if (ctx.method === "PASSWORD") return hookError(403, PASSWORD_REQUIRED);
   const audience: SignInAudience = AUDIENCES.includes(ctx.audience) ? ctx.audience : "TEAM";
 
   // only people who would get a code are counted; the limiter fails open (degraded)

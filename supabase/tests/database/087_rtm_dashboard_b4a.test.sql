@@ -10,8 +10,8 @@ select plan(50);
 -- ── fixtures (as postgres) ──────────────────────────────────────────────
 -- T1 = TEAFAIR, T2 = SUREACH (seeded)
 -- T1: 01 ZSM (Ekiti) · 02 ZSA (Ekiti) · 03 TM (Ikeja) · 04 ASA (Ikeja/Allen) · 05 ASA (Ikeja/Opebi)
---     06 TM (Ikorodu) · 07 TENANT_ADMIN · 09 DSA (Ikeja, under 03) · 10 DSA (under 09)
---     11 DSM (Ikeja, under 03) · 12 DISABLED TM · 18 CSM · 19 ASM (Ikeja, under 03)
+--     06 TM (Ikorodu) · 07 TENANT_ADMIN · 09 DSM (Ikeja, under 03) · 10 DSA (under 09)
+--     11 DSA (Ikeja, under 03) · 12 DISABLED TM · 18 CSM · 19 ASM (Ikeja, under 03)
 -- T2: 15 ZSM · 16 TM
 create function pg_temp.t1() returns uuid language sql as $$ select '7eaf0000-0000-4000-8000-000000000001'::uuid $$;
 create function pg_temp.t2() returns uuid language sql as $$ select '5eac0000-0000-4000-8000-000000000001'::uuid $$;
@@ -45,8 +45,8 @@ insert into public.tenant_users (id, tenant_id, profile_id, role, zone_id, terri
   (pg_temp.tu(2),  pg_temp.t1(), pg_temp.p(2),  'ZSA', '30000000-0000-0000-0000-000000000001', null, null, pg_temp.tu(1), 'ACTIVE', true),
   (pg_temp.tu(4),  pg_temp.t1(), pg_temp.p(4),  'ASA', null, '40000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000001', pg_temp.tu(3), 'ACTIVE', true),
   (pg_temp.tu(5),  pg_temp.t1(), pg_temp.p(5),  'ASA', null, '40000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000002', pg_temp.tu(3), 'ACTIVE', true),
-  (pg_temp.tu(9),  pg_temp.t1(), pg_temp.p(9),  'DSA', null, '40000000-0000-0000-0000-000000000001', null, pg_temp.tu(3), 'ACTIVE', true),
-  (pg_temp.tu(11), pg_temp.t1(), pg_temp.p(11), 'DSM', null, '40000000-0000-0000-0000-000000000001', null, pg_temp.tu(3), 'ACTIVE', true),
+  (pg_temp.tu(9),  pg_temp.t1(), pg_temp.p(9),  'DSM', null, '40000000-0000-0000-0000-000000000001', null, pg_temp.tu(3), 'ACTIVE', true),
+  (pg_temp.tu(11), pg_temp.t1(), pg_temp.p(11), 'DSA', null, '40000000-0000-0000-0000-000000000001', null, pg_temp.tu(3), 'ACTIVE', true),
   (pg_temp.tu(19), pg_temp.t1(), pg_temp.p(19), 'ASM', null, '40000000-0000-0000-0000-000000000001', null, pg_temp.tu(3), 'ACTIVE', true);
 insert into public.tenant_users (id, tenant_id, profile_id, role, zone_id, territory_id, area_id, reports_to_id, status, is_primary) values
   (pg_temp.tu(10), pg_temp.t1(), pg_temp.p(10), 'DSA', null, '40000000-0000-0000-0000-000000000001', null, pg_temp.tu(9), 'ACTIVE', true);
@@ -117,7 +117,7 @@ select pg_temp.read_as('tm', 3, pg_temp.t1(), 'today');
 select pg_temp.read_as('tm6', 6, pg_temp.t1(), 'today');
 select pg_temp.read_as('tm6_7d', 6, pg_temp.t1(), '7d');
 select pg_temp.read_as('asm', 19, pg_temp.t1(), 'today');
-select pg_temp.read_as('dsa', 9, pg_temp.t1(), 'today');
+select pg_temp.read_as('dsm', 9, pg_temp.t1(), 'today');
 select pg_temp.read_as('csm', 18, pg_temp.t1(), 'today');
 select pg_temp.read_as('admin', 7, pg_temp.t1(), 'today');
 select pg_temp.read_as('t2tm', 16, pg_temp.t2(), 'today');
@@ -133,8 +133,8 @@ select is(pg_temp.g('tm') -> 'scope' -> 'labels', '["Ikeja"]'::jsonb, 'TM scope 
 select is(pg_temp.g('tm6') #>> '{sales,total}', '0.00', 'TM Ikorodu: nothing paid today');
 select is(pg_temp.g('tm6_7d') #>> '{sales,total}', '4000.00', 'TM Ikorodu, 7 days: the order 30 hours ago');
 select is(pg_temp.g('asm') #>> '{sales,total}', '3500.00', 'ASM: their territory, as the TM');
-select is(pg_temp.g('dsa') #>> '{sales,total}', '300.00', 'DSA: their team''s orders only');
-select is(pg_temp.g('dsa') #>> '{scope,kind}', 'team', 'DSA scope is their team');
+select is(pg_temp.g('dsm') #>> '{sales,total}', '300.00', 'DSM: their team''s orders only');
+select is(pg_temp.g('dsm') #>> '{scope,kind}', 'team', 'DSM scope is their team');
 select is(pg_temp.g('csm') #>> '{sales,total}', '3800.00', 'CSM: the tenant''s total');
 select is(pg_temp.g('admin') #>> '{sales,total}', '3800.00', 'TENANT_ADMIN: the tenant''s total');
 
@@ -181,7 +181,7 @@ select is((select r from jsonb_array_elements(pg_temp.g('tm') -> 'team' -> 'reps
           'ASA 04 booked two orders (the pending one counts, the cancelled one does not)');
 select is((pg_temp.g('tm') #>> '{team,active_by_role,ASA}')::int, 2, 'TM team counts ASAs in the territory');
 select is(jsonb_array_length(pg_temp.g('zsm') -> 'team' -> 'reps'), 3, 'ZSM reps: the zone''s ZSA and both ASAs');
-select is(pg_temp.g('dsa') #>> '{team,reps,0,booked}', '300.00', 'DSA reps: their own team');
+select is(pg_temp.g('dsm') #>> '{team,reps,0,booked}', '300.00', 'DSM reps: their own team');
 
 -- ── read-only summary ───────────────────────────────────────────────────
 select is((pg_temp.g('csm') ->> 'read_only')::boolean, true, 'CSM reads with no actions');
@@ -195,7 +195,7 @@ select ok(pg_temp.g('zsm')::text not like '%2348011112222%' and pg_temp.g('zsm')
 select pg_temp.act_as(pg_temp.p(3), pg_temp.t1());
 select throws_ok($$select public.get_field_manager_dashboard('week')$$, '22023', null, 'a bad bucket is 22023');
 select pg_temp.act_as(pg_temp.p(11), pg_temp.t1());
-select throws_ok($$select public.get_field_manager_dashboard('today')$$, '42501', null, 'DSM gets no dashboard (B4a ruling)');
+select throws_ok($$select public.get_field_manager_dashboard('today')$$, '42501', null, 'the DSA (Direct Sales Agent) gets no dashboard (B8a: the DSM manages)');
 
 -- ── assert_live_membership ──────────────────────────────────────────────
 select pg_temp.act_as(pg_temp.p(12), pg_temp.t1());

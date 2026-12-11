@@ -48,11 +48,11 @@ insert into public.tenant_users (id, tenant_id, profile_id, role, territory_id, 
    '20000000-0000-0000-0000-000000000006', 'RETAIL_SHOP_OWNER', null, 'ACTIVE', false);
 
 -- privileges: only the system-flavoured hook may compute claims
-select ok(not has_function_privilege('authenticated', 'public.access_token_claims(uuid)', 'execute'),
+select ok(not has_function_privilege('authenticated', 'public.access_token_claims(uuid, text[])', 'execute'),
   'authenticated cannot compute anyone''s claims');
-select ok(not has_function_privilege('anon', 'public.access_token_claims(uuid)', 'execute'),
+select ok(not has_function_privilege('anon', 'public.access_token_claims(uuid, text[])', 'execute'),
   'anon cannot compute claims');
-select ok(has_function_privilege('service_role', 'public.access_token_claims(uuid)', 'execute'),
+select ok(has_function_privilege('service_role', 'public.access_token_claims(uuid, text[])', 'execute'),
   'the hook (service_role) can compute claims');
 
 -- primary membership wins

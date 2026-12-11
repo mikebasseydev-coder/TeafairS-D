@@ -95,6 +95,14 @@ export const SEED = {
      * tenant switcher and the per-membership PIN. TEAFAIR (primary) PIN 2580, SUREACH PIN 1590.
      */
     redmiTm: { email: "redmi-tm@rtm.local", phone: "2348000000913", name: "Redmi Tester" },
+    /**
+     * B8a (2026-12-11): the Direct Sales Manager of Ojodu-Berger, under rep1 (the
+     * TM), with the field-manager dashboard; and a Direct Sales Agent under them,
+     * who has only a placeholder home until B9. Both sign in with the seed
+     * password and PIN 2580.
+     */
+    dsm: { email: "dsm@rtm.local", phone: "2348000000915", name: "Grace Ojo" },
+    dsa: { email: "dsa@rtm.local", phone: "2348000000916", name: "Musa Danladi" },
   },
   /** The Ojodu area the ASA works (A6 §3: zone - territory - area). */
   ojoduAreaId: sid("area:ojodu-central"),
@@ -305,6 +313,8 @@ async function main() {
       lagosTm: await ensureUser(supabase.auth.admin, SEED.users.lagosTm),
       lagosAsa: await ensureUser(supabase.auth.admin, SEED.users.lagosAsa),
       redmiTm: await ensureUser(supabase.auth.admin, SEED.users.redmiTm),
+      dsm: await ensureUser(supabase.auth.admin, SEED.users.dsm),
+      dsa: await ensureUser(supabase.auth.admin, SEED.users.dsa),
     };
     for (const [k, u] of Object.entries(SEED.users)) console.log(`user ${k}: ${u.email} (phone ${last4(u.phone)})`);
 
@@ -432,6 +442,22 @@ async function main() {
                                                          area_id = excluded.area_id, reports_to_id = excluded.reports_to_id,
                                                          status = 'ACTIVE'`;
       await tx`update public.areas set asa_id = ${ids.asa} where id = ${SEED.ojoduAreaId}`;
+
+      // B8a: the direct and affinity channel in Ojodu-Berger: a DSM under rep1
+      // (the TM) and a DSA under the DSM, each with PIN 2580
+      for (const m of [
+        { id: sid("tu:dsm"), profile: ids.dsm, role: "DSM", reportsTo: rep1Tu },
+        { id: sid("tu:dsa"), profile: ids.dsa, role: "DSA", reportsTo: sid("tu:dsm") },
+      ]) {
+        await tx`
+          insert into public.tenant_users (id, tenant_id, profile_id, role, territory_id, reports_to_id, is_primary, status, pin_hash)
+          values (${m.id}, ${T}, ${m.profile}, ${m.role}, ${SEED.ojoduTerritoryId}, ${m.reportsTo}, true, 'ACTIVE',
+                  extensions.crypt(${SEED.fieldPin}, extensions.gen_salt('bf', 10)))
+          on conflict (tenant_id, profile_id) do update
+            set role = excluded.role, territory_id = excluded.territory_id, reports_to_id = excluded.reports_to_id,
+                is_primary = true, status = 'ACTIVE', pin_hash = excluded.pin_hash,
+                pin_failed_attempts = 0, pin_locked_until = null, pin_pass_at = null`;
+      }
       await tx`update public.profiles set platform_role = 'MONVELO_OPERATOR' where id = ${ids.monveloOps}`;
 
       // the ZSA works the zone and reports to its ZSM (tenant_users_zsa_anchor)
@@ -655,6 +681,7 @@ async function main() {
     console.log("Monvelo: TEAFAIR opted in; ASA, ZSA, operator, shop owner, 1 ACTIVE POS agent with 1 staff member");
     console.log("second tenant LAGOSFMCG: 1 zone, 1 territory, 1 area, 1 depot, 2 SKUs, a TM and an ASA, Monvelo off");
     console.log("device persona redmi-tm@rtm.local: TM in TEAFAIR (primary, PIN 2580) and SUREACH (PIN 1590)");
+    console.log(`B8a: staff sign in with the seed password; dsm@rtm.local (Direct Sales Manager, the dashboard) and dsa@rtm.local (Direct Sales Agent, a placeholder home), PIN ${SEED.fieldPin}`);
     console.log(`shop owner shop-owner@rtm.local: RETAIL_SHOP_OWNER in TEAFAIR (PIN ${SEED.fieldPin}), owns "${SEED.ownedShopName}", lands on Restock`);
     console.log(`shop owner new-shop-owner@rtm.local (PIN ${SEED.fieldPin}): owns "${SEED.newOwnedShopName}" (Ojodu), not in Monvelo: the consent step at checkout, once; a re-seed clears the consent`);
     console.log(`catalogue (B7): asa@rtm.local, zsa@rtm.local and shop-owner@rtm.local order from TEAFAIR (PIN ${SEED.fieldPin}); regional warehouses in Ojodu and Omole; the owner's outlet is Monvelo-ready for Purerigin`);

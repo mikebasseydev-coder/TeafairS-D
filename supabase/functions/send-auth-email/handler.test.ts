@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
 import { hookResultCode } from "../_shared/auth/hook.ts";
-import { type AuthEmailContext, createSendAuthEmailHandler, parseLimit, safeRedirect } from "./handler.ts";
+import { type AuthEmailContext, createSendAuthEmailHandler, parseLimit, PASSWORD_REQUIRED, safeRedirect } from "./handler.ts";
 import { createMemoryRedisAdapter, createRedisClient, type RateLimitResult, redisKeys } from "../_shared/cache/redis.ts";
 import { type Email, EmailDeliveryError, resendSender } from "../_shared/messaging/resend.ts";
 
@@ -16,7 +16,7 @@ const config = {
 function setup(opts: {
   badSignature?: boolean;
   sendFails?: boolean;
-  context?: { allowed: boolean; audience: string };
+  context?: { allowed: boolean; audience: string; method?: string };
   contextFails?: boolean;
   rateLimitSignIn?: (email: string) => Promise<RateLimitResult>;
 } = {}) {
@@ -58,7 +58,7 @@ Deno.test("a recovery email links to Supabase Auth's verify with the token hash 
   const res = await handler(post(event("recovery"), { "webhook-id": "msg_1" }));
   assertEquals([res.status, await res.json()], [200, {}]);
   assertEquals(sent.length, 1);
-  assertEquals([sent[0].to, sent[0].subject], ["ada@example.com", "Reset your Teafair password"]);
+  assertEquals([sent[0].to, sent[0].subject], ["ada@example.com", "Set or reset your Teafair password"]);
   const link = linkOf(sent[0]);
   assertEquals(`${link.origin}${link.pathname}`, "https://ref.supabase.co/auth/v1/verify");
   assertEquals(link.searchParams.get("token"), "hash-abc");
@@ -68,8 +68,8 @@ Deno.test("a recovery email links to Supabase Auth's verify with the token hash 
   assert(sent[0].text.includes(link.toString()));
 });
 
-Deno.test("the raw OTP token never appears in an email", async () => {
-  for (const action of ["recovery", "signup", "invite"]) {
+Deno.test("the raw OTP token never appears in a signup or invite email", async () => {
+  for (const action of ["signup", "invite"]) {
     const { handler, sent } = setup();
     await handler(post(event(action)));
     assertEquals(sent[0].html.includes("123456") || sent[0].text.includes("123456"), false, action);
@@ -264,4 +264,42 @@ Deno.test("AUTH_EMAIL_OTP_RATE_LIMIT parses <count>/<seconds>, else the default"
   assertEquals(parseLimit("3/60", [5, 900]), [3, 60]);
   assertEquals(parseLimit(" 10 / 3600 ", [5, 900]), [10, 3600]);
   for (const bad of [undefined, "", "0/60", "5/0", "five/60", "5", "-1/60"]) assertEquals(parseLimit(bad, [5, 900]), [5, 900]);
+});
+
+// ── B8a (2026-12-11): staff sign in with a password ───────────────────────
+Deno.test("a sign-in code is refused (403) to a PASSWORD person, with the copy the app matches, and is not counted", async () => {
+  let counted = 0;
+  const { handler, sent } = setup({
+    context: { allowed: true, audience: "TEAM", method: "PASSWORD" },
+    rateLimitSignIn: () => {
+      counted++;
+      return Promise.resolve({ allowed: true, count: 1, limit: 5, remaining: 4, retryAfterSeconds: 0 });
+    },
+  });
+  for (const action of ["magiclink", "email"]) {
+    const res = await handler(post(event(action)));
+    assertEquals(await hookResultCode(res), 403, action);
+    const body = await res.clone().json().catch(() => null);
+    assertEquals(body?.error?.message, PASSWORD_REQUIRED);
+  }
+  assertEquals([sent, counted], [[], 0]);
+});
+
+Deno.test("a CODE person still gets the code", async () => {
+  const { handler, sent } = setup({ context: { allowed: true, audience: "TRADE", method: "CODE" } });
+  assertEquals((await handler(post(event("email")))).status, 200);
+  assertEquals(sent.length, 1);
+});
+
+Deno.test("the reset email carries the 6-digit code beside the link, so the app can set a password", async () => {
+  const { handler, sent } = setup({ context: { allowed: true, audience: "TEAM", method: "PASSWORD" } });
+  assertEquals((await handler(post(event("recovery")))).status, 200);
+  assert(sent[0].html.includes("123456") && sent[0].text.includes("123456"));
+  assertEquals(linkOf(sent[0]).searchParams.get("token"), "hash-abc");
+});
+
+Deno.test("a reset token that is not digits is left out of the email (the link still goes)", async () => {
+  const { handler, sent } = setup();
+  assertEquals((await handler(post(event("recovery", { token: "abc<script>" })))).status, 200);
+  assert(!sent[0].html.includes("abc<script>") && !sent[0].text.includes("enter this code"));
 });

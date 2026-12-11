@@ -5,7 +5,7 @@ export const ROLE_LABEL: Record<TenantRole, string> = {
   ZSM: "Zonal sales manager",
   TM: "Territory manager",
   ASM: "Area sales manager",
-  DSM: "District sales manager",
+  DSM: "Direct sales manager",
   DSA: "Direct sales agent",
   ZSA: "Zone street agent",
   ASA: "Area street agent",

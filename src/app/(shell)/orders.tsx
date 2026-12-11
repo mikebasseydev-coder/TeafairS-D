@@ -1,6 +1,6 @@
 // The Orders tab. B7 (2026-12-06): a field rep (ZSA, ASA) orders from the
 // trade catalogue here and reviews the cart at /cart; every other role with
-// this tab (the DSA) keeps the shell's placeholder until Spec C.
+// this tab (the DSM) keeps the shell's placeholder until Spec C.
 import { useRouter } from "expo-router";
 import { useActiveRole } from "@/features/auth";
 import { CatalogueScreen, ORDERING_ROLES } from "@/features/catalogue";

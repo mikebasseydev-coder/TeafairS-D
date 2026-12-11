@@ -5,7 +5,12 @@ import { create } from "zustand";
 import { registerReset } from "@/shared/storage/reset-registry";
 import { decodeClaims, type Claims } from "../services/claims";
 
-export type SessionStatus = "booting" | "signedOut" | "signedIn";
+/**
+ * passwordRequired (B8a): a staff session that did not start with a password
+ * (a reset code, or a code session from before B8a). It routes to Sign in,
+ * which sets the password and signs in again; it is never a signed-in person.
+ */
+export type SessionStatus = "booting" | "signedOut" | "passwordRequired" | "signedIn";
 
 type SessionState = {
   status: SessionStatus;
@@ -22,6 +27,10 @@ export const useSessionStore = create<SessionState>((set) => ({
   claims: decodeClaims(null),
   setAccessToken: (accessToken) => {
     const claims = decodeClaims(accessToken);
+    if (accessToken && claims.userId && claims.passwordSetupRequired) {
+      set({ status: "passwordRequired", userId: null, claims: decodeClaims(null) });
+      return;
+    }
     set(accessToken && claims.userId ? { status: "signedIn", userId: claims.userId, claims } : signedOut());
   },
 }));

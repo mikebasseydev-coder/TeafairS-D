@@ -655,6 +655,37 @@ only" and "magic links refused" lines of the auth hardening section above.**
   re-enabled in the dashboard with a correct `SEND_EMAIL_HOOK_SECRET`. Email
   OTP expiry is `otp_expiry = 3600` locally; set it shorter on the remote.
 
+### Staff passwords (B8a, user 2026-12-11)
+
+Migration `20261214120000_auth_passwords_b8a`, pgTAP 096 (006, 082 and 087
+updated), local only. **This narrows the email-first section above:** the
+emailed sign-in code is for `RETAIL_SHOP_OWNER`, `POS_AGENT` (premise-based
+retailers join in B9) and Monvelo partner members only. Everyone else signs
+in with a password.
+
+- `auth_sign_in_method(user)` (internal): `PASSWORD` for a platform role or
+  any ACTIVE or INVITED membership in another role, else `CODE`.
+  `auth_email_context` carries it as `method`; `send-auth-email` answers a
+  sign-in code request for a `PASSWORD` person with 403 "This account signs
+  in with a password." (before the rate limit, so it is not counted).
+- Recovery emails carry the 6-digit code as well as the link ("Set or reset
+  your Teafair password"), so the app sets a first or forgotten password.
+- `access_token_claims(user, methods text[])` (was one argument): the
+  `auth-verify-claims` hook passes the session's `amr` methods (kept across
+  refreshes). A `PASSWORD` person whose session has no `password` gets
+  `tenant_ids: []`, no role and `password_setup_required: true`;
+  `assert_sign_in_ok()` (called by `assert_authenticated`,
+  `assert_tenant_role` and `assert_platform_role`) refuses such a token with
+  42501 "sign in with your password first". RLS reads still follow the live
+  membership; a reset session proves the email, so that is accepted.
+- B4a's direct-sales scope moved from DSA to **DSM (Direct Sales Manager)**:
+  `get_field_manager_dashboard` takes ZSM, TM, ASM and DSM and refuses the
+  DSA (Direct Sales Agent). No district geography: territory and zone only.
+- **Deploy:** push the migration, then deploy `auth-verify-claims` and
+  `send-auth-email` together (the old claims hook calls the dropped
+  one-argument function). Staff then need a password: a reset code from the
+  app sets it.
+
 ### Onboarding: invitations and the membership PIN (2026-11-25)
 
 Migration `20261125130000_auth_onboarding_invitations_pin`, pgTAP 083, local

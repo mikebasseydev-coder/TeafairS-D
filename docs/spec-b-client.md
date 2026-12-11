@@ -1162,6 +1162,18 @@ type QueuedMutation = {
    The hook sends a 6-digit code (never a link) only to a known person
    (otherwise the hook's 403 is shown as "This email has no Teafair access").
    Then `verifyOtp({ email, token, type: "email" })`. Resend after 60 s.
+   **B8a (user 2026-12-11): staff sign in with a password.** Only
+   `RETAIL_SHOP_OWNER`, `POS_AGENT` (and the premise-based retailers of B9) and
+   Monvelo partner members get the code; for anyone with a platform role or
+   another ACTIVE or INVITED membership the hook answers 403 "This account
+   signs in with a password." and the app moves to the password step
+   (`signInWithPassword`). A first or forgotten password: `resetPasswordForEmail`
+   sends a 6-digit reset code, `verifyOtp({ type: "recovery" })`, then
+   `updateUser({ password })` (12 to 72 characters, letters and digits) and a
+   password sign-in. A staff session that did not start with a password (the
+   token's `amr` has no `password`) gets no tenant and
+   `password_setup_required: true`; every `assert_*` helper refuses it (42501),
+   and the app treats it as `passwordRequired`, routed to Sign in.
 2. **Claims are hints.** `decodeClaims(access_token)` reads `app_metadata`
    (`tenant_ids`, `active_tenant_id`, `tenant_role`, `platform_role`) to pick a
    route. It never authorises anything; the database re-checks every call.
@@ -1196,8 +1208,8 @@ type QueuedMutation = {
 
 | Shell | Roles | Home |
 |---|---|---|
-| Field manager | `ZSM`, `ASM`, `TM`, `DSM` | team, territories, approvals, chat; the TM also Monvelo approvals, supply days and the oversight read (§6.2); ASM has no Monvelo screen |
-| Field agent | `DSA`, `ZSA`, `ASA` | today's route, shops, orders; ZSA/ASA also the Monvelo field dashboard, pairing, nominations, requests and holds |
+| Field manager | `ZSM`, `ASM`, `TM`, `DSM` | team, territories, approvals, chat; the TM also Monvelo approvals, supply days and the oversight read (§6.2); ASM has no Monvelo screen. B8a: the DSM (Direct Sales Manager, the direct and affinity channel, within territories and zones; no district) has the B4a dashboard; the DSA (Direct Sales Agent, under a DSM) a placeholder Home on this shell until B9 |
+| Field agent | `ZSA`, `ASA` | today's route, shops, orders; ZSA/ASA also the Monvelo field dashboard, pairing, nominations, requests and holds |
 | Logistics | `LOGISTICS_MANAGER` | dispatch queue, deliveries |
 | Shop | `RETAIL_SHOP_OWNER` | my shops, pickups to confirm, Monvelo consent (codes arrive by email) |
 | POS | `POS_AGENT` | referral codes, order lookup |

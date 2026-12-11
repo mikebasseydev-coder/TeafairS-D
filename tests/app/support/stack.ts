@@ -34,10 +34,13 @@ function sql() {
   return postgres(stackEnv().DB_URL, { max: 1, onnotice: () => {} });
 }
 
+/** Every test person's password (B8a: staff sign in with one; shop owners and POS agents ignore it). */
+export const TEST_PASSWORD = "Password123!";
+
 /** A fresh, confirmed account that has never signed in. */
 export async function createPerson(label: string): Promise<{ id: string; email: string }> {
   const email = `b2-${label}-${randomUUID().slice(0, 8)}@rtm.local`;
-  const { data, error } = await admin().auth.admin.createUser({ email, email_confirm: true });
+  const { data, error } = await admin().auth.admin.createUser({ email, email_confirm: true, password: TEST_PASSWORD });
   if (error || !data.user) throw new Error(`createUser failed: ${error?.message}`);
   return { id: data.user.id, email };
 }
@@ -564,4 +567,27 @@ export async function shopOrders(shopId: string): Promise<{ settlement_method: s
   } finally {
     await db.end();
   }
+}
+
+/**
+ * B8a: what a staff session that did not start with a password can do. It
+ * mints a sign-in code with the admin API (no email; the hook would refuse
+ * one), signs in with it, and returns the token's flag and the database's
+ * answer to an ordinary read (get_my_pin_status).
+ */
+export async function codeSessionFor(email: string): Promise<{ setupRequired: unknown; tenantIds: unknown; rpcCode: string | null }> {
+  const env = stackEnv();
+  const link = await admin().auth.admin.generateLink({ type: "magiclink", email });
+  const otp = link.data?.properties?.email_otp;
+  if (link.error || !otp) throw new Error(`generateLink failed: ${link.error?.message}`);
+  const anon = createClient(env.API_URL, env.ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data, error } = await anon.auth.verifyOtp({ email, token: otp, type: "email" });
+  if (error || !data.session) throw new Error(`verifyOtp failed: ${error?.message}`);
+  const payload = JSON.parse(Buffer.from(data.session.access_token.split(".")[1], "base64url").toString("utf8"));
+  const rpc = await anon.rpc("get_my_pin_status");
+  return {
+    setupRequired: payload.app_metadata?.password_setup_required,
+    tenantIds: payload.app_metadata?.tenant_ids,
+    rpcCode: rpc.error?.code ?? null,
+  };
 }

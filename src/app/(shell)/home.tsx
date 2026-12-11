@@ -1,6 +1,6 @@
-// The field-manager home. B4a's roles (ZSM, TM, ASM, DSA) get the live
-// dashboard; any other role on this shell (DSM) keeps the placeholder, because
-// the dashboard RPC refuses it. B5b: the ZSM, TM and DSM open Deliveries from
+// The field-manager home. B4a's roles (ZSM, TM, ASM and, since B8a, DSM) get
+// the live dashboard; any other role on this shell (the DSA, until B9) keeps
+// the placeholder, because the dashboard RPC refuses it. B5b: the ZSM, TM and DSM open Deliveries from
 // here (their bar already holds five tabs).
 import { View } from "react-native";
 import { useRouter } from "expo-router";

@@ -19,7 +19,12 @@ describe("decodeClaims (Spec B §9.2)", () => {
       tenantRole: "ZSA",
       platformRole: "MONVELO_OPERATOR",
       expiresAt: 100,
+      passwordSetupRequired: false,
     });
+  });
+  it("B8a: reads password_setup_required (true only when it is exactly true)", () => {
+    expect(decodeClaims(jwt({ sub: "u", app_metadata: { password_setup_required: true } })).passwordSetupRequired).toBe(true);
+    expect(decodeClaims(jwt({ sub: "u", app_metadata: { password_setup_required: "true" } })).passwordSetupRequired).toBe(false);
   });
   it("drops a role outside the two enums", () => {
     const c = decodeClaims(jwt({ sub: "u", app_metadata: { tenant_role: "AGENT", platform_role: "ADMIN" } }));

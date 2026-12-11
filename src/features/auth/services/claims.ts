@@ -9,9 +9,19 @@ export type Claims = {
   tenantRole: TenantRole | null;
   platformRole: PlatformRole | null;
   expiresAt: number | null;
+  /** B8a: a staff session that did not start with a password; it acts on nothing until one is set. */
+  passwordSetupRequired: boolean;
 };
 
-const EMPTY: Claims = { userId: null, tenantIds: [], activeTenantId: null, tenantRole: null, platformRole: null, expiresAt: null };
+const EMPTY: Claims = {
+  userId: null,
+  tenantIds: [],
+  activeTenantId: null,
+  tenantRole: null,
+  platformRole: null,
+  expiresAt: null,
+  passwordSetupRequired: false,
+};
 
 function base64UrlDecode(s: string): string {
   const b64 = s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=");
@@ -48,5 +58,6 @@ export function decodeClaims(accessToken: string | null | undefined): Claims {
     tenantRole: role && (TENANT_ROLES as readonly string[]).includes(role) ? (role as TenantRole) : null,
     platformRole: platform && (PLATFORM_ROLES as readonly string[]).includes(platform) ? (platform as PlatformRole) : null,
     expiresAt: typeof payload.exp === "number" ? payload.exp : null,
+    passwordSetupRequired: meta.password_setup_required === true,
   };
 }
