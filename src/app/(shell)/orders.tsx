@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import { useActiveRole } from "@/features/auth";
 import { CatalogueScreen, ORDERING_ROLES } from "@/features/catalogue";
 import { ShellTabScreen } from "@/features/shell";
+import { StockistOrdersScreen } from "@/features/stockist";
 
 export default function OrdersTab() {
   const router = useRouter();
@@ -12,5 +13,7 @@ export default function OrdersTab() {
   if (role && (ORDERING_ROLES as readonly string[]).includes(role)) {
     return <CatalogueScreen onReview={() => router.push("/cart")} testID="tab-orders" />;
   }
+  // B8b: the STOCKIST confirms, dispatches and delivers its depot's trade orders
+  if (role === "STOCKIST") return <StockistOrdersScreen testID="tab-orders" />;
   return <ShellTabScreen tab="orders" />;
 }

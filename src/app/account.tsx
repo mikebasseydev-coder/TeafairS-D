@@ -32,6 +32,7 @@ export default function AccountRoute() {
       onChangePin={() => router.push("/pin-change")}
       onSwitch={canSwitch ? () => setSwitching(true) : undefined}
       onOpenGallery={__DEV__ ? () => router.push("/gallery") : undefined}
+      onOpenPayout={() => router.push("/payout")}
       />
       <TenantSwitcherSheet visible={switching} onClose={() => setSwitching(false)} />
     </>

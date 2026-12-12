@@ -591,3 +591,80 @@ export async function codeSessionFor(email: string): Promise<{ setupRequired: un
     rpcCode: rpc.error?.code ?? null,
   };
 }
+
+/**
+ * B8b: a STOCKIST running a fresh STOCKIST depot in its own territory of the
+ * Playwright zone, PureRigin stock in it, and one cash trade order placed by
+ * a TM for a shop whose owner has a verified email (the code goes there).
+ * The order is PENDING with its stock reserved, waiting to be confirmed.
+ */
+export async function stockistDepot(label: string): Promise<{
+  stockist: { id: string; email: string };
+  owner: { id: string; email: string };
+  orderId: string;
+  reference: string;
+  shopName: string;
+  phone: string;
+}> {
+  const stockist = await createPerson(`${label}-stk`);
+  const owner = await createPerson(`${label}-owner`);
+  const asa = await createPerson(`${label}-asa`);
+  const db = sql();
+  try {
+    return await db.begin(async (tx) => {
+      const tag = randomUUID().slice(0, 8);
+      await tx`insert into public.zones (tenant_id, zone_name, state_code) values (${TEAFAIR_TENANT_ID}, 'Playwright zone', 'AB')
+               on conflict do nothing`;
+      const [zone] = await tx<{ id: string }[]>`
+        select id from public.zones where tenant_id = ${TEAFAIR_TENANT_ID} and state_code = 'AB'`;
+      const [t] = await tx<{ id: string }[]>`
+        insert into public.territories (tenant_id, zone_id, territory_name)
+        values (${TEAFAIR_TENANT_ID}, ${zone.id}, ${"PW depot " + tag}) returning id`;
+      await tx`insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status, territory_id)
+               values (${TEAFAIR_TENANT_ID}, ${stockist.id}, 'STOCKIST', true, 'ACTIVE', ${t.id})`;
+      await tx`insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status, territory_id)
+               values (${TEAFAIR_TENANT_ID}, ${asa.id}, 'TM', true, 'ACTIVE', ${t.id})`;
+      const [w] = await tx<{ id: string }[]>`
+        insert into public.warehouses (tenant_id, name, kind, territory_id, manager_id)
+        values (${TEAFAIR_TENANT_ID}, ${"PW Stockist Depot " + tag}, 'STOCKIST', ${t.id}, ${stockist.id}) returning id`;
+      await tx`update public.territories set trade_warehouse_id = ${w.id} where id = ${t.id}`;
+      await tx`insert into public.inventory_batches (tenant_id, warehouse_id, sku_code, batch_number, quantity, expires_at) values
+                 (${TEAFAIR_TENANT_ID}, ${w.id}, 'PURERIGIN-COCONUT-OIL-200ML', ${"PW-" + tag + "-1"}, 120, now() + interval '1 year'),
+                 (${TEAFAIR_TENANT_ID}, ${w.id}, 'PURERIGIN-COCONUT-OIL-100ML', ${"PW-" + tag + "-2"}, 18, now() + interval '1 year')`;
+      const phone = "+23481" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
+      const shopName = "PW Depot Shop " + tag;
+      const [shop] = await tx<{ id: string }[]>`
+        insert into public.retail_shops (shop_name, contact_phone, density_category, location, address_text, owner_id)
+        values (${shopName}, ${phone}, 'MARKET_SQUARE', extensions.st_setsrid(extensions.st_makepoint(3.35, 6.6), 4326),
+                '9 Playwright Street, Aba', ${owner.id})
+        returning id`;
+      await tx`insert into public.tenant_shop_coverage (tenant_id, retail_shop_id, territory_id, assigned_by)
+               values (${TEAFAIR_TENANT_ID}, ${shop.id}, ${t.id}, ${asa.id})`;
+      const [o] = await tx<{ id: string }[]>`
+        insert into public.orders (tenant_id, channel, retail_shop_id, agent_id, teafair_agent_id, total_amount, status,
+                                   territory_id, fulfilment_warehouse_id, settlement_method, placed_by)
+        values (${TEAFAIR_TENANT_ID}, 'FIELD_SALES', ${shop.id}, ${asa.id}, ${asa.id}, 24000, 'PENDING', ${t.id}, ${w.id},
+                'CASH_ON_DELIVERY', ${asa.id})
+        returning id`;
+      await tx`insert into public.order_items (tenant_id, order_id, sku_code, qty, unit_price)
+               values (${TEAFAIR_TENANT_ID}, ${o.id}, 'PURERIGIN-COCONUT-OIL-200ML', 6, 4000)`;
+      await tx`select public.stock_reserve_order(o, now() + interval '1 day') from public.orders o where o.id = ${o.id}`;
+      return { stockist, owner, orderId: o.id, reference: "TR-" + o.id.replace(/-/g, "").slice(0, 6).toUpperCase(), shopName, phone };
+    });
+  } finally {
+    await db.end();
+  }
+}
+
+/** B8b: a trade order's fulfilment stage and the audit rows of its contact reads (never the number). */
+export async function tradeState(orderId: string): Promise<{ status: string | null; contactReads: number; auditHasPhone: boolean }> {
+  const db = sql();
+  try {
+    const [f] = await db<{ status: string }[]>`select status from public.trade_fulfilments where order_id = ${orderId}`;
+    const rows = await db<{ after: unknown }[]>`
+      select after from public.audit_logs where operation = 'TRADE_DELIVERY_CONTACT_VIEWED' and after->>'order_id' = ${orderId}`;
+    return { status: f?.status ?? null, contactReads: rows.length, auditHasPhone: JSON.stringify(rows).includes("+234") };
+  } finally {
+    await db.end();
+  }
+}

@@ -5,7 +5,7 @@
 import { Redirect, useRouter, useSegments } from "expo-router";
 import { TabList, TabSlot, TabTrigger, Tabs } from "expo-router/ui";
 import { useEffect } from "react";
-import { hasAccountScreen } from "@/features/account";
+import { hasAccountScreen, hasPayout } from "@/features/account";
 import { useActiveRole } from "@/features/auth";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -39,6 +39,8 @@ export default function ShellLayout() {
         onOpenQueue={() => router.push("/queue")}
         // B6: the ZSM, TM and ASA get the full Account screen, not a sixth tab
         onOpenAccount={hasAccountScreen(role) ? () => router.push("/account") : undefined}
+        // B8b: the sheet's way to Payout & verification for the ZSA, DSA and DSM (the STOCKIST has its Account tab)
+        onOpenPayout={hasPayout(role) && !hasAccountScreen(role) && role !== "STOCKIST" ? () => router.push("/payout") : undefined}
       />
       <Tabs key={shell.kind} style={{ flex: 1 }}>
         <TabSlot />

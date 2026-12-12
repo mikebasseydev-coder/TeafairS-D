@@ -101,6 +101,9 @@ select is(
      -- A8: the insurer declarations outbox and the insurer webhook events, likewise
      and t.tablename <> 'monvelo_insurance_declarations'
      and t.tablename <> 'monvelo_insurer_events'
+     -- B8b: the delivery code hashes and the payout profile (BVN, account) have no API reader
+     and t.tablename <> 'trade_delivery_codes'
+     and t.tablename <> 'agent_payout_profiles'
      and not exists (select 1 from pg_policies p
                      where p.schemaname = 'public' and p.tablename = t.tablename and p.cmd = 'SELECT')),
   0, 'every public table has a SELECT policy');

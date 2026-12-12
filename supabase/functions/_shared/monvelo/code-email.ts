@@ -51,14 +51,5 @@ export function monveloCodeSender(send: EmailSender): MonveloCodeSender {
     send(monveloCodeEmail(to, purpose, code, `monvelo-code:${challengeId}`));
 }
 
-/** "a***@e***.com": enough for the agent to tell the owner where to look. */
-export function maskEmail(email: string): string {
-  const at = email.lastIndexOf("@");
-  if (at < 1) return "***";
-  const local = email.slice(0, at);
-  const domain = email.slice(at + 1);
-  const dot = domain.lastIndexOf(".");
-  const host = dot > 0 ? domain.slice(0, dot) : domain;
-  const tld = dot > 0 ? domain.slice(dot) : "";
-  return `${local[0]}***@${host ? host[0] : ""}***${tld}`;
-}
+// maskEmail moved to _shared/messaging/mask-email.ts (B8b: the trade gateways use it too)
+export { maskEmail } from "../messaging/mask-email.ts";

@@ -97,6 +97,16 @@ export const APP_RPCS = [
   "mark_notifications_read",
   "update_my_display_name",
   "get_monvelo_pending_decisions",
+  // B8b: the STOCKIST's workspace and the just-in-time delivery contact
+  "get_stockist_today",
+  "get_stockist_orders",
+  "get_stockist_stock",
+  "confirm_trade_order",
+  "refuse_trade_order",
+  "get_active_delivery_contact",
+  // B8b: payout and verification (every field and fulfilment persona)
+  "upsert_agent_payout_profile",
+  "get_my_payout_profile",
 ] as const;
 
 export type AppRpcName = (typeof APP_RPCS)[number];

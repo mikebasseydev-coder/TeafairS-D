@@ -40,6 +40,10 @@ export const gatewaySchemas = {
     pin: z.string().regex(/^\d{4}$/),
     photo_attachment_id: uuid.optional(),
   }),
+  // B8b: the trade order gateways (the STOCKIST's depot)
+  "trade-order-dispatch": z.object({ idempotency_key: uuid, order_id: uuid, tracking_reference: z.string().max(100).optional() }),
+  "trade-delivery-code": z.object({ idempotency_key: uuid, order_id: uuid }),
+  "trade-delivery-confirm": z.object({ idempotency_key: uuid, order_id: uuid, code: code6 }),
   "support-staff-attachment": z.object({ idempotency_key: uuid, ticket_id: uuid, ...photo }),
   "monvelo-agent-register": z.discriminatedUnion("action", [
     z.object({

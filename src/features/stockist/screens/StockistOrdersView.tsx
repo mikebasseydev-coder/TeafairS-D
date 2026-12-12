@@ -1,0 +1,338 @@
+// The STOCKIST's Orders (B8b): cash and transfer trade orders at their depot,
+// by stage. Pure: the live screen hands it everything. Confirm, refuse and
+// dispatch are queued (they wait offline); the delivery code, a new code and
+// "Call shop" need a connection, so offline their buttons are off and say
+// why. At 360 dp each card stacks: reference and total, the shop, its lines,
+// then the actions, two to a row at most; the list ends 24 dp above the
+// system bar and above the soft keyboard.
+import { useRef } from "react";
+import { ScrollView, View } from "react-native";
+import type { AppError } from "@/shared/network/errors";
+import { queueTone, type QueueStatus } from "@/shared/network/queue/queue-tone";
+import { lagosTime, naira } from "@/shared/format";
+import {
+  Badge,
+  Banner,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  SectionHead,
+  SkeletonList,
+  Text,
+  TileCaption,
+  useKeyboardOverlap,
+  type MeasurableView,
+} from "@/shared/ui";
+import { SETTLEMENT_WORDS, isTradeCode, stockistRefusal, tradeCodeState, type StockistOrders, type TradeOrder } from "../services/stockist-reply";
+
+export type OrderNote = { tone: "success" | "danger" | "info"; words: string };
+export type OrderBusy = "confirm" | "resend" | "call" | undefined;
+
+export type StockistOrdersViewProps = {
+  view: StockistOrders | null;
+  error: AppError | null;
+  loading: boolean;
+  offline: boolean;
+  now: number;
+  /** The latest queued write of each order on this phone, by order id. */
+  queued: Record<string, QueueStatus>;
+  codes: Record<string, string>;
+  tracking: Record<string, string>;
+  /** An open refusal, by order id: the reason being typed. */
+  refusing: Record<string, string | undefined>;
+  busy: Record<string, OrderBusy>;
+  notes: Record<string, OrderNote | undefined>;
+  onCode: (orderId: string, code: string) => void;
+  onTracking: (orderId: string, t: string) => void;
+  onConfirmOrder: (o: TradeOrder) => void;
+  onStartRefuse: (o: TradeOrder) => void;
+  onRefuseReason: (orderId: string, reason: string) => void;
+  onCancelRefuse: (o: TradeOrder) => void;
+  onRefuse: (o: TradeOrder) => void;
+  onDispatch: (o: TradeOrder) => void;
+  onConfirmDelivery: (o: TradeOrder) => void;
+  onSendCode: (o: TradeOrder) => void;
+  onCallShop: (o: TradeOrder) => void;
+  onRefresh: () => void;
+  testID?: string;
+};
+
+const QUEUED_WORDS: Record<QueueStatus, string> = { PENDING: "Waiting to send", IN_FLIGHT: "Sending", TERMINAL: "Needs attention", DONE: "Sent" };
+
+function TradeNote({ note, testID }: { note?: OrderNote; testID: string }) {
+  if (!note) return null;
+  return <Banner tone={note.tone} title={note.words} testID={testID} />;
+}
+
+function Pair({ children }: { children: React.ReactNode }) {
+  return (
+    <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+      {children}
+    </View>
+  );
+}
+
+function Half({ children }: { children: React.ReactNode }) {
+  return <View style={{ flexGrow: 1, flexBasis: 140 }}>{children}</View>;
+}
+
+function OrderHead({ o }: { o: TradeOrder }) {
+  return (
+    <View style={{ gap: 4 }}>
+      <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
+        <Text variant="heading" tabular style={{ letterSpacing: 0.5 }}>
+          {o.reference}
+        </Text>
+        <Text variant="heading" tabular>
+          {naira(o.total_amount)}
+        </Text>
+      </View>
+      <Text variant="body">{o.shop_name}</Text>
+      {o.address ? <TileCaption>{o.address}</TileCaption> : null}
+      <View className="flex-row flex-wrap items-center" style={{ gap: 8 }}>
+        <Badge tone="neutral" label={SETTLEMENT_WORDS[o.settlement_method]} />
+        <TileCaption>Placed {lagosTime(o.placed_at)}</TileCaption>
+      </View>
+      {o.lines.map((l) => (
+        <TileCaption key={l.sku_code}>
+          {l.qty} × {l.product_name ?? l.sku_code}
+          {l.size_label ? ` ${l.size_label}` : ""}
+        </TileCaption>
+      ))}
+    </View>
+  );
+}
+
+function QueuedBadge({ o, p }: { o: TradeOrder; p: StockistOrdersViewProps }) {
+  const q = p.queued[o.order_id];
+  if (!q) return null;
+  return (
+    <View className="flex-row">
+      <Badge tone={queueTone[q]} label={QUEUED_WORDS[q]} testID={`trade-queued-${o.reference}`} />
+    </View>
+  );
+}
+
+function ConfirmCard({ o, p }: { o: TradeOrder; p: StockistOrdersViewProps }) {
+  const reason = p.refusing[o.order_id];
+  const q = p.queued[o.order_id];
+  return (
+    <Card testID={`trade-new-${o.reference}`}>
+      <View style={{ gap: 8 }}>
+        <OrderHead o={o} />
+        {q ? (
+          <QueuedBadge o={o} p={p} />
+        ) : reason !== undefined ? (
+          <View style={{ gap: 8 }}>
+            <Field
+              label="Why are you refusing it?"
+              hint="The rep who placed it sees this"
+              value={reason}
+              onChangeText={(s) => p.onRefuseReason(o.order_id, s)}
+              maxLength={300}
+              testID={`trade-reason-${o.reference}`}
+            />
+            <Pair>
+              <Half>
+                <Button label="Refuse order" variant="primary" onPress={() => p.onRefuse(o)} testID={`trade-refuse-send-${o.reference}`} />
+              </Half>
+              <Half>
+                <Button label="Keep it" variant="secondary" onPress={() => p.onCancelRefuse(o)} testID={`trade-refuse-cancel-${o.reference}`} />
+              </Half>
+            </Pair>
+          </View>
+        ) : (
+          <Pair>
+            <Half>
+              <Button label="Confirm" icon="check" onPress={() => p.onConfirmOrder(o)} testID={`trade-confirm-${o.reference}`} />
+            </Half>
+            <Half>
+              <Button label="Refuse" variant="secondary" onPress={() => p.onStartRefuse(o)} testID={`trade-refuse-${o.reference}`} />
+            </Half>
+          </Pair>
+        )}
+        <TradeNote note={p.notes[o.order_id]} testID={`trade-note-${o.reference}`} />
+      </View>
+    </Card>
+  );
+}
+
+function TradeDispatchCard({ o, p }: { o: TradeOrder; p: StockistOrdersViewProps }) {
+  const q = p.queued[o.order_id];
+  return (
+    <Card testID={`trade-dispatch-${o.reference}`}>
+      <View style={{ gap: 8 }}>
+        <OrderHead o={o} />
+        {o.confirmed_at ? <TileCaption>Confirmed {lagosTime(o.confirmed_at)}: the stock is held for it.</TileCaption> : null}
+        {!o.owner_email_on_file ? (
+          <Banner
+            tone="warning"
+            title="No verified owner email"
+            message="The delivery code goes to the shop owner's email, so this order cannot be dispatched until the owner has one."
+            testID={`trade-no-email-${o.reference}`}
+          />
+        ) : q && q !== "DONE" ? (
+          <QueuedBadge o={o} p={p} />
+        ) : (
+          <View style={{ gap: 8 }}>
+            <Field
+              label="Tracking or rider (optional)"
+              value={p.tracking[o.order_id] ?? ""}
+              onChangeText={(s) => p.onTracking(o.order_id, s)}
+              maxLength={100}
+              testID={`trade-tracking-${o.reference}`}
+            />
+            <Button label="Dispatch order" icon="truck" arrow onPress={() => p.onDispatch(o)} testID={`trade-dispatch-button-${o.reference}`} />
+          </View>
+        )}
+        <TradeNote note={p.notes[o.order_id]} testID={`trade-note-${o.reference}`} />
+      </View>
+    </Card>
+  );
+}
+
+function TransitCard({ o, p }: { o: TradeOrder; p: StockistOrdersViewProps }) {
+  const state = tradeCodeState(o, p.now);
+  const code = p.codes[o.order_id] ?? "";
+  const busy = p.busy[o.order_id];
+  const online = !p.offline;
+  return (
+    <Card testID={`trade-transit-${o.reference}`} accent={state.tone}>
+      <View style={{ gap: 8 }}>
+        <OrderHead o={o} />
+        <View className="flex-row flex-wrap items-center" style={{ gap: 8 }}>
+          {o.dispatched_at ? <TileCaption>Dispatched {lagosTime(o.dispatched_at)}</TileCaption> : null}
+          <Badge tone={state.tone} label={state.words} testID={`trade-code-state-${o.reference}`} />
+        </View>
+        <Field
+          label="Delivery code"
+          hint="The six digits the owner reads from their email"
+          variant="code"
+          placeholder="••••••"
+          value={code}
+          onChangeText={(s) => p.onCode(o.order_id, s.replace(/\D/g, "").slice(0, 6))}
+          keyboardType="number-pad"
+          maxLength={6}
+          editable={state.canConfirm && online && !busy}
+          testID={`trade-code-${o.reference}`}
+        />
+        <Button
+          label="Confirm delivery"
+          onPress={() => p.onConfirmDelivery(o)}
+          busy={busy === "confirm"}
+          disabled={!online || !state.canConfirm || !isTradeCode(code) || !!busy}
+          testID={`trade-deliver-${o.reference}`}
+        />
+        <Pair>
+          <Half>
+            <Button
+              label="Send new code"
+              variant="secondary"
+              onPress={() => p.onSendCode(o)}
+              busy={busy === "resend"}
+              disabled={!online || !!busy}
+              testID={`trade-resend-${o.reference}`}
+            />
+          </Half>
+          <Half>
+            <Button
+              label="Call shop"
+              variant="secondary"
+              onPress={() => p.onCallShop(o)}
+              busy={busy === "call"}
+              disabled={!online || !!busy}
+              testID={`trade-call-${o.reference}`}
+            />
+          </Half>
+        </Pair>
+        {p.offline ? <TileCaption>{"Needs a connection: codes and the shop's number are never kept on this phone."}</TileCaption> : null}
+        <TradeNote note={p.notes[o.order_id]} testID={`trade-note-${o.reference}`} />
+      </View>
+    </Card>
+  );
+}
+
+function ClosedRow({ o }: { o: TradeOrder }) {
+  const delivered = o.status === "DELIVERED";
+  return (
+    <Card testID={`trade-closed-${o.reference}`}>
+      <View style={{ gap: 4 }}>
+        <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
+          <Text variant="body" tabular>
+            {o.reference}
+          </Text>
+          <Badge tone={delivered ? "success" : "danger"} label={delivered ? "Delivered" : "Refused"} />
+        </View>
+        <TileCaption>
+          {o.shop_name} · {naira(o.total_amount)}
+          {o.closed_at ? ` · ${lagosTime(o.closed_at)}` : ""}
+        </TileCaption>
+        {o.refusal_reason ? <TileCaption>{o.refusal_reason}</TileCaption> : null}
+      </View>
+    </Card>
+  );
+}
+
+export function StockistOrdersView(p: StockistOrdersViewProps) {
+  const frame = useRef<MeasurableView>(null);
+  const keyboard = useKeyboardOverlap(frame);
+  const v = p.view;
+  const empty = v && v.to_confirm.length + v.to_dispatch.length + v.in_transit.length + v.closed_today.length === 0;
+  return (
+    <View ref={frame} onLayout={keyboard.onLayout} className="flex-1 bg-canvas">
+      <ScrollView
+        className="flex-1 bg-canvas"
+        contentContainerStyle={{ padding: 16, paddingBottom: 24 + keyboard.overlap, gap: 16 }}
+        keyboardShouldPersistTaps="handled"
+        testID={p.testID ?? "stockist-orders"}
+      >
+        <View style={{ gap: 4 }}>
+          <Text variant="title">Orders</Text>
+          {v && v.depots.length > 0 ? <TileCaption>{v.depots.map((d) => d.name).join(", ")}</TileCaption> : null}
+        </View>
+        {p.offline ? (
+          <Banner
+            tone="warning"
+            title="Unavailable offline"
+            message="Confirm, refuse and dispatch wait in this phone's queue. Delivery codes and calls need a connection."
+            testID="stockist-orders-offline"
+          />
+        ) : null}
+        {p.error && !p.offline ? (
+          <Banner tone="danger" title={stockistRefusal(p.error)} action={{ label: "Try again", onPress: p.onRefresh }} testID="stockist-orders-error" />
+        ) : null}
+        {p.loading && !v ? <SkeletonList rows={3} testID="stockist-orders-loading" /> : null}
+        {v && v.depots.length === 0 ? (
+          <EmptyState title="No depot yet" message={"You will see orders here once a client service manager names you as a depot's stockist."} testID="stockist-no-depot" />
+        ) : null}
+
+        {v && v.depots.length > 0 ? (
+          <>
+            <View style={{ gap: 8 }} testID="stockist-to-confirm">
+              <SectionHead title="To confirm" count={v.to_confirm.length} note="New cash and transfer orders" />
+              {v.to_confirm.length === 0 ? <TileCaption>No new order is waiting.</TileCaption> : v.to_confirm.map((o) => <ConfirmCard key={o.order_id} o={o} p={p} />)}
+            </View>
+            <View style={{ gap: 8 }} testID="stockist-to-dispatch">
+              <SectionHead title="To dispatch" count={v.to_dispatch.length} note="Confirmed, stock held" />
+              {v.to_dispatch.length === 0 ? <TileCaption>Nothing is ready to leave.</TileCaption> : v.to_dispatch.map((o) => <TradeDispatchCard key={o.order_id} o={o} p={p} />)}
+            </View>
+            <View style={{ gap: 8 }} testID="stockist-in-transit">
+              <SectionHead title="In transit" count={v.in_transit.length} note="Confirm with the owner's code" />
+              {v.in_transit.length === 0 ? <TileCaption>Nothing is on the road.</TileCaption> : v.in_transit.map((o) => <TransitCard key={o.order_id} o={o} p={p} />)}
+            </View>
+            {v.closed_today.length > 0 ? (
+              <View style={{ gap: 8 }} testID="stockist-closed">
+                <SectionHead title="Closed today" count={v.closed_today.length} />
+                {v.closed_today.map((o) => (
+                  <ClosedRow key={o.order_id} o={o} />
+                ))}
+              </View>
+            ) : null}
+          </>
+        ) : null}
+        {empty && v.depots.length > 0 ? <EmptyState title="All caught up" message="New orders for your depot will appear here." testID="stockist-orders-empty" /> : null}
+      </ScrollView>
+    </View>
+  );
+}

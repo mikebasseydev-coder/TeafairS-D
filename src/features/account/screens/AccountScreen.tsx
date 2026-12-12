@@ -25,6 +25,8 @@ export type AccountScreenProps = {
   /** Present with a second membership: the route opens the switcher. */
   onSwitch?: () => void;
   onOpenGallery?: () => void;
+  /** B8b: Payout & verification. */
+  onOpenPayout?: () => void;
 };
 
 const CLOSED: NameEdit = { editing: false, draft: "", saving: false, note: null };
@@ -87,6 +89,7 @@ export function AccountScreen(props: AccountScreenProps) {
         onSignOut={() => void out.signOut()}
         signingOut={out.busy}
         onOpenGallery={props.onOpenGallery}
+        onOpenPayout={props.onOpenPayout}
         onRefresh={refresh}
         onBack={props.onBack}
         safeTop={insets.top}

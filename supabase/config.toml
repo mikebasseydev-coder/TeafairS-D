@@ -532,6 +532,15 @@ verify_jwt = false
 [functions.order-delivery-pin]
 verify_jwt = false
 
+[functions.trade-order-dispatch]
+verify_jwt = false
+
+[functions.trade-delivery-code]
+verify_jwt = false
+
+[functions.trade-delivery-confirm]
+verify_jwt = false
+
 [functions.order-delivery-photo]
 verify_jwt = false
 

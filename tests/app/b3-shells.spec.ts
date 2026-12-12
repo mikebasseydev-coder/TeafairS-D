@@ -18,6 +18,8 @@ const SHELLS = [
   // the TM keeps Monvelo in place of territories (Spec B §10)
   { role: "TM", kind: "field-manager", label: "Territory manager", tabs: ["home", "team", "approvals", "monvelo", "chat"] },
   { role: "LOGISTICS_MANAGER", kind: "logistics", label: "Logistics manager", tabs: ["dispatch", "deliveries"] },
+  // B8b (2026-12-12): a STOCKIST with no depot yet still gets its four tabs
+  { role: "STOCKIST", kind: "stockist", label: "Stockist", tabs: ["today", "orders", "stock", "profile"] },
   // B4d (2026-12-04): the shop owner opens on Restock; a POS agent with no shop has no Restock tab
   { role: "RETAIL_SHOP_OWNER", kind: "shop", label: "Shop owner", tabs: ["restock", "shops", "pickups", "monvelo"] },
   { role: "POS_AGENT", kind: "pos", label: "POS agent", tabs: ["codes", "lookup"] },
@@ -33,7 +35,7 @@ for (const s of SHELLS) {
       const manager = await createPerson("lm-manager");
       reportsTo = await addMembership(manager.id, "ZSM");
     }
-    const territoryId = s.role === "TM" || s.role === "POS_AGENT" ? await testTerritory() : undefined;
+    const territoryId = s.role === "TM" || s.role === "POS_AGENT" || s.role === "STOCKIST" ? await testTerritory() : undefined;
     await addMembership(person.id, s.role, { reportsTo, territoryId });
 
     await signIn(page, person.email);

@@ -1,7 +1,8 @@
 # B8: passwords first (B8a) and the stockist workspace (B8b)
 
-**Status: approved by the user on 2026-12-11.** B8a is built, pushed and
-checked on the Redmi 14C before B8b starts.
+**Status: approved by the user on 2026-12-11.** B8a (`bc18dec`) passed all
+seven checks on the Redmi 14C on 2026-12-12 and is signed off. B8b was
+approved the same day with two additions (§3.1, §3.2).
 
 ## 0. Locked rulings (user, 2026-12-11)
 
@@ -72,28 +73,93 @@ checked on the Redmi 14C before B8b starts.
 - Tests: pgTAP 096; Deno for both hooks; unit for the stores; Playwright
   `b8a-auth.spec.ts`, and the shared sign-in helper moves staff to passwords.
 
-## 3. B8b: stockist workspace (after the Redmi check of B8a)
+## 3. B8b: stockist workspace (approved 2026-12-12, after the Redmi check of B8a)
 
-- `20261215120000_stockist_role_enum`: `STOCKIST`.
-- `20261215120100_read_scope_and_shop_phone`: the class A policies move to
-  `my_staff_tenant_ids()` (excludes STOCKIST, RETAIL_SHOP_OWNER, POS_AGENT);
-  `retail_shops` re-granted without `contact_phone`; `otp_challenges`
-  without `destination_phone`.
-- `20261215120200_stockist_workspace_b8b`: STOCKIST needs a territory;
-  `set_warehouse_stockist` and `set_trade_stockist` (CSM, citing a
-  DISTRIBUTION decision); `trade_fulfilment_warehouse()` routes cash and
-  transfer orders territory stockist -> zone stockist -> REGIONAL, Monvelo
-  orders REGIONAL; `trade_fulfilments`; `trade_delivery_codes` (hashed, no
-  reader, 5 tries then 30 min); `confirm_trade_order`, `refuse_trade_order`,
-  `dispatch_trade_order` / `resend_trade_delivery_code` /
-  `confirm_trade_delivery` (gateway proof; the code to the owner's verified
-  email; refused without one); `get_stockist_today`, `get_stockist_orders`,
-  `get_stockist_stock`. No monvelo_ or web_ reads.
-- Gateways `trade-order-dispatch` (queueable), `trade-delivery-code`,
-  `trade-delivery-confirm`.
+- `20261215120000_stockist_role_enum`: `STOCKIST` (alone: a new enum value
+  cannot be used in the transaction that adds it).
+- `20261215120100_read_scope_and_shop_phone`: `my_staff_tenant_ids()` (ACTIVE
+  memberships except STOCKIST, RETAIL_SHOP_OWNER, POS_AGENT); the class A
+  policies (the 21 Spec A tables under their A6 §15 names, plus
+  `stock_movements` and `stock_reservations`) move to it. `retail_shops` is
+  re-granted without `contact_phone` (Gap 1) and `otp_challenges` without
+  `destination_phone`.
+- `20261215120200_stockist_workspace_b8b`:
+  - a STOCKIST membership needs a territory (CHECK);
+  - `set_warehouse_stockist` (the CSM, citing a DISTRIBUTION decision): an
+    ACTIVE STOCKIST of the warehouse's territory becomes the STOCKIST
+    warehouse's `manager_id` (null clears it);
+  - `set_trade_stockist` (the CSM, citing DISTRIBUTION): a territory's or a
+    zone's trade depot (`territories.trade_warehouse_id`,
+    `zones.trade_warehouse_id`);
+  - `trade_fulfilment_warehouse()` (internal): cash and transfer orders go to
+    the territory's depot, else the zone's, each only while an ACTIVE
+    STOCKIST runs it, else the territory's oldest REGIONAL warehouse; Monvelo
+    orders always go REGIONAL. `place_trade_order` calls it;
+  - `trade_fulfilments` (one row per handled order: CONFIRMED, IN_TRANSIT,
+    DELIVERED, REFUSED) and `trade_delivery_codes` (bcrypt hash, no reader;
+    5 wrong codes lock it for 30 minutes; at most 3 codes an hour);
+  - `confirm_trade_order` (holds the stock; the midnight sweep skips a
+    confirmed order), `refuse_trade_order` (reason 5..300; cancels and
+    releases; the accountable agent is told), `dispatch_trade_order`,
+    `resend_trade_delivery_code`, `confirm_trade_delivery` (the last three
+    behind the gateway proof). Who: whoever `fulfilment_can_dispatch` allows
+    for the order's warehouse (its STOCKIST manager, the LM, the zone's ZSM);
+    cash and transfer orders only (Monvelo keeps `dispatch_monvelo_financing`);
+  - the code goes to the shop owner's verified email; dispatch is refused
+    without one;
+  - reads `get_stockist_today`, `get_stockist_orders`, `get_stockist_stock`
+    (STOCKIST only, the depots they run). No phone, no email, no
+    `monvelo_` or `web_` read.
+- Gateways `trade-order-dispatch` (queueable; a replay sends nothing),
+  `trade-delivery-code` and `trade-delivery-confirm` (online only, a fresh key
+  per try). The copy is in `_shared/trade/code-email.ts` (Resend).
 - App `src/features/stockist/`: Today, Orders, Stock, Account at 360 dp.
-- Seed `stockist@rtm.local` (PIN 2580) on the Ojodu Stockist Depot; Ojodu
-  routes cash orders there; seeded shops with and without a verified owner
-  email.
-- Tests: pgTAP 097 (privacy) and 098; Deno for the gateways; Playwright
-  `b8b-stockist.spec.ts`; `noMidWordBreaks` in `tests/app/support/layout.ts`.
+- Seed `stockist@rtm.local` (`Password123!`, PIN 2580) runs the Ojodu
+  Stockist Depot; Ojodu routes cash and transfer orders there; seeded shops
+  with and without a verified owner email.
+- Tests: pgTAP 097 (privacy, the delivery contact, payout privacy) and 098
+  (the workspace); Deno for the gateways; Playwright `b8b-stockist.spec.ts`
+  at 360 dp; `noMidWordBreaks` in `tests/app/support/layout.ts`.
+
+### 3.1 Addition 1 (user 2026-12-12): the delivery contact, just in time
+
+- `retail_shops.contact_phone` and `otp_challenges.destination_phone` stay
+  revoked from `authenticated` (Gap 1 closed).
+- `get_active_delivery_contact(p_order_id uuid)`: SECURITY DEFINER, VOLATILE
+  (it audits, as `get_order_dispute_evidence`), no idempotency key (a read).
+  Only the STOCKIST who runs the order's fulfilment warehouse, through an
+  internal `trade_contact_role(me, order)` that B9 extends with the DSA. The
+  phone is returned only while the order's trade fulfilment is CONFIRMED or
+  IN_TRANSIT; DELIVERED, REFUSED, CANCELLED (and no fulfilment yet) are
+  42501. Every call that returns writes `TRADE_DELIVERY_CONTACT_VIEWED` to
+  `audit_logs` (the order and the shop; never the number).
+- `get_stockist_today`, `get_stockist_orders` and `get_stockist_stock` carry
+  no phone (pgTAP 097 checks their output).
+- App: "Call shop" on the In transit card fetches the number only when
+  tapped and opens the dialler; the number is never stored.
+
+### 3.2 Addition 2 (user 2026-12-12): payout and KYC profile
+
+- `agent_payout_profiles` (one row per person): `phone_number` (E.164
+  `+234…`), `bvn` (11 digits), `bank_code` (3 to 6 digits), `account_number`
+  (10-digit NUBAN). RLS on, no policy; no grant to `anon` or `authenticated`;
+  `service_role` SELECT only. Readable by finance settlement RPCs (B10).
+  **Call:** the BVN is stored as given, in this locked table, because the user
+  asked for it to be readable by finance; Spec A's `user_secure_profiles`
+  (its keyed `bvn_nin_hash`) is untouched and still unused.
+- `upsert_agent_payout_profile(p_idempotency_key, p_phone, p_bvn, p_bank_code,
+  p_account_number)`: ASA, DSA, ZSA, DSM, TM, ZSM, STOCKIST in the active
+  tenant. A null keeps the stored value; the first save needs all four.
+  Validates a Nigerian mobile (`0…`, `234…` or `+234…`, stored `+234…`), an
+  11-digit BVN, a 3–6 digit bank code and a 10-digit NUBAN. The idempotency
+  request holds SHA-256 digests (salted with the key) of the phone, BVN and
+  account, never the values; the audit row holds `bvn_on_file`, `bank_code`
+  and the last four digits of the account only.
+- `get_my_payout_profile()` (a read; the user's text said `get_my_account`,
+  which does not exist; `get_manager_account` serves only ZSM, TM and ASA):
+  `phone`, `bvn_on_file`, `bvn_last4`, `bank_code`, `account_last4`,
+  `updated_at`. Never the BVN or the full account number.
+- App: "Payout & verification" in `src/features/account/` (`/payout`), from
+  the Account screen (ZSM, TM, ASA), the header's Account sheet (ZSA, DSA,
+  DSM) and the STOCKIST's Account tab. 360 dp; online only (BVN never
+  queued: the queue is stored on the phone).

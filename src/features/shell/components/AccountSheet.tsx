@@ -8,9 +8,9 @@ import { useSignOut } from "@/features/auth";
 import { Button, Sheet, ThemeChoice } from "@/shared/ui";
 import { useThemeChoice } from "../hooks/use-theme-choice";
 
-export type AccountSheetProps = { visible: boolean; onClose: () => void; onChangePin?: () => void };
+export type AccountSheetProps = { visible: boolean; onClose: () => void; onChangePin?: () => void; onOpenPayout?: () => void };
 
-export function AccountSheet({ visible, onClose, onChangePin }: AccountSheetProps) {
+export function AccountSheet({ visible, onClose, onChangePin, onOpenPayout }: AccountSheetProps) {
   const theme = useThemeChoice();
   const out = useSignOut();
   const router = useRouter();
@@ -26,6 +26,17 @@ export function AccountSheet({ visible, onClose, onChangePin }: AccountSheetProp
             onChangePin();
           }}
           testID="account-change-pin"
+        />
+      ) : null}
+      {onOpenPayout ? (
+        <Button
+          label="Payout & verification"
+          variant="secondary"
+          onPress={() => {
+            onClose();
+            onOpenPayout();
+          }}
+          testID="account-payout"
         />
       ) : null}
       {__DEV__ ? (

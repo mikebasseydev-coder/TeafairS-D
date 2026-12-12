@@ -7,7 +7,7 @@ describe("role defaults (ruling 2026-11-27)", () => {
   it.each(["ZSA", "ASA", "TM", "RETAIL_SHOP_OWNER", "POS_AGENT"] as const)("%s starts in daylight", (role) => {
     expect(defaultThemeForRole(role)).toBe("daylight");
   });
-  it.each(["ZSM", "ASM", "DSM", "DSA", "LOGISTICS_MANAGER", "CLIENT_SERVICE_MANAGER", "TENANT_ADMIN"] as const)(
+  it.each(["ZSM", "ASM", "DSM", "DSA", "LOGISTICS_MANAGER", "CLIENT_SERVICE_MANAGER", "TENANT_ADMIN", "STOCKIST"] as const)(
     "%s starts in standard",
     (role) => {
       expect(defaultThemeForRole(role)).toBe("standard");
@@ -25,7 +25,7 @@ describe("role defaults (ruling 2026-11-27)", () => {
     expect(effectiveTheme(null, "ZSA")).toBe("daylight");
   });
   it("names exactly the two enums of Spec B §1", () => {
-    expect(TENANT_ROLES).toHaveLength(12);
+    expect(TENANT_ROLES).toHaveLength(13);
     expect([...PLATFORM_ROLES]).toEqual(["PLATFORM_SUPER_ADMIN", "MONVELO_OPERATOR", "MONVELO_FINANCE"]);
   });
 });

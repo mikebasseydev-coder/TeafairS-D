@@ -27,6 +27,11 @@ export const ONLINE_ONLY: readonly string[] = [
   "monvelo-confirm-repayment",
   "monvelo-shop-consent",
   "monvelo-cover-upload",
+  // B8b: a delivery code is never queued; the payout details carry a BVN
+  "trade-delivery-code",
+  "trade-delivery-confirm",
+  "upsert_agent_payout_profile",
+  "get_active_delivery_contact",
 ];
 const ONLINE_ONLY_PREFIXES = ["approve_", "decide_"];
 

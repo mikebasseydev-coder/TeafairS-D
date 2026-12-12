@@ -192,6 +192,7 @@ test.describe("RLS isolation and write protection", () => {
 });
 
 // ── c) Edge Function mutation and idempotency ───────────────────────────
+// B8b: the Ojodu depot is the STOCKIST's now, so the zone's ZSM (manager) dispatches its web orders
 test.describe("order-dispatch: stock deduction, audit and idempotency", () => {
   const LINES = [{ sku: "SB-VEG-OIL-1L", qty: 3 }, { sku: "CB-NOODLES-CHICKEN-70G", qty: 40 }];
   const orderId = randomUUID();
@@ -206,7 +207,7 @@ test.describe("order-dispatch: stock deduction, audit and idempotency", () => {
   // so each one stands alone; in a full run the dispatch test has done it.
   const ensureDispatched = async (request: APIRequestContext) => {
     if (dispatched) return;
-    const res = await callFunction(request, "order-dispatch", rep1,
+    const res = await callFunction(request, "order-dispatch", manager,
       { idempotency_key: key, order_id: orderId, tracking_reference: tracking });
     expect(res.status(), "setup: rep1 dispatches the order").toBe(200);
     dispatched = true;
@@ -278,8 +279,8 @@ test.describe("order-dispatch: stock deduction, audit and idempotency", () => {
     expect(o.status).toBe("PAID");
   });
 
-  test("rep1 dispatches: 200, the order is IN_TRANSIT and the stock is deducted", async ({ request }) => {
-    const res = await callFunction(request, "order-dispatch", rep1,
+  test("the ZSM dispatches (B8b: the depot is the STOCKIST's): 200, the order is IN_TRANSIT and the stock is deducted", async ({ request }) => {
+    const res = await callFunction(request, "order-dispatch", manager,
       { idempotency_key: key, order_id: orderId, tracking_reference: tracking });
     expect(res.status()).toBe(200);
     const body = await res.json();
@@ -300,19 +301,19 @@ test.describe("order-dispatch: stock deduction, audit and idempotency", () => {
     const moves = await rows(request, rep1,
       `stock_movements?order_id=eq.${orderId}&select=kind,sku_code,quantity,recorded_by&order=sku_code`);
     expect(moves.map((m) => [m.kind, m.sku_code, Number(m.quantity), m.recorded_by])).toEqual(
-      [...LINES].sort((a, b) => a.sku.localeCompare(b.sku)).map((l) => ["SALE_DISPATCH", l.sku, l.qty, rep1.userId]),
+      [...LINES].sort((a, b) => a.sku.localeCompare(b.sku)).map((l) => ["SALE_DISPATCH", l.sku, l.qty, manager.userId]),
     );
     const res2 = await rows(request, rep1, `stock_reservations?order_id=eq.${orderId}&select=status`);
     expect(res2.every((r) => r.status === "CONSUMED")).toBe(true);
   });
 
-  test("the dispatch is audited with its idempotency key, visible to rep1 and hidden from rep2", async ({ request }) => {
+  test("the dispatch is audited with its idempotency key (the ZSM dispatched), visible to rep1 and hidden from rep2", async ({ request }) => {
     await ensureDispatched(request);
     const q = `audit_logs?entity_type=eq.orders&entity_id=eq.${orderId}&operation=eq.mark_order_dispatched` +
       `&select=actor_id,actor_role,idempotency_key,source,after`;
     const audit = await rows(request, rep1, q);
     expect(audit).toHaveLength(1);
-    expect(audit[0]).toMatchObject({ actor_id: rep1.userId, actor_role: "TM", idempotency_key: key, source: "USER" });
+    expect(audit[0]).toMatchObject({ actor_id: manager.userId, actor_role: "ZSM", idempotency_key: key, source: "USER" });
     expect(audit[0].after).toMatchObject({ order_id: orderId, status: "IN_TRANSIT", has_tracking: true });
     expect(audit[0].after.stock).toHaveLength(LINES.length);
 
@@ -324,7 +325,7 @@ test.describe("order-dispatch: stock deduction, audit and idempotency", () => {
   test("an identical retry replays 200 without touching stock or the audit trail again", async ({ request }) => {
     await ensureDispatched(request);
     const stock = await readBatches(request);
-    const res = await callFunction(request, "order-dispatch", rep1,
+    const res = await callFunction(request, "order-dispatch", manager,
       { idempotency_key: key, order_id: orderId, tracking_reference: tracking });
     expect(res.status()).toBe(200);
     expect(await res.json()).toMatchObject({ order_id: orderId, status: "IN_TRANSIT", delivery_code_sent: false });
@@ -337,7 +338,7 @@ test.describe("order-dispatch: stock deduction, audit and idempotency", () => {
 
   test("the same key with a changed payload is 409 IDEMPOTENCY_MISMATCH (TF002)", async ({ request }) => {
     await ensureDispatched(request);
-    const res = await callFunction(request, "order-dispatch", rep1,
+    const res = await callFunction(request, "order-dispatch", manager,
       { idempotency_key: key, order_id: orderId, tracking_reference: `${tracking}-CHANGED` });
     expect(res.status()).toBe(409);
     expect((await res.json()).error.code).toBe("IDEMPOTENCY_MISMATCH");
@@ -345,7 +346,7 @@ test.describe("order-dispatch: stock deduction, audit and idempotency", () => {
 
   test("a fresh key cannot dispatch the order twice", async ({ request }) => {
     await ensureDispatched(request);
-    const res = await callFunction(request, "order-dispatch", rep1, { idempotency_key: randomUUID(), order_id: orderId });
+    const res = await callFunction(request, "order-dispatch", manager, { idempotency_key: randomUUID(), order_id: orderId });
     expect(res.status()).toBe(422);
     expect((await res.json()).error.code).toBe("BUSINESS_RULE");
   });

@@ -12,6 +12,7 @@ describe("the role shells (Spec B §10)", () => {
     ["ZSA", "field-agent"],
     ["ASA", "field-agent"],
     ["LOGISTICS_MANAGER", "logistics"],
+    ["STOCKIST", "stockist"],
     ["RETAIL_SHOP_OWNER", "shop"],
     ["POS_AGENT", "pos"],
     ["CLIENT_SERVICE_MANAGER", "read-only"],
@@ -37,7 +38,7 @@ describe("the role shells (Spec B §10)", () => {
   it("Monvelo: the TM, ZSA, ASA, shop owner, CSM and TENANT_ADMIN have it (B4b); the ASM, DSA and the others do not", () => {
     const has = (role: (typeof TENANT_ROLES)[number]) => tabsForRole(role).includes("monvelo");
     expect(["TM", "ZSA", "ASA", "RETAIL_SHOP_OWNER", "TENANT_ADMIN", "CLIENT_SERVICE_MANAGER"].every((r) => has(r as never))).toBe(true);
-    expect(["ASM", "ZSM", "DSM", "DSA", "POS_AGENT", "LOGISTICS_MANAGER"].some((r) => has(r as never))).toBe(
+    expect(["ASM", "ZSM", "DSM", "DSA", "POS_AGENT", "LOGISTICS_MANAGER", "STOCKIST"].some((r) => has(r as never))).toBe(
       false,
     );
   });
@@ -82,5 +83,12 @@ describe("B4d: the restock home", () => {
       if (role === "RETAIL_SHOP_OWNER" || role === "POS_AGENT") continue;
       expect(tabsForRole(role, { ownsShop: true })).not.toContain("restock");
     }
+  });
+});
+
+describe("B8b: the STOCKIST runs a depot", () => {
+  it("Today, Orders, Stock and Account", () => {
+    expect(tabsForRole("STOCKIST")).toEqual(["today", "orders", "stock", "profile"]);
+    expect(TAB_COPY.profile.label).toBe("Account");
   });
 });

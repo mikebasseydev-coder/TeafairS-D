@@ -3,7 +3,7 @@
 //
 // What it builds, in the TEAFAIR tenant (Spec A: Teafair is itself a tenant):
 //   zone "Lagos Mainland North" (LA), ZSM manager@rtm.local
-//   ├── territory "Ojodu-Berger"     TM rep1@rtm.local, "Ojodu Stockist Depot" (rep1 manages it)
+//   ├── territory "Ojodu-Berger"     TM rep1@rtm.local, "Ojodu Stockist Depot" (B8b: stockist@rtm.local runs it)
 //   └── territory "Omole-Agidingbi"  TM rep2@rtm.local, "Omole Stockist Depot" (rep2 manages it)
 //   15 retail shops in the Ojodu/Ikeja box (8 covered by Ojodu, 7 by Omole),
 //   20 FMCG SKUs (fictional house brands), one batch per SKU per depot,
@@ -103,6 +103,8 @@ export const SEED = {
      */
     dsm: { email: "dsm@rtm.local", phone: "2348000000915", name: "Grace Ojo" },
     dsa: { email: "dsa@rtm.local", phone: "2348000000916", name: "Musa Danladi" },
+    /** B8b: the STOCKIST who runs the Ojodu Stockist Depot (password, PIN 2580). */
+    stockist: { email: "stockist@rtm.local", phone: "2348000000917", name: "Halima Yusuf" },
   },
   /** The Ojodu area the ASA works (A6 §3: zone - territory - area). */
   ojoduAreaId: sid("area:ojodu-central"),
@@ -315,6 +317,7 @@ async function main() {
       redmiTm: await ensureUser(supabase.auth.admin, SEED.users.redmiTm),
       dsm: await ensureUser(supabase.auth.admin, SEED.users.dsm),
       dsa: await ensureUser(supabase.auth.admin, SEED.users.dsa),
+      stockist: await ensureUser(supabase.auth.admin, SEED.users.stockist),
     };
     for (const [k, u] of Object.entries(SEED.users)) console.log(`user ${k}: ${u.email} (phone ${last4(u.phone)})`);
 
@@ -348,9 +351,10 @@ async function main() {
         await tx`update public.territories set tm_id = ${rep} where id = ${territory}`;
       }
 
-      // depots: each TM manages their territory's stockist, which lets them dispatch from it
+      // depots: B8b, the STOCKIST runs Ojodu's (so the zone's ZSM, not rep1, dispatches its
+      // web orders); Omole's TM still manages Omole's, which lets them dispatch from it
       const depots = [
-        { id: SEED.ojoduDepotId, name: "Ojodu Stockist Depot", territory: SEED.ojoduTerritoryId, manager: ids.rep1, ...SEED.ojoduGps },
+        { id: SEED.ojoduDepotId, name: "Ojodu Stockist Depot", territory: SEED.ojoduTerritoryId, manager: ids.stockist, ...SEED.ojoduGps },
         { id: SEED.omoleDepotId, name: "Omole Stockist Depot", territory: SEED.omoleTerritoryId, manager: ids.rep2, lat: 6.6352, lng: 3.3561 },
       ];
       for (const d of depots) {
@@ -458,6 +462,28 @@ async function main() {
                 is_primary = true, status = 'ACTIVE', pin_hash = excluded.pin_hash,
                 pin_failed_attempts = 0, pin_locked_until = null, pin_pass_at = null`;
       }
+      // B8b: the STOCKIST of the Ojodu Stockist Depot (password, PIN 2580). Ojodu's cash and
+      // transfer trade orders route there (territories.trade_warehouse_id; on the remote the
+      // CSM sets both with set_warehouse_stockist and set_trade_stockist, citing a decision)
+      await tx`
+        insert into public.tenant_users (id, tenant_id, profile_id, role, territory_id, is_primary, status, pin_hash)
+        values (${sid("tu:stockist")}, ${T}, ${ids.stockist}, 'STOCKIST', ${SEED.ojoduTerritoryId}, true, 'ACTIVE',
+                extensions.crypt(${SEED.fieldPin}, extensions.gen_salt('bf', 10)))
+        on conflict (tenant_id, profile_id) do update
+          set role = 'STOCKIST', territory_id = excluded.territory_id, zone_id = null, area_id = null,
+              reports_to_id = null, is_primary = true, status = 'ACTIVE', pin_hash = excluded.pin_hash,
+              pin_failed_attempts = 0, pin_locked_until = null, pin_pass_at = null`;
+      await tx`update public.warehouses set manager_id = ${ids.stockist} where id = ${SEED.ojoduDepotId}`;
+      await tx`update public.territories set trade_warehouse_id = ${SEED.ojoduDepotId} where id = ${SEED.ojoduTerritoryId}`;
+      // the depot stocks PureRigin too (the trade catalogue's brand): 200ml plenty, 100ml under a carton
+      for (const [sku, qty] of [["PURERIGIN-COCONUT-OIL-200ML", 120], ["PURERIGIN-COCONUT-OIL-100ML", 18]] as const) {
+        await tx`
+          insert into public.inventory_batches (id, tenant_id, warehouse_id, sku_code, batch_number, quantity, expires_at)
+          values (${sid(`batch:${SEED.ojoduDepotId}:${sku}`)}, ${T}, ${SEED.ojoduDepotId}, ${sku}, ${`SEED-${sku}-S1`},
+                  ${qty}, now() + interval '365 days')
+          on conflict (warehouse_id, sku_code, batch_number) do nothing`;
+      }
+
       await tx`update public.profiles set platform_role = 'MONVELO_OPERATOR' where id = ${ids.monveloOps}`;
 
       // the ZSA works the zone and reports to its ZSM (tenant_users_zsa_anchor)
@@ -653,6 +679,32 @@ async function main() {
         await tx`update public.territories set tm_id = ${ids.redmiTm} where id = ${m.territory}`;
       }
 
+      // B8b: two cash trade orders waiting at the Ojodu Stockist Depot, placed by the ASA:
+      // one for Funke's shop (a verified owner email: the code can be sent) and one for an
+      // outlet with no owner account (dispatch is refused: no code can be sent). A re-seed
+      // first cancels the previous run's demo orders still waiting, releasing their stock.
+      const stale = await tx<{ id: string }[]>`
+        select o.id from public.orders o
+         where o.tenant_id = ${T} and o.fulfilment_warehouse_id = ${SEED.ojoduDepotId} and o.placed_by = ${ids.asa}
+           and o.status = 'PENDING' and o.settlement_method = 'CASH_ON_DELIVERY'
+           and not exists (select 1 from public.trade_fulfilments f where f.order_id = o.id)`;
+      for (const o of stale) {
+        await tx`update public.orders set status = 'CANCELLED' where id = ${o.id}`;
+        await tx`select public.stock_release_order(${T}, ${o.id}, 'CANCELLED')`;
+      }
+      for (const shop of [SEED.ownedShopId, sid("shop:5")]) {
+        const [o] = await tx<{ id: string }[]>`
+          insert into public.orders (tenant_id, channel, retail_shop_id, agent_id, teafair_agent_id, total_amount, status,
+                                     territory_id, fulfilment_warehouse_id, settlement_method, placed_by)
+          values (${T}, 'FIELD_SALES', ${shop}, ${ids.asa}, ${ids.asa}, 24000, 'PENDING', ${SEED.ojoduTerritoryId},
+                  ${SEED.ojoduDepotId}, 'CASH_ON_DELIVERY', ${ids.asa})
+          returning id`;
+        await tx`insert into public.order_items (tenant_id, order_id, sku_code, qty, unit_price)
+                 values (${T}, ${o.id}, 'PURERIGIN-COCONUT-OIL-200ML', 6, 4000)`;
+        await tx`select public.stock_reserve_order(o, ((now() at time zone 'Africa/Lagos')::date + 1)::timestamp at time zone 'Africa/Lagos')
+                   from public.orders o where o.id = ${o.id}`;
+      }
+
       // mark_order_dispatched checks the gateway proof against Vault; a db reset wipes Vault
       const [v] = await tx<{ id: string }[]>`select id from vault.secrets where name = 'gateway_secret'`;
       if (v) await tx`select vault.update_secret(${v.id}::uuid, ${gatewaySecret})`;
@@ -682,6 +734,7 @@ async function main() {
     console.log("second tenant LAGOSFMCG: 1 zone, 1 territory, 1 area, 1 depot, 2 SKUs, a TM and an ASA, Monvelo off");
     console.log("device persona redmi-tm@rtm.local: TM in TEAFAIR (primary, PIN 2580) and SUREACH (PIN 1590)");
     console.log(`B8a: staff sign in with the seed password; dsm@rtm.local (Direct Sales Manager, the dashboard) and dsa@rtm.local (Direct Sales Agent, a placeholder home), PIN ${SEED.fieldPin}`);
+    console.log(`B8b: stockist@rtm.local (STOCKIST, password, PIN ${SEED.fieldPin}) runs the Ojodu Stockist Depot; two cash trade orders wait there (one for "${SEED.ownedShopName}", whose owner gets the code by email; one for an outlet with no owner account)`);
     console.log(`shop owner shop-owner@rtm.local: RETAIL_SHOP_OWNER in TEAFAIR (PIN ${SEED.fieldPin}), owns "${SEED.ownedShopName}", lands on Restock`);
     console.log(`shop owner new-shop-owner@rtm.local (PIN ${SEED.fieldPin}): owns "${SEED.newOwnedShopName}" (Ojodu), not in Monvelo: the consent step at checkout, once; a re-seed clears the consent`);
     console.log(`catalogue (B7): asa@rtm.local, zsa@rtm.local and shop-owner@rtm.local order from TEAFAIR (PIN ${SEED.fieldPin}); regional warehouses in Ojodu and Omole; the owner's outlet is Monvelo-ready for Purerigin`);

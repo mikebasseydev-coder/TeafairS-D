@@ -21,7 +21,7 @@ not plumbing.
 
 | Thing | Values |
 |---|---|
-| `tenant_role_enum` | `ZSM`, `TM`, `ASM`, `DSM`, `DSA`, `ZSA`, `ASA`, `POS_AGENT`, `RETAIL_SHOP_OWNER`, `CLIENT_SERVICE_MANAGER`, `TENANT_ADMIN`, `LOGISTICS_MANAGER` |
+| `tenant_role_enum` | `ZSM`, `TM`, `ASM`, `DSM`, `DSA`, `ZSA`, `ASA`, `POS_AGENT`, `RETAIL_SHOP_OWNER`, `CLIENT_SERVICE_MANAGER`, `TENANT_ADMIN`, `LOGISTICS_MANAGER`, `STOCKIST` (B8b, 2026-12-12) |
 | `platform_role_enum` (on `profiles`, never a membership) | `PLATFORM_SUPER_ADMIN`, `MONVELO_OPERATOR`, `MONVELO_FINANCE` |
 | Monvelo agent people | rows in `monvelo_agent_members`, not a role; they may have no tenant at all |
 | Seeded tenants | `TEAFAIR` (`7eaf0000-…0001`), `SUREACH` (`5eac0000-…0001`); others come from `provision_tenant` |
@@ -902,7 +902,7 @@ only uses them to decide what to show):
 - **No Monvelo RPC accepts ASM** (A6 §23.1). The ASM reads no Monvelo
   financing, and the client shows ASM no Monvelo screen.
 
-### 6.1 User gateways (all 16), the app's or the admin portal's
+### 6.1 User gateways (all 19), the app's or the admin portal's
 
 | Gateway | RPCs behind it | Feature | Surface | Notes |
 |---|---|---|---|---|
@@ -922,6 +922,9 @@ only uses them to decide what to show):
 | `monvelo-confirm-repayment` | `record_monvelo_repayment`, `confirm_monvelo_repayment` | monvelo | App | the funder's agent member who recorded it (R32); **the owner's code by email**; fresh key per entry |
 | `monvelo-cover-upload` | `can_upload_monvelo_cover` | monvelo | App, Web | ZSA/ASA, LM, CSM; policy and claim evidence uploads |
 | `dashboard-read` | `assert_live_membership`, `get_field_manager_dashboard` | dashboard | App | B4a (2026-12-03): ZSM, TM, ASM, DSA, and CSM / TENANT_ADMIN read-only; `{bucket: today | 7d | 30d}`; the live membership first, then a 60 s Redis entry per tenant, person, role and bucket; replies `cache: hit | miss` and `generated_at`. No buyer contact, nothing from Monvelo |
+| `trade-order-dispatch` | `dispatch_trade_order` | stockist | App | B8b (2026-12-12): the depot's STOCKIST (or the LM, or the zone's ZSM) dispatches a CONFIRMED cash or transfer trade order; the stock is consumed and the shop owner's 6-digit code is emailed to their verified address; replies `delivery_code_sent` and a masked `destination`, never the code; queueable (a replay sends nothing) |
+| `trade-delivery-code` | `resend_trade_delivery_code` | stockist | App | B8b: a new code by email (3 an hour; the old one stops working); online only, a fresh key per try |
+| `trade-delivery-confirm` | `confirm_trade_delivery` | stockist | App | B8b: the code the owner reads out; 422 `WRONG_CODE` (`attempts_remaining`) or `LOCKED` (`locked_until`; 5 wrong codes lock it 30 minutes); online only, a fresh key per entry |
 | `restock-read` | `assert_live_membership`, `get_buyer_restock` | restock | App | B4d (2026-12-04): RETAIL_SHOP_OWNER, and a POS_AGENT who owns a registered shop; `{}`; the live membership first, then a 60 s Redis entry per tenant, person and role (bucket `restock`); replies `cache: hit | miss` and `generated_at`. Buy again and recent invoices of the caller's own shops; no buyer or shop contact, nothing from Monvelo |
 
 **The owner's Monvelo codes go by email (A6 §23.6).** The four codes go to
@@ -978,6 +981,9 @@ System functions (never a client): `auth-verify-claims`, `send-auth-email`,
 | chat (B5) | `get_chat_inbox`, `get_chat_thread` | ZSM, TM, ASM, DSM, DSA: the rooms and a room's newest messages in the active tenant only (`my_chat_channel_ids` spans every tenant), names never contacts; the app reads chat only through these | App |
 | fulfilment and funding (B5b) | `get_fulfilment_queue`, `get_monvelo_agent_claims` | `get_fulfilment_queue`: LM, ZSM, TM, DSM in the active tenant: paid web orders they may dispatch (A5 `fulfilment_can_dispatch`) and orders in transit they may deliver (`fulfilment_delivery_path`), by TF- reference, total and code state, never a buyer contact, the code or the tracking text; `get_monvelo_agent_claims`: an ACTIVE member of an ACTIVE agent: that agent's live claims (reference, brand, principal, supply date, expiry, `fundable`), never the shop; both read live and uncached | App |
 | account and inbox (B6) | `get_manager_account`, `get_my_inbox`, `mark_notifications_read`, `update_my_display_name` | `get_manager_account`: ZSM, TM, ASA in the active tenant: their name and sign-in email, role, tenant, scope by place name, counts of shops, POS agents and team, unread; never a phone; `get_my_inbox`, `mark_notifications_read`, `update_my_display_name`: any active member, their own notifications in the active tenant only (category, fixed copy, a reference and an expiry; never the raw payload), their own display name (no digits or @, audited) | App |
+| stockist workspace (B8b) | `get_stockist_today`, `get_stockist_orders`, `get_stockist_stock`, `confirm_trade_order`, `refuse_trade_order`, `get_active_delivery_contact` | STOCKIST only, for the depots where they are `manager_id`: the day's counts, cash and transfer trade orders by stage (to confirm, to dispatch, in transit, closed today) with shop name, address and lines, and the depot's stock; never a phone. `confirm_trade_order` holds the stock 7 days; `refuse_trade_order` (reason 5..300) cancels and releases it. `get_active_delivery_contact(p_order_id)` (Addition 1): the shop's phone, just in time, only while the order is CONFIRMED or IN_TRANSIT; 42501 once delivered, refused or cancelled; every call audited without the number | App |
+| payout and verification (B8b) | `upsert_agent_payout_profile`, `get_my_payout_profile` | ASA, DSA, ZSA, DSM, TM, ZSM, STOCKIST: their own phone, 11-digit BVN and 10-digit NUBAN with bank code (Addition 2). The raw BVN and account number sit in `agent_payout_profiles`, which no API role but `service_role` reads; the read returns `phone`, `bvn_on_file`, `bvn_last4`, `bank_code`, `account_last4` only; the write is online only and its idempotency request holds salted digests | App |
+| stockist appointments (B8b) | `set_warehouse_stockist`, `set_trade_stockist` | CSM + DISTRIBUTION decision: who runs a stockist depot, and which depot serves a territory's or zone's cash and transfer trade orders | Web |
 | monvelo, pending decisions (B6) | `get_monvelo_pending_decisions` | ZSA, ASA, ZSM: holds they decide and holds they only watch; TM: requests awaiting their approval; one count each, never an agent, shop or lender; read live | App |
 | monvelo, field activation (ZSA scope, ASA scope) | `get_monvelo_field_dashboard`, `monvelo_field_partners_near`, `pair_monvelo_shop_agent`, `unpair_monvelo_shop_agent`, `nominate_monvelo_agent`, `close_monvelo_nomination`, `request_monvelo_financing`, `cancel_monvelo_financing`, `list_monvelo_claim_holds`, `get_monvelo_claim_hold`, `decide_monvelo_claim_hold`, `get_lender_reconciliation_summary`, `report_monvelo_loss`, `get_monvelo_checkout`, `request_monvelo_financing_for_order` | ZSA, ASA (see the notes below; `request_monvelo_financing_for_order` also TM: it names the order by the key of the caller's own completed `place_trade_order`); `get_monvelo_checkout`, `request_monvelo_financing` and `request_monvelo_financing_for_order` also RETAIL_SHOP_OWNER for their own shop (2026-12-08: the owner is the raiser); `report_monvelo_loss` also the LM or CSM for GIT; never ASM | App |
 | monvelo, TM (TM scope) | `get_monvelo_tm_oversight`, `get_monvelo_portfolio`, `set_monvelo_supply_day`, `approve_monvelo_financing`, `request_monvelo_financing`, `cancel_monvelo_financing` | the territory's TM | App |
@@ -1069,13 +1075,15 @@ closed:
 `confirm_monvelo_delivery`, `record_monvelo_repayment`,
 `confirm_monvelo_repayment`, `can_upload_monvelo_cover`, `assert_live_membership`,
 `get_field_manager_dashboard` (both through `dashboard-read`, B4a), `get_buyer_restock`
-(through `restock-read`, B4d).
+(through `restock-read`, B4d), `dispatch_trade_order`, `resend_trade_delivery_code`,
+`confirm_trade_delivery` (through the B8b trade gateways).
 
 **RLS helpers, not features:** the `my_*` functions (including
 `my_monvelo_field_area_ids` and `my_monvelo_field_agent_ids`), `is_*`,
 `jwt_tenant_id`, `tenant_role`, `sees_shared_network` and the `state_*` and
 `tenant_state_*` checks. The database uses them in policies. The client never
-calls them.
+calls them. `assert_sign_in_ok` (B8a) is the same kind of guard: the
+database's own RPCs call it to refuse a password person's code-only session.
 
 A unit test in B1 (`rpc-map.test.ts`) reads the generated
 `database.types.ts` and fails if a function exists that this section does not
@@ -1211,6 +1219,7 @@ type QueuedMutation = {
 | Field manager | `ZSM`, `ASM`, `TM`, `DSM` | team, territories, approvals, chat; the TM also Monvelo approvals, supply days and the oversight read (§6.2); ASM has no Monvelo screen. B8a: the DSM (Direct Sales Manager, the direct and affinity channel, within territories and zones; no district) has the B4a dashboard; the DSA (Direct Sales Agent, under a DSM) a placeholder Home on this shell until B9 |
 | Field agent | `ZSA`, `ASA` | today's route, shops, orders; ZSA/ASA also the Monvelo field dashboard, pairing, nominations, requests and holds |
 | Logistics | `LOGISTICS_MANAGER` | dispatch queue, deliveries |
+| Stockist (B8b) | `STOCKIST` | Today, Orders (confirm, refuse, dispatch, the delivery code, "Call shop" on demand), Stock, Account (payout and verification) |
 | Shop | `RETAIL_SHOP_OWNER` | my shops, pickups to confirm, Monvelo consent (codes arrive by email) |
 | POS | `POS_AGENT` | referral codes, order lookup |
 | Monvelo agent | agent members (no tenant needed) | offers, pledges, fundings, repayments, exposure meter |

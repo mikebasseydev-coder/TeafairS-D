@@ -278,7 +278,8 @@ select pg_temp.act_as('20000000-0000-0000-0000-000000000003', '10000000-0000-000
 select is((select count(*)::int from public.order_contacts), 1, 'the Epe TM sees only Epe''s row');
 select pg_temp.act_as('20000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001');
 select is((select count(*)::int from public.order_contacts), 0, 'a POS agent sees no contact rows');
-select is((select count(*)::int from public.orders), 4, 'a POS agent still sees the orders themselves');
+-- B8b (privacy gap 2): orders are staff-only; a POS agent reads its work through RPCs
+select is((select count(*)::int from public.orders), 0, 'a POS agent no longer reads the orders table (B8b)');
 select pg_temp.act_as('20000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000001');
 select is((select count(*)::int from public.order_contacts), 0, 'a DSA sees no contact rows');
 select pg_temp.act_as('20000000-0000-0000-0000-000000000005', '10000000-0000-0000-0000-000000000001');

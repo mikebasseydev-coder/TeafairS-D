@@ -71,6 +71,8 @@ export type AccountViewProps = {
   onSignOut: () => void;
   signingOut?: boolean;
   onOpenGallery?: () => void;
+  /** B8b: Payout & verification. */
+  onOpenPayout?: () => void;
   onRefresh: () => void;
   onBack?: () => void;
   safeTop?: number;
@@ -265,6 +267,9 @@ export function AccountView(p: AccountViewProps) {
           onPress={p.onOpenPortfolio}
           testID="account-portfolio"
         />
+        {p.onOpenPayout ? (
+          <ActionRow icon="shield" title="Payout & verification" subtitle="Phone, BVN and bank for your transfers" onPress={p.onOpenPayout} testID="account-payout" />
+        ) : null}
         <ActionRow
           icon="bell"
           tone={a?.inbox.unread ? "strong" : "muted"}

@@ -3,7 +3,7 @@
 // the tabs; Spec C and D fill each tab with its domain screen.
 import type { TenantRole } from "@/shared/tokens";
 
-export type ShellKind = "field-manager" | "field-agent" | "logistics" | "shop" | "pos" | "read-only";
+export type ShellKind = "field-manager" | "field-agent" | "logistics" | "stockist" | "shop" | "pos" | "read-only";
 
 export const SHELL_TABS = [
   "home",
@@ -22,6 +22,9 @@ export const SHELL_TABS = [
   "lookup",
   "summary",
   "restock",
+  // B8b: the STOCKIST's depot stock and Account (payout and verification)
+  "stock",
+  "profile",
 ] as const;
 export type ShellTab = (typeof SHELL_TABS)[number];
 
@@ -45,6 +48,8 @@ const SHELL_BY_ROLE: Record<TenantRole, ShellKind> = {
   ZSA: "field-agent",
   ASA: "field-agent",
   LOGISTICS_MANAGER: "logistics",
+  // B8b (2026-12-12): the depot's workspace
+  STOCKIST: "stockist",
   RETAIL_SHOP_OWNER: "shop",
   POS_AGENT: "pos",
   CLIENT_SERVICE_MANAGER: "read-only",
@@ -74,6 +79,9 @@ export function tabsForRole(role: TenantRole, opts: { ownsShop?: boolean } = {})
       return role === "ZSA" || role === "ASA" ? ["today", "shops", "orders", "monvelo"] : ["today", "shops", "orders"];
     case "logistics":
       return ["dispatch", "deliveries"];
+    case "stockist":
+      // B8b: Today, Orders, Stock, Account (the profile tab: payout and verification)
+      return ["today", "orders", "stock", "profile"];
     case "shop":
       return ["restock", "shops", "pickups", "monvelo"];
     case "pos":

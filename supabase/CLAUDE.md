@@ -35,6 +35,7 @@ the authority; this file is the working summary.
 | A8. Monvelo cover (GIT, stock cover, loss claims, declarations, insurer webhook, onboarding terms) | done (merged into local main) |
 | Admin provisioning and batch loads (`provision_tenant`, `upsert_tenant_skus`, `post_opening_stock`) | done (local) |
 | Monvelo (A6) §23: field scope and dashboard, TM oversight, partner codes and kinds, 200 m radius, pairing, 15:00 cutoff for next-day supply, owner codes by email | done (local) |
+| B8b. STOCKIST workspace, the delivery contact just in time, payout profiles | done (local) |
 | 4. Client offline queue | Spec B slice B5 built locally (2026-12-04): the queue in `src/shared/network/queue/`, team chat; tenant-scoped chat reads (migration `20261207120000`, pgTAP 091); B5b: Deliveries and funding reads (migration `20261208120000`, pgTAP 092) and tenant-scoped realtime; B6: the manager account and the Action Inbox (migration `20261209120000`, pgTAP 093); B7: the trade catalogue and field checkout (migration `20261210120000`, pgTAP 094); its 2026-12-08 amendment, owner orders and Monvelo on demand (migration `20261211120000`, pgTAP 095) |
 
 Linked to remote project `vwmjyfjdwrohfizljxrq`. Per the 2026-10-15 push
@@ -685,6 +686,97 @@ in with a password.
   `send-auth-email` together (the old claims hook calls the dropped
   one-argument function). Staff then need a password: a reset code from the
   app sets it.
+
+### Stockist workspace, delivery contact and payout profiles (B8b, user 2026-12-12)
+
+Migrations `20261215120000_stockist_role_enum`,
+`20261215120100_read_scope_and_shop_phone` and
+`20261215120200_stockist_workspace_b8b`, pgTAP 097 and 098 (001, 003, 004,
+013, 042 and 049 updated), the functions `trade-order-dispatch`,
+`trade-delivery-code` and `trade-delivery-confirm`, local only. No district
+geography anywhere: territory and zone only.
+
+- **The role.** `STOCKIST` on `tenant_role_enum`: a territory, no zone or
+  area (CHECK `tenant_users_stockist_territory`). It runs the STOCKIST-kind
+  warehouses whose `manager_id` it is. The CSM appoints, citing a
+  DISTRIBUTION decision: `set_warehouse_stockist(key, decision, warehouse,
+  profile)` and `set_trade_stockist(key, decision, territory, zone,
+  warehouse)` (exactly one of territory or zone; sets
+  `territories.trade_warehouse_id` or `zones.trade_warehouse_id`). There is
+  no invite path for the role yet.
+- **Staff reads only (`my_staff_tenant_ids()`).** 23 class-A SELECT policies
+  (orders, order items, payments, stock, warehouses, zones, territories and
+  the rest) now admit ACTIVE members whose role is not STOCKIST,
+  RETAIL_SHOP_OWNER or POS_AGENT. **A shop owner and a POS agent no longer
+  read those tables directly** (013 test 20 changed); their screens already
+  use definer reads (`get_buyer_active_orders`, `get_trade_catalogue`,
+  `pos_order_lookup`). The STOCKIST reads only through its own RPCs.
+- **Phones closed (Gap 1).** `retail_shops.contact_phone` and
+  `otp_challenges.destination_phone` are out of the `authenticated` column
+  grants. Name columns, never `select *`, on either table.
+- **Routing.** `place_trade_order` sends CASH and TRANSFER orders to the
+  territory's `trade_warehouse_id`, else the zone's, each only while an
+  ACTIVE STOCKIST runs it; otherwise, and always for MONVELO, to the oldest
+  REGIONAL warehouse as before. The B7 catalogue still shows REGIONAL stock.
+- **Fulfilment** (`trade_fulfilments`, one row per order; codes in
+  `trade_delivery_codes`, no API reader):
+  - `confirm_trade_order` holds the stock 7 days; the stock sweep skips a
+    CONFIRMED order.
+  - `refuse_trade_order` (reason 5..300) cancels and releases, with a
+    `TRADE_ORDER_REFUSED` notice to the agent and the placer.
+  - `dispatch_trade_order` (gateway proof) needs CONFIRMED and a verified
+    owner email, consumes the stock and draws the 6-digit code, returned to
+    the gateway once and never stored in `idempotency_logs`.
+  - `resend_trade_delivery_code` (gateway proof): 3 an hour; supersedes.
+  - `confirm_trade_delivery`: 5 wrong codes lock 30 minutes; a wrong or
+    locked code is data, so the counter commits; the gateway maps it to 422
+    `WRONG_CODE` or `LOCKED`.
+
+  Who: `trade_can_fulfil` (FIELD_SALES, CASH or TRANSFER, and A5's
+  `fulfilment_can_dispatch`: the depot's manager, the LM, the zone's ZSM).
+  `TRADE_%` notices are the inbox's `delivery` category.
+- **Reads (STOCKIST only):** `get_stockist_today()`, `get_stockist_orders()`
+  (to confirm, to dispatch, in transit, 50 each; closed today, 20),
+  `get_stockist_stock()`. No phone in any of them.
+- **Addition 1, the contact just in time.** `get_active_delivery_contact(p_order_id)`
+  (VOLATILE: it audits) returns `{order_id, shop_name, contact_phone}` only to
+  the STOCKIST running the order's depot (`trade_contact_role`, internal; the
+  DSA joins in B9), only while the fulfilment is CONFIRMED or IN_TRANSIT and
+  the order PENDING or IN_TRANSIT; 42501 otherwise. Every call writes
+  `TRADE_DELIVERY_CONTACT_VIEWED` with the order and the role, never the
+  number. The app calls it only when "Call shop" is tapped.
+- **Addition 2, payout profiles.** `agent_payout_profiles` (`profile_id`,
+  `phone_number` `+234...`, `bvn` 11 digits, `bank_code` 3-6 digits,
+  `account_number` 10 digits): RLS on, no policy, nothing granted to anon or
+  authenticated, SELECT only for service_role. **The BVN is stored as given
+  in this locked table** (no hash: a finance settlement needs it; no
+  settlement RPC reads it yet).
+  - `upsert_agent_payout_profile(key, phone, bvn, bank_code, account)` (ASA,
+    DSA, ZSA, DSM, TM, ZSM, STOCKIST): the idempotency request holds salted
+    SHA-256 digests, never the numbers; null keeps a stored value; the first
+    save needs all four; the audit row is masked.
+  - `get_my_payout_profile()` returns `phone`, `bvn_on_file`, `bvn_last4`,
+    `bank_code`, `account_last4` and `updated_at`. It stands in for the
+    `get_my_account` the request named, which does not exist.
+  - Online only in the app.
+- **Gateways.** `trade-order-dispatch` and `trade-delivery-code` email the
+  owner's code through Resend (`_shared/trade/code-email.ts`, fixed copy;
+  `RESEND_API_KEY` and `GATEWAY_SECRET` required, `TRADE_EMAIL_FROM`
+  optional, else `AUTH_EMAIL_FROM`, else the sandbox sender). They answer
+  with `delivery_code_sent` and a masked `destination`, never the code. A
+  replay or a failed email sends nothing and says `delivery_code_sent:
+  false`; recovery is a new code. `maskEmail` moved to
+  `_shared/messaging/mask-email.ts`. All three run on the caller's JWT.
+- **Seed:** `stockist@rtm.local` (Halima Yusuf, password, PIN 2580) runs the
+  Ojodu Stockist Depot, which is also Ojodu's trade depot. rep1 no longer
+  manages it, so the zone's ZSM dispatches its web orders in the API test.
+  The depot holds PureRigin stock and two cash trade orders waiting: one for
+  an owner with a verified email, one for a shop with no owner account,
+  whose dispatch is refused.
+- **Deploy:** push the three migrations, then deploy the three functions.
+  Before the push, check that no client reads `contact_phone` or
+  `destination_phone` with a user's JWT, and that no POS agent or shop owner
+  depends on a direct read of the class-A tables.
 
 ### Onboarding: invitations and the membership PIN (2026-11-25)
 
