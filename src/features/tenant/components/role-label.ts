@@ -15,4 +15,5 @@ export const ROLE_LABEL: Record<TenantRole, string> = {
   TENANT_ADMIN: "Brand administrator",
   LOGISTICS_MANAGER: "Logistics manager",
   STOCKIST: "Stockist",
+  FINANCE_OFFICER: "Finance officer",
 };

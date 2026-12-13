@@ -39,11 +39,20 @@ const product = z.object({
 });
 export type Product = z.infer<typeof product>;
 
+export const SETTLEMENTS = ["CASH_ON_DELIVERY", "TRANSFER_ON_DELIVERY", "BANK_TRANSFER", "MONVELO"] as const;
+export type Settlement = (typeof SETTLEMENTS)[number];
+
+/** Who ships the order (B8c): a stockist depot (pay on delivery) or a Central/Regional warehouse (pay first). */
+export type Fulfilment = "DEPOT" | "WAREHOUSE" | null;
+
 export type Catalogue = {
   canOrder: boolean;
   stockKnown: boolean;
   territory: string | null;
   products: Product[];
+  fulfilment: Fulfilment;
+  /** The ways this shop may pay here, in the server's order; null from an older server (every way). */
+  settlements: Settlement[] | null;
 };
 
 export function parseCatalogue(raw: unknown): Catalogue {
@@ -53,6 +62,9 @@ export function parseCatalogue(raw: unknown): Catalogue {
       stock_known: z.boolean(),
       territory: z.string().nullable(),
       items: z.array(z.unknown()).max(500),
+      fulfilment: z.enum(["DEPOT", "WAREHOUSE"]).nullable().optional(),
+      // unknown ways are dropped, never refused: a newer server may offer more
+      settlements: z.array(z.string()).optional(),
     })
     .parse(raw);
   const products: Product[] = [];
@@ -60,7 +72,14 @@ export function parseCatalogue(raw: unknown): Catalogue {
     const r = product.safeParse(item);
     if (r.success) products.push(r.data);
   }
-  return { canOrder: o.can_order, stockKnown: o.stock_known, territory: o.territory, products };
+  const settlements = o.settlements ? o.settlements.filter((s): s is Settlement => (SETTLEMENTS as readonly string[]).includes(s)) : null;
+  return { canOrder: o.can_order, stockKnown: o.stock_known, territory: o.territory, products, fulfilment: o.fulfilment ?? null, settlements };
+}
+
+/** The settlement to keep when the allowed ways change: the current one if still allowed, else the first allowed. */
+export function allowedSettlement(current: Settlement, allowed: readonly Settlement[] | null): Settlement {
+  if (!allowed || allowed.length === 0 || allowed.includes(current)) return current;
+  return allowed[0];
 }
 
 const shop = z.object({

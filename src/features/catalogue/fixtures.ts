@@ -68,7 +68,7 @@ export const RICE = p({
 });
 
 export function catalogueFixture(o: Partial<Catalogue> = {}): Catalogue {
-  return { canOrder: true, stockKnown: true, territory: "Ojodu-Berger", products: [PR_200, PR_100, SUGAR, RICE], ...o };
+  return { canOrder: true, stockKnown: true, territory: "Ojodu-Berger", products: [PR_200, PR_100, SUGAR, RICE], fulfilment: "DEPOT", settlements: null, ...o };
 }
 
 export const SHOPS: OrderShop[] = [

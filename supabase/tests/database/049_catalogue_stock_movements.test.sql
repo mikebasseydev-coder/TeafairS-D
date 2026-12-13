@@ -388,6 +388,7 @@ insert into order_callers values
   ('request_monvelo_financing', 'A6 §23.5: a financed trade order is held through its supply date'),
   ('mark_order_dispatched', 'dispatch consumes'),
   ('confirm_trade_order', 'B8b: a depot confirms a trade order and holds its reservations until dispatch'),
+  ('approve_trade_order_payment', 'B8c: Finance clears a bank transfer; the paid order keeps its reservations until fulfilled'),
   ('refuse_trade_order', 'B8b: a depot refuses a trade order before dispatch: cancelled and released'),
   ('dispatch_trade_order', 'B8b: a depot dispatches a confirmed cash or transfer trade order: consumed'),
   ('dispatch_monvelo_financing', 'Monvelo dispatch of a FUNDED financing consumes, citing the order (A6 §5 step 7)'),

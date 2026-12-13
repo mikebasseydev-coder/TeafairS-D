@@ -140,7 +140,7 @@ declare v_o uuid; v_f uuid;
 begin
   perform pg_temp.act_as(pg_temp.u(4), pg_temp.t1());
   v_o := (public.place_trade_order(pg_temp.k(p_key), ('71000000-0000-0000-0000-' || lpad(p_shop::text, 12, '0'))::uuid,
-          jsonb_build_array(jsonb_build_object('sku_code', 'PURERIGIN-COCONUT-OIL-200ML', 'qty', p_qty))) ->> 'order_id')::uuid;
+          jsonb_build_array(jsonb_build_object('sku_code', 'PURERIGIN-COCONUT-OIL-200ML', 'qty', p_qty)), p_settlement => 'MONVELO') ->> 'order_id')::uuid;
   v_f := (public.request_monvelo_financing(pg_temp.k(p_key + 1), v_o) ->> 'financing_id')::uuid;
   perform set_config('role', 'postgres', true);
   insert into ord values (p_n, v_o);
@@ -369,7 +369,7 @@ declare v uuid;
 begin
   perform pg_temp.act_as(pg_temp.u(4), pg_temp.t1());
   v := (public.place_trade_order(pg_temp.k(p_key), '71000000-0000-0000-0000-000000000002',
-        jsonb_build_array(jsonb_build_object('sku_code', 'PURERIGIN-COCONUT-OIL-200ML', 'qty', p_qty))) ->> 'order_id')::uuid;
+        jsonb_build_array(jsonb_build_object('sku_code', 'PURERIGIN-COCONUT-OIL-200ML', 'qty', p_qty)), p_settlement => 'MONVELO') ->> 'order_id')::uuid;
   perform set_config('role', 'postgres', true);
   insert into ord values (p_n, v);
   return v;

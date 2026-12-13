@@ -16,6 +16,8 @@ export const TENANT_ROLES = [
   "LOGISTICS_MANAGER",
   // B8b: runs a stockist depot
   "STOCKIST",
+  // B8c: clears bank transfers before a Central/Regional warehouse ships
+  "FINANCE_OFFICER",
 ] as const;
 export type TenantRole = (typeof TENANT_ROLES)[number];
 

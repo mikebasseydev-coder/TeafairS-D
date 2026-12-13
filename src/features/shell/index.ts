@@ -22,3 +22,5 @@ export { TenantShellHeader } from "./components/TenantShellHeader";
 export { TenantSwitcherSheet } from "./components/TenantSwitcherSheet";
 export { AgentShellHeader } from "./components/AgentShellHeader";
 export { ShellTabScreen } from "./screens/ShellTabScreen";
+// B8c: the Account tab of the logistics manager and the finance officer
+export { StaffAccountScreen } from "./screens/StaffAccountScreen";

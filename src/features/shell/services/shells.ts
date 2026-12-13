@@ -3,7 +3,7 @@
 // the tabs; Spec C and D fill each tab with its domain screen.
 import type { TenantRole } from "@/shared/tokens";
 
-export type ShellKind = "field-manager" | "field-agent" | "logistics" | "stockist" | "shop" | "pos" | "read-only";
+export type ShellKind = "field-manager" | "field-agent" | "logistics" | "stockist" | "finance" | "shop" | "pos" | "read-only";
 
 export const SHELL_TABS = [
   "home",
@@ -25,6 +25,8 @@ export const SHELL_TABS = [
   // B8b: the STOCKIST's depot stock and Account (payout and verification)
   "stock",
   "profile",
+  // B8c: Finance clears bank transfers before a Central/Regional warehouse ships
+  "transfers",
 ] as const;
 export type ShellTab = (typeof SHELL_TABS)[number];
 
@@ -50,6 +52,8 @@ const SHELL_BY_ROLE: Record<TenantRole, ShellKind> = {
   LOGISTICS_MANAGER: "logistics",
   // B8b (2026-12-12): the depot's workspace
   STOCKIST: "stockist",
+  // B8c (2026-12-13): clears bank transfers; tenant-wide, password sign-in
+  FINANCE_OFFICER: "finance",
   RETAIL_SHOP_OWNER: "shop",
   POS_AGENT: "pos",
   CLIENT_SERVICE_MANAGER: "read-only",
@@ -78,17 +82,23 @@ export function tabsForRole(role: TenantRole, opts: { ownsShop?: boolean } = {})
     case "field-agent":
       return role === "ZSA" || role === "ASA" ? ["today", "shops", "orders", "monvelo"] : ["today", "shops", "orders"];
     case "logistics":
-      return ["dispatch", "deliveries"];
+      // B8c: the Central/Regional warehouses' trade orders (Today, Orders,
+      // Stock), the web orders' dispatch and delivery on one Deliveries tab,
+      // and the Account (PIN, sign-out)
+      return ["today", "orders", "stock", "deliveries", "profile"];
     case "stockist":
       // B8b: Today, Orders, Stock, Account (the profile tab: payout and verification)
       return ["today", "orders", "stock", "profile"];
+    case "finance":
+      return ["transfers", "profile"];
     case "shop":
       return ["restock", "shops", "pickups", "monvelo"];
     case "pos":
       return opts.ownsShop ? ["codes", "lookup", "restock"] : ["codes", "lookup"];
     case "read-only":
       // B4b (2026-12-03): the Monvelo portfolio beside the summary
-      return ["summary", "monvelo"];
+      // B8c: a TENANT_ADMIN clears bank transfers too (the CSM does not)
+      return role === "TENANT_ADMIN" ? ["summary", "monvelo", "transfers"] : ["summary", "monvelo"];
   }
 }
 

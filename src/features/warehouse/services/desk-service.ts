@@ -1,4 +1,6 @@
-// The STOCKIST's reads and writes (B8b, Spec B §8). Reads are live and
+// The fulfilment desks' reads and writes (B8b, B8c; Spec B §8): the
+// STOCKIST's depot and the logistics manager's Central/Regional warehouses
+// share the writes; each desk has its own reads. Reads are live and
 // uncached. Confirm, refuse and dispatch go through the offline queue, chained
 // per order (a dispatch waits for its confirm); a replayed dispatch emails
 // nothing. The delivery code, a new code and the shop's phone are online
@@ -17,10 +19,11 @@ import {
   parseStock,
   parseToday,
   type DeliveryContact,
-  type StockistOrders,
-  type StockistStock,
-  type StockistToday,
-} from "./stockist-reply";
+  type Desk,
+  type DeskOrders,
+  type DeskStock,
+  type DeskToday,
+} from "./desk-reply";
 
 const OrderOnly = z.object({ p_order_id: z.string().uuid() });
 const Refuse = z.object({ p_order_id: z.string().uuid(), p_reason: z.string().trim().min(5).max(300) });
@@ -44,16 +47,16 @@ function parsed<T>(r: Result<unknown>, parse: (raw: unknown) => T): Result<T> {
   }
 }
 
-export async function readStockistToday(): Promise<Result<StockistToday>> {
-  return parsed(await rpc("get_stockist_today", {}), parseToday);
+export function readDeskToday(desk: Desk): Promise<Result<DeskToday>> {
+  return (desk === "warehouse" ? rpc("get_warehouse_today", {}) : rpc("get_stockist_today", {})).then((r) => parsed(r, parseToday));
 }
 
-export async function readStockistOrders(): Promise<Result<StockistOrders>> {
-  return parsed(await rpc("get_stockist_orders", {}), parseOrders);
+export function readDeskOrders(desk: Desk): Promise<Result<DeskOrders>> {
+  return (desk === "warehouse" ? rpc("get_warehouse_orders", {}) : rpc("get_stockist_orders", {})).then((r) => parsed(r, parseOrders));
 }
 
-export async function readStockistStock(): Promise<Result<StockistStock>> {
-  return parsed(await rpc("get_stockist_stock", {}), parseStock);
+export function readDeskStock(desk: Desk): Promise<Result<DeskStock>> {
+  return (desk === "warehouse" ? rpc("get_warehouse_stock", {}) : rpc("get_stockist_stock", {})).then((r) => parsed(r, parseStock));
 }
 
 type OrderRef = { id: string; reference: string };

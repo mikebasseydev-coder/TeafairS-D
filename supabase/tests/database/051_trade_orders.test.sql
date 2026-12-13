@@ -87,13 +87,13 @@ grant select, insert on res to authenticated;
 -- ── the happy path: an ASA, one carton ──────────────────────────────────
 select pg_temp.act_as('20000000-0000-0000-0000-000000000004', '7eaf0000-0000-4000-8000-000000000001');
 insert into res select 1, public.place_trade_order(pg_temp.k(1), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12));
+  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), p_settlement => 'MONVELO');
 select is((select r ->> 'total_amount' from res where n = 1), '48000.00', 'an ASA orders one carton of 12: 48000.00');
 select is((select r ->> 'warehouse_id' from res where n = 1), '70000000-0000-0000-0000-000000000001',
   'the older of two REGIONAL warehouses is chosen');
 select is((select r ->> 'territory_id' from res where n = 1), '40000000-0000-0000-0000-000000000001', 'the ASA''s own territory');
 select is(public.place_trade_order(pg_temp.k(1), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12)), (select r from res where n = 1), 'the same key replays the first result');
+  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), p_settlement => 'MONVELO'), (select r from res where n = 1), 'the same key replays the first result');
 reset role;
 select is((select count(*)::int from public.orders where channel = 'FIELD_SALES'), 1, 'the replay wrote no second order');
 select is((select channel::text || '|' || status || '|' || (agent_id = teafair_agent_id)::text
@@ -119,56 +119,56 @@ select is((select trim_scale(sum(quantity)) || '|' || trim_scale(sum(quantity_re
 -- ── lines ───────────────────────────────────────────────────────────────
 select pg_temp.act_as('20000000-0000-0000-0000-000000000004', '7eaf0000-0000-4000-8000-000000000001');
 select throws_ok($$select public.place_trade_order(pg_temp.k(2), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 5))$$, 'P0001', null, '5 units is not a whole pack');
+  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 5), p_settlement => 'MONVELO')$$, 'P0001', null, '5 units is not a whole pack');
 select throws_ok($$select public.place_trade_order(pg_temp.k(3), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('OLD-SKU', 12))$$, 'P0001', 'OLD-SKU is not an active product', 'an inactive SKU is refused');
+  pg_temp.lines('OLD-SKU', 12), p_settlement => 'MONVELO')$$, 'P0001', 'OLD-SKU is not an active product', 'an inactive SKU is refused');
 select throws_ok($$select public.place_trade_order(pg_temp.k(4), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('NO-SUCH-SKU', 12))$$, 'P0001', 'NO-SUCH-SKU is not an active product', 'an unknown SKU is refused');
+  pg_temp.lines('NO-SUCH-SKU', 12), p_settlement => 'MONVELO')$$, 'P0001', 'NO-SUCH-SKU is not an active product', 'an unknown SKU is refused');
 select throws_ok($$select public.place_trade_order(pg_temp.k(5), '71000000-0000-0000-0000-000000000001',
-  '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":12},{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":12}]')$$,
+  '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":12},{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":12}]', p_settlement => 'MONVELO')$$,
   'P0001', null, 'a repeated SKU is refused');
-select throws_ok($$select public.place_trade_order(pg_temp.k(6), '71000000-0000-0000-0000-000000000001', '[]')$$,
+select throws_ok($$select public.place_trade_order(pg_temp.k(6), '71000000-0000-0000-0000-000000000001', '[]', p_settlement => 'MONVELO')$$,
   'P0001', null, 'an empty order is refused');
 select throws_ok($$select public.place_trade_order(pg_temp.k(7), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 0))$$, 'P0001', null, 'a zero quantity is refused');
+  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 0), p_settlement => 'MONVELO')$$, 'P0001', null, 'a zero quantity is refused');
 select throws_ok($$select public.place_trade_order(pg_temp.k(8), '71000000-0000-0000-0000-0000000000ff',
-  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12))$$, 'P0001', 'shop not found', 'an unknown shop is refused');
+  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), p_settlement => 'MONVELO')$$, 'P0001', 'shop not found', 'an unknown shop is refused');
 
 -- ── territory ───────────────────────────────────────────────────────────
 select throws_ok($$select public.place_trade_order(pg_temp.k(9), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), '40000000-0000-0000-0000-000000000002')$$,
+  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), '40000000-0000-0000-0000-000000000002', p_settlement => 'MONVELO')$$,
   '42501', 'you sell in your own territory', 'an ASA cannot name another territory');
 select pg_temp.act_as('20000000-0000-0000-0000-000000000003', '7eaf0000-0000-4000-8000-000000000001');
 select is(public.place_trade_order(pg_temp.k(10), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 3), '40000000-0000-0000-0000-000000000001') ->> 'total_amount', '12000.00',
+  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 3), '40000000-0000-0000-0000-000000000001', p_settlement => 'MONVELO') ->> 'total_amount', '12000.00',
   'a TM orders in their own territory (a quarter carton)');
 select pg_temp.act_as('20000000-0000-0000-0000-000000000002', '7eaf0000-0000-4000-8000-000000000001');
 select throws_ok($$select public.place_trade_order(pg_temp.k(11), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12))$$, 'P0001', 'choose the territory for this order', 'a ZSA must name a territory');
+  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), p_settlement => 'MONVELO')$$, 'P0001', 'choose the territory for this order', 'a ZSA must name a territory');
 select throws_ok($$select public.place_trade_order(pg_temp.k(12), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), '40000000-0000-0000-0000-000000000003')$$,
+  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), '40000000-0000-0000-0000-000000000003', p_settlement => 'MONVELO')$$,
   '42501', null, 'a ZSA cannot order outside the zone');
 select is(public.place_trade_order(pg_temp.k(13), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), '40000000-0000-0000-0000-000000000001') ->> 'total_amount', '48000.00',
+  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), '40000000-0000-0000-0000-000000000001', p_settlement => 'MONVELO') ->> 'total_amount', '48000.00',
   'a ZSA orders for a territory inside the zone');
 select throws_ok($$select public.place_trade_order(pg_temp.k(14), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), '40000000-0000-0000-0000-000000000002')$$,
+  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), '40000000-0000-0000-0000-000000000002', p_settlement => 'MONVELO')$$,
   'P0001', 'the territory has no regional warehouse', 'a territory with no REGIONAL warehouse is refused');
 
 -- ── callers ─────────────────────────────────────────────────────────────
 select pg_temp.act_as('20000000-0000-0000-0000-000000000005', '7eaf0000-0000-4000-8000-000000000001');
 select throws_ok($$select public.place_trade_order(pg_temp.k(15), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12))$$, '42501', null, 'a DSA is refused');
+  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), p_settlement => 'MONVELO')$$, '42501', null, 'a DSA is refused');
 select pg_temp.act_as('20000000-0000-0000-0000-000000000006', '7eaf0000-0000-4000-8000-000000000001');
 select throws_ok($$select public.place_trade_order(pg_temp.k(16), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12))$$, '42501', null, 'a TENANT_ADMIN is refused');
+  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), p_settlement => 'MONVELO')$$, '42501', null, 'a TENANT_ADMIN is refused');
 select pg_temp.act_as('20000000-0000-0000-0000-000000000001', '7eaf0000-0000-4000-8000-000000000001');
 select throws_ok($$select public.place_trade_order(pg_temp.k(17), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), '40000000-0000-0000-0000-000000000001')$$,
+  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), '40000000-0000-0000-0000-000000000001', p_settlement => 'MONVELO')$$,
   '42501', null, 'a ZSM is not a caller');
 select pg_temp.act_as('20000000-0000-0000-0000-000000000007', '7eaf0000-0000-4000-8000-000000000001');
 select throws_ok($$select public.place_trade_order(pg_temp.k(18), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12))$$, 'P0001', 'the territory has no regional warehouse',
+  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), p_settlement => 'MONVELO')$$, 'P0001', 'the territory has no regional warehouse',
   'a TM whose territory has no warehouse is refused');
 
 -- ── operational states (A6 §18.4) ───────────────────────────────────────
@@ -176,7 +176,7 @@ reset role;
 update public.operational_states set app_enabled = false where state_code = 'LA';
 select pg_temp.act_as('20000000-0000-0000-0000-000000000004', '7eaf0000-0000-4000-8000-000000000001');
 select throws_ok($$select public.place_trade_order(pg_temp.k(19), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12))$$, 'P0001', 'Teafair is not operating in Lagos yet',
+  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), p_settlement => 'MONVELO')$$, 'P0001', 'Teafair is not operating in Lagos yet',
   'a trade order is refused where the app is switched off');
 reset role;
 update public.operational_states set app_enabled = true where state_code = 'LA';
@@ -186,7 +186,7 @@ update public.tenant_operational_states set app_enabled = false
 set local session_replication_role = origin;
 select pg_temp.act_as('20000000-0000-0000-0000-000000000004', '7eaf0000-0000-4000-8000-000000000001');
 select throws_ok($$select public.place_trade_order(pg_temp.k(20), '71000000-0000-0000-0000-000000000001',
-  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12))$$, 'P0001', 'Teafair is not operating in Lagos yet',
+  pg_temp.lines('PURERIGIN-COCONUT-OIL-200ML', 12), p_settlement => 'MONVELO')$$, 'P0001', 'Teafair is not operating in Lagos yet',
   'and where the brand has not opted in');
 reset role;
 

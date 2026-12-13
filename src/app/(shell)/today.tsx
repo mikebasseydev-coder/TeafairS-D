@@ -8,7 +8,7 @@ import { useActiveRole } from "@/features/auth";
 import { FIELD_TODAY_ROLES, FieldTodayScreen } from "@/features/field";
 import { MonveloHoldsTile } from "@/features/monvelo";
 import { ShellTabScreen } from "@/features/shell";
-import { StockistTodayScreen } from "@/features/stockist";
+import { DeskTodayScreen } from "@/features/warehouse";
 
 export default function TodayTab() {
   const role = useActiveRole();
@@ -18,7 +18,19 @@ export default function TodayTab() {
   }
   // B8b: the STOCKIST's depot day
   if (role === "STOCKIST") {
-    return <StockistTodayScreen testID="tab-today" onOpenOrders={() => router.navigate("/orders")} onOpenStock={() => router.navigate("/stock")} />;
+    return <DeskTodayScreen desk="depot" testID="tab-today" onOpenOrders={() => router.navigate("/orders")} onOpenStock={() => router.navigate("/stock")} />;
+  }
+  // B8c: the logistics manager's Central/Regional warehouses; web orders stay on Deliveries
+  if (role === "LOGISTICS_MANAGER") {
+    return (
+      <DeskTodayScreen
+        desk="warehouse"
+        testID="tab-today"
+        onOpenOrders={() => router.navigate("/orders")}
+        onOpenStock={() => router.navigate("/stock")}
+        onOpenDeliveries={() => router.navigate("/deliveries")}
+      />
+    );
   }
   return <ShellTabScreen tab="today" />;
 }

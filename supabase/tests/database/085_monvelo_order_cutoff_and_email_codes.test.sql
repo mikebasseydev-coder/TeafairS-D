@@ -174,7 +174,7 @@ create function pg_temp.place(p_n text, p_key integer, p_user integer, p_tenant 
 declare v uuid;
 begin
   perform pg_temp.act_as(pg_temp.u(p_user), p_tenant);
-  v := (public.place_trade_order(pg_temp.k(p_key), pg_temp.s(p_shop), p_lines, p_terr) ->> 'order_id')::uuid;
+  v := (public.place_trade_order(pg_temp.k(p_key), pg_temp.s(p_shop), p_lines, p_terr, p_settlement => 'MONVELO') ->> 'order_id')::uuid;
   perform set_config('role', 'postgres', true);
   insert into ord values (p_n, v);
   return v;

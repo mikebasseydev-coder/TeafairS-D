@@ -154,7 +154,7 @@ select throws_ok(
   '42501', 'only a platform administrator appoints a client service manager', 'a ZSM cannot invite a CSM');
 select throws_ok(
   $$select public.invite_tenant_user(pg_temp.k(3), '2348000000009', 'TENANT_ADMIN', null, null)$$,
-  '42501', 'the client service manager invites tenant admins and logistics managers', 'a ZSM cannot invite a TENANT_ADMIN');
+  '42501', 'the client service manager invites tenant admins, logistics managers and finance officers', 'a ZSM cannot invite a TENANT_ADMIN');
 reset role;
 select pg_temp.act_as('20000000-0000-0000-0000-000000000007', null);
 select throws_ok(
@@ -184,7 +184,7 @@ select is(
 select pg_temp.act_as('20000000-0000-0000-0000-000000000003', '7eaf0000-0000-4000-8000-000000000001');
 select throws_ok(
   $$select public.invite_tenant_user(pg_temp.k(7), '2348000000009', 'TM', '40000000-0000-0000-0000-000000000001', null)$$,
-  '42501', 'a client service manager invites tenant admins and logistics managers only', 'a CSM cannot invite a TM');
+  '42501', 'a client service manager invites tenant admins, logistics managers and finance officers only', 'a CSM cannot invite a TM');
 select throws_ok(
   $$select public.invite_tenant_user(pg_temp.k(8), '2348000000009', 'LOGISTICS_MANAGER', '40000000-0000-0000-0000-000000000001', null)$$,
   'P0001', 'tenant-wide roles have no territory or area', 'a CSM passing a territory is refused');

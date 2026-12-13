@@ -1,10 +1,12 @@
-// The STOCKIST's Stock tab (B8b): the depot's stock per product, live.
+// The Stock tab (B8b, B8c): the STOCKIST's depot or the logistics manager's
+// Central/Regional warehouses, stock per product, live.
 import { useActiveRole } from "@/features/auth";
 import { ShellTabScreen } from "@/features/shell";
-import { StockistStockScreen } from "@/features/stockist";
+import { DeskStockScreen } from "@/features/warehouse";
 
 export default function StockTab() {
   const role = useActiveRole();
-  if (role === "STOCKIST") return <StockistStockScreen testID="tab-stock" />;
+  if (role === "STOCKIST") return <DeskStockScreen desk="depot" testID="tab-stock" />;
+  if (role === "LOGISTICS_MANAGER") return <DeskStockScreen desk="warehouse" testID="tab-stock" />;
   return <ShellTabScreen tab="stock" />;
 }

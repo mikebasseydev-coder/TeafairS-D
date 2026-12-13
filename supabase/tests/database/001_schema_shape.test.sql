@@ -93,20 +93,22 @@ select tables_are('public', array[
   -- A6 §23.4: pairing history
   'monvelo_shop_pairings',
   -- B8b: trade fulfilment, the owner's delivery codes, the payout profile
-  'trade_fulfilments', 'trade_delivery_codes', 'agent_payout_profiles'
-], 'public holds exactly the 107 tables');
+  'trade_fulfilments', 'trade_delivery_codes', 'agent_payout_profiles',
+  -- B8c: Finance's bank-transfer clearances
+  'trade_payment_clearances'
+], 'public holds exactly the 108 tables');
 
 -- every table has RLS enabled, even before Phase 2 adds policies:
 -- no table is ever readable by accident between phases
 select is(
   (select count(*)::int from pg_tables
     where schemaname = 'public' and rowsecurity),
-  107, 'RLS is enabled on all 107 tables');
+  108, 'RLS is enabled on all 108 tables');
 
 -- enums (§6.2)
 select enum_has_labels('public', 'platform_role_enum', array['PLATFORM_SUPER_ADMIN','MONVELO_OPERATOR','MONVELO_FINANCE']);
 select enum_has_labels('public', 'tenant_role_enum',
-  array['ZSM','TM','ASM','DSM','DSA','POS_AGENT','RETAIL_SHOP_OWNER','ZSA','ASA','CLIENT_SERVICE_MANAGER','TENANT_ADMIN','LOGISTICS_MANAGER','STOCKIST']);
+  array['ZSM','TM','ASM','DSM','DSA','POS_AGENT','RETAIL_SHOP_OWNER','ZSA','ASA','CLIENT_SERVICE_MANAGER','TENANT_ADMIN','LOGISTICS_MANAGER','STOCKIST', 'FINANCE_OFFICER']);
 select enum_has_labels('public', 'tenant_status_enum', array['ACTIVE','SUSPENDED','INACTIVE']);
 select enum_has_labels('public', 'tenant_user_status_enum', array['ACTIVE','INVITED','DISABLED']);
 select enum_has_labels('public', 'kyc_status_enum', array['UNVERIFIED','PENDING','VERIFIED','REJECTED']);

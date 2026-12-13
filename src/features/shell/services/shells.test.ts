@@ -13,6 +13,7 @@ describe("the role shells (Spec B §10)", () => {
     ["ASA", "field-agent"],
     ["LOGISTICS_MANAGER", "logistics"],
     ["STOCKIST", "stockist"],
+    ["FINANCE_OFFICER", "finance"],
     ["RETAIL_SHOP_OWNER", "shop"],
     ["POS_AGENT", "pos"],
     ["CLIENT_SERVICE_MANAGER", "read-only"],
@@ -44,7 +45,7 @@ describe("the role shells (Spec B §10)", () => {
   });
 
   it("the read-only roles see the summary and the Monvelo portfolio (B4b)", () => {
-    expect(tabsForRole("TENANT_ADMIN")).toEqual(["summary", "monvelo"]);
+    expect(tabsForRole("TENANT_ADMIN")).toEqual(["summary", "monvelo", "transfers"]);
     expect(tabsForRole("CLIENT_SERVICE_MANAGER")).toEqual(["summary", "monvelo"]);
   });
 
@@ -90,5 +91,18 @@ describe("B8b: the STOCKIST runs a depot", () => {
   it("Today, Orders, Stock and Account", () => {
     expect(tabsForRole("STOCKIST")).toEqual(["today", "orders", "stock", "profile"]);
     expect(TAB_COPY.profile.label).toBe("Account");
+  });
+});
+
+describe("B8c: the Central/Regional warehouse and Finance's gate", () => {
+  it("the logistics manager: Today, Orders, Stock, web Deliveries and Account, within five tabs", () => {
+    expect(tabsForRole("LOGISTICS_MANAGER")).toEqual(["today", "orders", "stock", "deliveries", "profile"]);
+  });
+
+  it("the finance officer clears transfers; a TENANT_ADMIN can too, the CSM cannot", () => {
+    expect(tabsForRole("FINANCE_OFFICER")).toEqual(["transfers", "profile"]);
+    expect(tabsForRole("TENANT_ADMIN")).toContain("transfers");
+    expect(tabsForRole("CLIENT_SERVICE_MANAGER")).not.toContain("transfers");
+    expect(TAB_COPY.transfers.label).toBe("Transfers");
   });
 });

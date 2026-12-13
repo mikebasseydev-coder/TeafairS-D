@@ -190,30 +190,31 @@ select pg_temp.reset();
 -- ── 4. place_trade_order with a settlement method ───────────────────────
 select pg_temp.act(pg_temp.p(4), pg_temp.t1());
 select is(public.place_trade_order('b7900000-0000-4000-8000-000000000001', pg_temp.shop(2),
-            '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":12},{"sku_code":"PURERIGIN-COCONUT-OIL-100ML","qty":6}]')
-            ->> 'settlement_method', 'CASH_ON_DELIVERY', 'cash on delivery is the default');
+            '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":12},{"sku_code":"PURERIGIN-COCONUT-OIL-100ML","qty":6}]', null, 'BANK_TRANSFER')
+            ->> 'settlement_method', 'BANK_TRANSFER', 'no stockist here (B8c): a bank transfer first, at the regional warehouse');
 select is(public.place_trade_order('b7900000-0000-4000-8000-000000000001', pg_temp.shop(2),
-            '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":12},{"sku_code":"PURERIGIN-COCONUT-OIL-100ML","qty":6}]')
+            '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":12},{"sku_code":"PURERIGIN-COCONUT-OIL-100ML","qty":6}]', null, 'BANK_TRANSFER')
             ->> 'total_amount', '63000.00', 'a replay returns the first reply (12 × ₦4,000 + 6 × ₦2,500)');
 select throws_ok($$ select public.place_trade_order('b7900000-0000-4000-8000-000000000001', pg_temp.shop(2),
                       '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":12},{"sku_code":"PURERIGIN-COCONUT-OIL-100ML","qty":6}]',
                       null, 'MONVELO') $$,
                  'TF002', null, 'the same key with another settlement is a mismatch');
-select is(public.place_trade_order('b7900000-0000-4000-8000-000000000002', pg_temp.shop(2),
-            '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":3}]', null, 'TRANSFER_ON_DELIVERY') ->> 'settlement_method',
-          'TRANSFER_ON_DELIVERY', 'transfer on delivery is accepted');
+select throws_ok($$ select public.place_trade_order('b7900000-0000-4000-8000-000000000002', pg_temp.shop(2),
+            '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":3}]', null, 'TRANSFER_ON_DELIVERY') $$,
+          'P0001', 'no stockist delivers here on delivery terms: the shop pays by bank transfer first, or by Monvelo',
+          'transfer on delivery needs a stockist depot (B8c)');
 select throws_ok($$ select public.place_trade_order(gen_random_uuid(), pg_temp.shop(2),
                       '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":3}]', null, 'CREDIT') $$,
-                 'P0001', 'choose how the shop pays: cash or transfer on delivery, or Monvelo', 'an unknown settlement is refused');
+                 'P0001', 'choose how the shop pays: cash or transfer on delivery, bank transfer first, or Monvelo', 'an unknown settlement is refused');
 select throws_ok($$ select public.place_trade_order(gen_random_uuid(), pg_temp.shop(2),
-                      '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":2}]', null, 'CASH_ON_DELIVERY') $$,
+                      '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":2}]', null, 'BANK_TRANSFER') $$,
                  'P0001', null, 'two bottles is not a whole pack of three');
 select pg_temp.reset();
 select is((select jsonb_agg(settlement_method order by settlement_method) from public.orders
             where tenant_id = pg_temp.t1() and retail_shop_id = pg_temp.shop(2)),
-          '["CASH_ON_DELIVERY","TRANSFER_ON_DELIVERY"]'::jsonb, 'two orders, each with its settlement; the replay added none');
+          '["BANK_TRANSFER"]'::jsonb, 'one order with its settlement; the replay and the refusals added none');
 select throws_ok($$ update public.orders set settlement_method = 'BARTER' where retail_shop_id = pg_temp.shop(2) $$,
-                 '23514', null, 'the column only takes the three methods');
+                 '23514', null, 'the column only takes the four methods');
 
 -- ── 5. get_monvelo_checkout ─────────────────────────────────────────────
 select pg_temp.act(pg_temp.p(4), pg_temp.t1());

@@ -167,7 +167,7 @@ declare v_o uuid; v_f uuid; v_ref text;
 begin
   perform pg_temp.act_as(pg_temp.u(4), pg_temp.t1());
   v_o := (public.place_trade_order(pg_temp.k(p_key), pg_temp.s(p_shop), coalesce(p_lines,
-          jsonb_build_array(jsonb_build_object('sku_code', 'PURERIGIN-COCONUT-OIL-200ML', 'qty', 12)))) ->> 'order_id')::uuid;
+          jsonb_build_array(jsonb_build_object('sku_code', 'PURERIGIN-COCONUT-OIL-200ML', 'qty', 12))), p_settlement => 'MONVELO') ->> 'order_id')::uuid;
   v_f := (public.request_monvelo_financing(pg_temp.k(p_key + 1), v_o) ->> 'financing_id')::uuid;
   perform pg_temp.act_as(pg_temp.u(21), null);
   perform public.claim_monvelo_financing(pg_temp.k(p_key + 2), v_f, pg_temp.ag(), (select o.net_yield_bps from public.get_monvelo_offer_cover(v_f, pg_temp.ag()) o));

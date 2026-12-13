@@ -3,12 +3,12 @@
 // signal. Monvelo's panel and its queued request are the route's to compose
 // (A6 §15: this feature never imports Monvelo): the route hands in the panel
 // and, after the order is queued, queues the request behind it.
-import { useCallback, useMemo, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ShopPickerSheet } from "../components/ShopPicker";
 import { useCatalogue } from "../hooks/use-catalogue";
-import type { OrderShop } from "../services/catalogue-reply";
+import { allowedSettlement, type OrderShop } from "../services/catalogue-reply";
 import { orderLines, summarise } from "../services/cart";
 import { queueOrder, type Settlement } from "../services/catalogue-service";
 import { naira } from "@/shared/format";
@@ -59,6 +59,13 @@ export function CartScreen({ onBack, monveloPanel, afterQueued }: CartScreenProp
   const status = useQueueStore((s): QueueStatus | null => (queued ? (s.entries.find((e) => e.id === queued.key)?.status ?? "DONE") : null));
   const [note, setNote] = useState<string | null>(null);
 
+  // B8c: offer only what the server allows here; a stale choice moves to the first allowed way
+  const allowed = d.catalogue?.settlements ?? null;
+  useEffect(() => {
+    const next = allowedSettlement(settlement, allowed);
+    if (next !== settlement) setSettlement(next);
+  }, [allowed, settlement, setSettlement]);
+
   const summary = useMemo(() => summarise(cart, d.catalogue?.products ?? []), [cart, d.catalogue]);
   const amounts = useMemo(() => brandAmounts(summary.rows), [summary.rows]);
   const pick = useCallback(
@@ -93,6 +100,7 @@ export function CartScreen({ onBack, monveloPanel, afterQueued }: CartScreenProp
         onChooseShop={() => setPicking(true)}
         settlement={settlement}
         onSettlement={setSettlement}
+        settlements={allowed}
         monvelo={monveloPanel ? monvelo : { state: "unavailable", reason: "Monvelo is not offered here" }}
         monveloPanel={panel}
         onStep={stepLine}

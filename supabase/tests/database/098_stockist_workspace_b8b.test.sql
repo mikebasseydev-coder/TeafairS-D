@@ -124,7 +124,7 @@ select throws_ok($$ insert into public.tenant_users (tenant_id, profile_id, role
 
 -- ── routing ─────────────────────────────────────────────────────────────
 select is(public.trade_fulfilment_warehouse('7eaf0000-0000-4000-8000-000000000001', 'b8b20000-0000-4000-8000-000000000001', 'CASH_ON_DELIVERY'),
-  'b8b30000-0000-4000-8000-000000000003'::uuid, 'no trade depot named: cash goes REGIONAL');
+  null::uuid, 'no trade depot named: cash on delivery has nowhere to go (B8c: the warehouse collects no cash)');
 select pg_temp.act(pg_temp.u(8), '7eaf0000-0000-4000-8000-000000000001');
 select is(public.set_trade_stockist(pg_temp.k(30), pg_temp.dec(), null, 'b8b10000-0000-4000-8000-000000000001',
                                     'b8b30000-0000-4000-8000-000000000002') ->> 'warehouse_id',

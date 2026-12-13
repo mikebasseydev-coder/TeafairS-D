@@ -107,6 +107,12 @@ export const APP_RPCS = [
   // B8b: payout and verification (every field and fulfilment persona)
   "upsert_agent_payout_profile",
   "get_my_payout_profile",
+  // B8c: the logistics manager's Central/Regional warehouses, and Finance's bank transfer clearance
+  "get_warehouse_today",
+  "get_warehouse_orders",
+  "get_warehouse_stock",
+  "get_trade_payments_to_clear",
+  "approve_trade_order_payment",
 ] as const;
 
 export type AppRpcName = (typeof APP_RPCS)[number];

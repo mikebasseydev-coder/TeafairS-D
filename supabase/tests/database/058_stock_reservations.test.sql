@@ -103,7 +103,7 @@ create function pg_temp.web(p_key integer, p_n integer, p_lines jsonb, p_total n
 $$;
 grant execute on function pg_temp.web(integer, integer, jsonb, numeric) to service_role;
 create function pg_temp.trade(p_key integer, p_lines jsonb) returns jsonb language sql as
-  $$ select public.place_trade_order(pg_temp.k(p_key), '71000000-0000-0000-0000-000000000001', p_lines) $$;
+  $$ select public.place_trade_order(pg_temp.k(p_key), '71000000-0000-0000-0000-000000000001', p_lines, p_settlement => 'MONVELO') $$;
 grant execute on function pg_temp.trade(integer, jsonb) to authenticated;
 create function pg_temp.dispatch(p_key integer, p_order uuid) returns jsonb language sql as
   $$ select public.mark_order_dispatched(pg_temp.k(p_key), p_order, null, '4321', 'test-gw-secret') $$;

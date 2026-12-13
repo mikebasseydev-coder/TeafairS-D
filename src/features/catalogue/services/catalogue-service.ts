@@ -9,14 +9,15 @@ import type { Result } from "@/shared/network/errors";
 import { enqueue } from "@/shared/network/queue/engine";
 import { registerQueueable } from "@/shared/network/queue/registry";
 import { rpc } from "@/shared/network/rpc";
-import { parseCatalogue, parseShops, type Catalogue, type OrderShop } from "./catalogue-reply";
+import { SETTLEMENTS, parseCatalogue, parseShops, type Catalogue, type OrderShop, type Settlement } from "./catalogue-reply";
 
-export const SETTLEMENTS = ["CASH_ON_DELIVERY", "TRANSFER_ON_DELIVERY", "MONVELO"] as const;
-export type Settlement = (typeof SETTLEMENTS)[number];
+export { SETTLEMENTS, type Settlement };
 
 export const SETTLEMENT_WORDS: Record<Settlement, { label: string; sub: string }> = {
   CASH_ON_DELIVERY: { label: "Cash on delivery", sub: "The shop pays the driver in cash" },
   TRANSFER_ON_DELIVERY: { label: "Transfer on delivery", sub: "The shop pays by bank transfer at delivery" },
+  // B8c: the warehouse ships only once Finance has cleared the transfer
+  BANK_TRANSFER: { label: "Bank transfer first", sub: "The shop pays first; it ships once Finance confirms the transfer" },
   MONVELO: { label: "Monvelo trade credit", sub: "A POS partner funds it; the shop repays later" },
 };
 

@@ -1,4 +1,4 @@
-import { currentNotes, isTradeCode, parseContact, parseOrders, parseStock, parseToday, reasonRefusal, stockistRefusal, telHref, tradeCodeState } from "./stockist-reply";
+import { canRefuse, monveloWords, currentNotes, isTradeCode, parseContact, parseOrders, parseStock, parseToday, reasonRefusal, deskRefusal, telHref, tradeCodeState } from "./desk-reply";
 
 const ORDER = {
   order_id: "0d000000-0000-4000-8000-000000000001",
@@ -76,7 +76,7 @@ describe("the STOCKIST's checks", () => {
 
   it("a wrong code says how many tries are left", () => {
     const e = { code: "WRONG_CODE", http: 422, message: "That delivery code is not right.", details: { attempts_remaining: 1 }, class: "business", terminal: true } as const;
-    expect(stockistRefusal(e)).toBe("That code is not right. 1 try left.");
+    expect(deskRefusal(e)).toBe("That code is not right. 1 try left.");
   });
 });
 
@@ -92,5 +92,47 @@ describe("a note on an order card (Redmi 14C, 2026-12-13)", () => {
     expect(currentNotes(queued, view([], [{ ...ORDER, status: "CONFIRMED" }]))[ORDER.order_id]).toBeUndefined();
     expect(currentNotes(queued, view([], []))[ORDER.order_id]).toBeUndefined();
     expect(currentNotes(queued, null)[ORDER.order_id]).toBeUndefined();
+  });
+});
+
+describe("the warehouse's reads (B8c)", () => {
+  const WH = { id: "e0000000-0000-4000-8000-000000000001", name: "Omole Regional Warehouse", territory: "Omole-Agidingbi" };
+  const BANK = { ...ORDER, settlement_method: "BANK_TRANSFER", warehouse: "Omole Regional Warehouse" };
+
+  it("an uncleared bank transfer is AWAITING_FINANCE; a cleared one carries its transfer reference", () => {
+    const v = parseOrders({
+      warehouses: [WH],
+      awaiting_finance: [{ ...BANK, status: "AWAITING_FINANCE", payment_cleared: false }],
+      to_confirm: [{ ...BANK, order_id: "0d000000-0000-4000-8000-000000000002", payment_cleared: true, transfer_reference: "GTB-1234", cleared_at: "2026-12-13T09:00:00+00:00" }],
+      to_dispatch: [],
+      in_transit: [],
+      closed_today: [],
+      monvelo: [{ order_id: "0d000000-0000-4000-8000-000000000003", reference: "TR-0D0003", shop_name: "Bisi", territory: null, warehouse: null, total_amount: 12000, placed_at: "2026-12-13T08:00:00+00:00", status: "PAID" }],
+    });
+    expect(v.sites).toEqual([WH]);
+    expect(v.awaiting_finance[0].status).toBe("AWAITING_FINANCE");
+    expect(v.to_confirm[0].transfer_reference).toBe("GTB-1234");
+    expect(v.monvelo[0].total_amount).toBe("12000");
+    expect(monveloWords(v.monvelo[0].status)).toBe("Funded");
+  });
+
+  it("the depot's reply still parses, with no Finance section and no Monvelo", () => {
+    const v = parseOrders({ depots: [DEPOT], to_confirm: [ORDER], to_dispatch: [], in_transit: [], closed_today: [] });
+    expect(v.awaiting_finance).toEqual([]);
+    expect(v.monvelo).toEqual([]);
+    expect(v.to_confirm[0].payment_cleared).toBe(false);
+  });
+
+  it("today: Finance's queue, dispatched today and open Monvelo", () => {
+    const t = parseToday({
+      warehouses: [WH], awaiting_finance: 1, to_confirm: 1, to_dispatch: 0, in_transit: 0, in_transit_value: "0.00",
+      dispatched_today: 2, delivered_today: 1, open_monvelo: 3, stock: { products: 2, low: 0, out: 0 },
+    });
+    expect([t.awaiting_finance, t.dispatched_today, t.open_monvelo, t.refused_today]).toEqual([1, 2, 3, 0]);
+  });
+
+  it("a bank transfer order is never refused at the desk", () => {
+    expect(canRefuse({ settlement_method: "BANK_TRANSFER" })).toBe(false);
+    expect(canRefuse({ settlement_method: "CASH_ON_DELIVERY" })).toBe(true);
   });
 });

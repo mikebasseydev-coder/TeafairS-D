@@ -170,7 +170,7 @@ declare v_o uuid; v_f uuid; v_p jsonb;
 begin
   perform pg_temp.act_as(pg_temp.u(4), pg_temp.t1());
   v_o := (public.place_trade_order(pg_temp.k(p_key), ('71000000-0000-0000-0000-' || lpad(p_shop::text, 12, '0'))::uuid,
-          jsonb_build_array(jsonb_build_object('sku_code', 'PURERIGIN-COCONUT-OIL-200ML', 'qty', 12))) ->> 'order_id')::uuid;
+          jsonb_build_array(jsonb_build_object('sku_code', 'PURERIGIN-COCONUT-OIL-200ML', 'qty', 12)), p_settlement => 'MONVELO') ->> 'order_id')::uuid;
   v_f := (public.request_monvelo_financing(pg_temp.k(p_key + 1), v_o) ->> 'financing_id')::uuid;
   perform pg_temp.act_as(pg_temp.u(p_agent), null);
   perform public.claim_monvelo_financing(pg_temp.k(p_key + 2), v_f, pg_temp.ag(p_agent),
@@ -216,7 +216,7 @@ update public.monvelo_tenant_settings set git_cover_enabled = true where tenant_
 -- ── E1: S1 has no policy (AUTO_POLICY), funded by P (agent 21) ───────────
 select pg_temp.act_as(pg_temp.u(4), pg_temp.t1());
 insert into e2e select 'order', public.place_trade_order(pg_temp.k(100), '71000000-0000-0000-0000-000000000001',
-  jsonb_build_array(jsonb_build_object('sku_code', 'PURERIGIN-COCONUT-OIL-200ML', 'qty', 12))) ->> 'order_id';
+  jsonb_build_array(jsonb_build_object('sku_code', 'PURERIGIN-COCONUT-OIL-200ML', 'qty', 12)), p_settlement => 'MONVELO') ->> 'order_id';
 insert into e2e select 'fin', public.request_monvelo_financing(pg_temp.k(101), (select v::uuid from e2e where n = 'order'))
   ->> 'financing_id';
 reset role;

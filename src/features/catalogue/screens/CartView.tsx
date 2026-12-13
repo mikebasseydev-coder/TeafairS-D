@@ -40,6 +40,8 @@ export type CartViewProps = {
   onChooseShop: () => void;
   settlement: Settlement;
   onSettlement: (s: Settlement) => void;
+  /** The ways the server allows for this shop (B8c); null: every way. */
+  settlements?: readonly Settlement[] | null;
   monvelo: MonveloChoice;
   /** Monvelo's checkout panel for the chosen shop, composed by the route (A6 §15). */
   monveloPanel?: ReactElement | null;
@@ -113,8 +115,8 @@ const Line = memo(function Line({ row, onStep, onRemove }: { row: CartRow; onSte
   );
 });
 
-export function settlementOptions(monvelo: MonveloChoice): ChoiceOption<Settlement>[] {
-  return SETTLEMENTS.map((s) => {
+export function settlementOptions(monvelo: MonveloChoice, allowed: readonly Settlement[] | null = null): ChoiceOption<Settlement>[] {
+  return SETTLEMENTS.filter((s) => !allowed || allowed.includes(s)).map((s) => {
     if (s !== "MONVELO") return { key: s, label: SETTLEMENT_WORDS[s].label, sublabel: SETTLEMENT_WORDS[s].sub };
     const sub =
       monvelo.state === "available"
@@ -206,7 +208,7 @@ export function CartView(p: CartViewProps) {
             <Text variant="heading" accessibilityRole="header">
               How the shop pays
             </Text>
-            <ChoiceButtons options={settlementOptions(p.monvelo)} value={p.settlement} onChange={p.onSettlement} label="How the shop pays" testIDPrefix="settle" direction="column" selected="strong" />
+            <ChoiceButtons options={settlementOptions(p.monvelo, p.settlements ?? null)} value={p.settlement} onChange={p.onSettlement} label="How the shop pays" testIDPrefix="settle" direction="column" selected="strong" />
             {p.monveloPanel ?? null}
           </View>
 

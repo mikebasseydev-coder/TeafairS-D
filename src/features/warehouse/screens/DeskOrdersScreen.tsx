@@ -1,33 +1,35 @@
-// The live Orders tab of the STOCKIST (B8b). Read live through
-// get_stockist_orders (never cached: an order's stage and code state change
+// The live Orders tab of a fulfilment desk (B8b, B8c). Read live through
+// get_stockist_orders or get_warehouse_orders (never cached: an order's stage and code state change
 // by the minute). Confirm, refuse and dispatch go to the offline queue,
 // chained per order. The delivery code and a new code are online only, each
 // with a fresh key; a typed code lives in this screen's memory only and is
 // cleared once tried. "Call shop" (Addition 1) asks the database for the
 // shop's number only when tapped, hands it to the dialler, and keeps nothing.
 // A note belongs to the stage it was written at and goes once the order moves.
+import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Linking } from "react-native";
 import { useClaims } from "@/features/auth";
 import { useLiveRead } from "@/shared/network/live-read";
 import { useNow } from "@/shared/ui";
 import { queuedByOrder, useTradeEntries, useTradeLanded } from "../hooks/use-trade-landed";
-import { currentNotes, reasonRefusal, stockistRefusal, telHref, type TradeOrder, type TradeStage } from "../services/stockist-reply";
+import { currentNotes, type Desk, reasonRefusal, deskRefusal, telHref, type TradeOrder, type TradeStage } from "../services/desk-reply";
 import {
   confirmOrder,
   confirmTradeDelivery,
   dispatchTradeOrder,
   fetchDeliveryContact,
-  readStockistOrders,
+  readDeskOrders,
   refuseOrder,
   sendNewCode,
-} from "../services/stockist-service";
-import { StockistOrdersView, type OrderBusy, type OrderNote } from "./StockistOrdersView";
+} from "../services/desk-service";
+import { DeskOrdersView, type OrderBusy, type OrderNote } from "./DeskOrdersView";
 
-export function StockistOrdersScreen({ testID }: { testID?: string }) {
+export function DeskOrdersScreen({ desk, testID }: { desk: Desk; testID?: string }) {
   const { activeTenantId } = useClaims();
   const now = useNow(15_000);
-  const live = useLiveRead(activeTenantId ? `stockist-orders:${activeTenantId}` : null, readStockistOrders);
+  const read = useCallback(() => readDeskOrders(desk), [desk]);
+  const live = useLiveRead(activeTenantId ? `${desk}-orders:${activeTenantId}` : null, read);
   const mine = useTradeEntries();
   const [codes, setCodes] = useState<Record<string, string>>({});
   const [tracking, setTracking] = useState<Record<string, string>>({});
@@ -39,6 +41,13 @@ export function StockistOrdersScreen({ testID }: { testID?: string }) {
   const queued = useMemo(() => queuedByOrder(mine), [mine]);
   // a write landed: read again, so the order moves to its next stage
   useTradeLanded(mine, live.refresh);
+  // B8c: back on the tab, read again (Finance may have cleared a transfer meanwhile)
+  const refresh = live.refresh;
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
+  );
   const shown = useMemo(() => currentNotes(notes, live.view), [notes, live.view]);
 
   const note = (o: TradeOrder, n: OrderNote | undefined) => setNotes((s) => ({ ...s, [o.order_id]: n ? { ...n, stage: o.status } : undefined }));
@@ -94,7 +103,7 @@ export function StockistOrdersScreen({ testID }: { testID?: string }) {
         note(o, undefined);
         live.refresh();
       } else {
-        note(o, { tone: "danger", words: stockistRefusal(r.error) });
+        note(o, { tone: "danger", words: deskRefusal(r.error) });
         if (r.error.code === "LOCKED") live.refresh();
       }
     },
@@ -110,7 +119,7 @@ export function StockistOrdersScreen({ testID }: { testID?: string }) {
       note(
         o,
         !r.ok
-          ? { tone: "danger", words: stockistRefusal(r.error) }
+          ? { tone: "danger", words: deskRefusal(r.error) }
           : d?.delivery_code_sent
             ? { tone: "success", words: `A new code went to ${d.destination ?? "the owner's email"}. The old one no longer works.` }
             : { tone: "info", words: "A new code is ready, but the email failed. Try again shortly." },
@@ -124,7 +133,7 @@ export function StockistOrdersScreen({ testID }: { testID?: string }) {
     setBusy((s) => ({ ...s, [o.order_id]: "call" }));
     const r = await fetchDeliveryContact(o.order_id);
     setBusy((s) => ({ ...s, [o.order_id]: undefined }));
-    if (!r.ok) return note(o, { tone: "danger", words: stockistRefusal(r.error) });
+    if (!r.ok) return note(o, { tone: "danger", words: deskRefusal(r.error) });
     if (!r.data.contact_phone) return note(o, { tone: "info", words: "This shop has no phone number on file." });
     note(o, undefined);
     // handed to the dialler, never shown or kept here
@@ -136,7 +145,8 @@ export function StockistOrdersScreen({ testID }: { testID?: string }) {
   }, []);
 
   return (
-    <StockistOrdersView
+    <DeskOrdersView
+      desk={desk}
       view={live.view}
       error={live.error}
       loading={live.loading}

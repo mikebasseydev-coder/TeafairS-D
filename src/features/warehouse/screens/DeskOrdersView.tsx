@@ -1,5 +1,9 @@
-// The STOCKIST's Orders (B8b): cash and transfer trade orders at their depot,
-// by stage. Pure: the live screen hands it everything. Confirm, refuse and
+// A fulfilment desk's Orders (B8b, B8c): the STOCKIST's cash and transfer
+// trade orders at their depot, or the logistics manager's bank transfer
+// orders at the Central/Regional warehouses, by stage. A bank transfer Finance
+// has not cleared sits read-only under "Awaiting Finance", with no button: the
+// warehouse never approves a transfer or takes money. A paid order is never
+// refused at the desk. Monvelo orders at the warehouse are listed, read-only. Pure: the live screen hands it everything. Confirm, refuse and
 // dispatch are queued (they wait offline); the delivery code, a new code and
 // "Call shop" need a connection, so offline their buttons are off and say
 // why. At 360 dp each card stacks: reference and total, the shop, its lines,
@@ -24,13 +28,25 @@ import {
   Text,
   TileCaption,
 } from "@/shared/ui";
-import { SETTLEMENT_WORDS, isTradeCode, stockistRefusal, tradeCodeState, type StockistOrders, type TradeOrder } from "../services/stockist-reply";
+import {
+  SETTLEMENT_WORDS,
+  canRefuse,
+  deskRefusal,
+  isTradeCode,
+  monveloWords,
+  tradeCodeState,
+  type Desk,
+  type DeskOrders,
+  type MonveloOrderRow,
+  type TradeOrder,
+} from "../services/desk-reply";
 
 export type OrderNote = { tone: "success" | "danger" | "info"; words: string };
 export type OrderBusy = "confirm" | "resend" | "call" | undefined;
 
-export type StockistOrdersViewProps = {
-  view: StockistOrders | null;
+export type DeskOrdersViewProps = {
+  desk: Desk;
+  view: DeskOrders | null;
   error: AppError | null;
   loading: boolean;
   offline: boolean;
@@ -97,6 +113,13 @@ function OrderHead({ o }: { o: TradeOrder }) {
         <Badge tone="neutral" label={SETTLEMENT_WORDS[o.settlement_method]} />
         <TileCaption>Placed {lagosTime(o.placed_at)}</TileCaption>
       </View>
+      {o.warehouse ? <TileCaption>{o.warehouse}</TileCaption> : null}
+      {o.payment_cleared && o.transfer_reference ? (
+        <TileCaption testID={`trade-cleared-${o.reference}`}>
+          Finance cleared transfer {o.transfer_reference}
+          {o.cleared_at ? ` at ${lagosTime(o.cleared_at)}` : ""}
+        </TileCaption>
+      ) : null}
       {o.lines.map((l) => (
         <TileCaption key={l.sku_code}>
           {l.qty} × {l.product_name ?? l.sku_code}
@@ -107,7 +130,7 @@ function OrderHead({ o }: { o: TradeOrder }) {
   );
 }
 
-function QueuedBadge({ o, p }: { o: TradeOrder; p: StockistOrdersViewProps }) {
+function QueuedBadge({ o, p }: { o: TradeOrder; p: DeskOrdersViewProps }) {
   const q = p.queued[o.order_id];
   if (!q) return null;
   return (
@@ -117,7 +140,40 @@ function QueuedBadge({ o, p }: { o: TradeOrder; p: StockistOrdersViewProps }) {
   );
 }
 
-function ConfirmCard({ o, p }: { o: TradeOrder; p: StockistOrdersViewProps }) {
+function AwaitingFinanceCard({ o }: { o: TradeOrder }) {
+  return (
+    <Card testID={`trade-awaiting-${o.reference}`}>
+      <View style={{ gap: 8 }}>
+        <OrderHead o={o} />
+        <View className="flex-row">
+          <Badge tone="warning" label="Awaiting Finance transfer approval" testID={`trade-awaiting-badge-${o.reference}`} />
+        </View>
+        <TileCaption>It unlocks for confirming once Finance clears the bank transfer. The warehouse takes no payment.</TileCaption>
+      </View>
+    </Card>
+  );
+}
+
+function MonveloRow({ o }: { o: MonveloOrderRow }) {
+  return (
+    <Card testID={`trade-monvelo-${o.reference}`}>
+      <View style={{ gap: 4 }}>
+        <View className="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
+          <Text variant="body" tabular>
+            {o.reference}
+          </Text>
+          <Badge tone="neutral" label={monveloWords(o.status)} />
+        </View>
+        <TileCaption>
+          {o.shop_name} · {naira(o.total_amount)}
+          {o.warehouse ? ` · ${o.warehouse}` : ""}
+        </TileCaption>
+      </View>
+    </Card>
+  );
+}
+
+function ConfirmCard({ o, p }: { o: TradeOrder; p: DeskOrdersViewProps }) {
   const reason = p.refusing[o.order_id];
   const q = p.queued[o.order_id];
   return (
@@ -150,9 +206,11 @@ function ConfirmCard({ o, p }: { o: TradeOrder; p: StockistOrdersViewProps }) {
             <Half>
               <Button label="Confirm" icon="check" onPress={() => p.onConfirmOrder(o)} testID={`trade-confirm-${o.reference}`} />
             </Half>
-            <Half>
-              <Button label="Refuse" variant="secondary" onPress={() => p.onStartRefuse(o)} testID={`trade-refuse-${o.reference}`} />
-            </Half>
+            {canRefuse(o) ? (
+              <Half>
+                <Button label="Refuse" variant="secondary" onPress={() => p.onStartRefuse(o)} testID={`trade-refuse-${o.reference}`} />
+              </Half>
+            ) : null}
           </Pair>
         )}
         <TradeNote note={p.notes[o.order_id]} testID={`trade-note-${o.reference}`} />
@@ -161,7 +219,7 @@ function ConfirmCard({ o, p }: { o: TradeOrder; p: StockistOrdersViewProps }) {
   );
 }
 
-function TradeDispatchCard({ o, p }: { o: TradeOrder; p: StockistOrdersViewProps }) {
+function TradeDispatchCard({ o, p }: { o: TradeOrder; p: DeskOrdersViewProps }) {
   const q = p.queued[o.order_id];
   return (
     <Card testID={`trade-dispatch-${o.reference}`}>
@@ -195,7 +253,7 @@ function TradeDispatchCard({ o, p }: { o: TradeOrder; p: StockistOrdersViewProps
   );
 }
 
-function TransitCard({ o, p }: { o: TradeOrder; p: StockistOrdersViewProps }) {
+function TransitCard({ o, p }: { o: TradeOrder; p: DeskOrdersViewProps }) {
   const state = tradeCodeState(o, p.now);
   const code = p.codes[o.order_id] ?? "";
   const busy = p.busy[o.order_id];
@@ -277,57 +335,85 @@ function ClosedRow({ o }: { o: TradeOrder }) {
   );
 }
 
-export function StockistOrdersView(p: StockistOrdersViewProps) {
+export function DeskOrdersView(p: DeskOrdersViewProps) {
   const v = p.view;
-  const empty = v && v.to_confirm.length + v.to_dispatch.length + v.in_transit.length + v.closed_today.length === 0;
+  const depot = p.desk === "depot";
+  const id = depot ? "stockist" : "warehouse";
+  const has = !!v && v.sites.length > 0;
+  const empty =
+    v && v.awaiting_finance.length + v.to_confirm.length + v.to_dispatch.length + v.in_transit.length + v.closed_today.length + v.monvelo.length === 0;
   return (
     <View className="flex-1 bg-canvas">
-      <KeyboardAwareScroll contentContainerStyle={{ padding: 16, gap: 16 }} paddingBottom={24} revealBelow={REVEAL_BELOW} testID={p.testID ?? "stockist-orders"}>
+      <KeyboardAwareScroll contentContainerStyle={{ padding: 16, gap: 16 }} paddingBottom={24} revealBelow={REVEAL_BELOW} testID={p.testID ?? `${id}-orders`}>
         <View style={{ gap: 4 }}>
           <Text variant="title">Orders</Text>
-          {v && v.depots.length > 0 ? <TileCaption>{v.depots.map((d) => d.name).join(", ")}</TileCaption> : null}
+          {v && has ? <TileCaption>{v.sites.map((d) => d.name).join(", ")}</TileCaption> : null}
         </View>
         {p.offline ? (
           <Banner
             tone="warning"
             title="Unavailable offline"
-            message="Confirm, refuse and dispatch wait in this phone's queue. Delivery codes and calls need a connection."
-            testID="stockist-orders-offline"
+            message={`Confirm${depot ? ", refuse" : ""} and dispatch wait in this phone's queue. Delivery codes and calls need a connection.`}
+            testID={`${id}-orders-offline`}
           />
         ) : null}
         {p.error && !p.offline ? (
-          <Banner tone="danger" title={stockistRefusal(p.error)} action={{ label: "Try again", onPress: p.onRefresh }} testID="stockist-orders-error" />
+          <Banner tone="danger" title={deskRefusal(p.error)} action={{ label: "Try again", onPress: p.onRefresh }} testID={`${id}-orders-error`} />
         ) : null}
-        {p.loading && !v ? <SkeletonList rows={3} testID="stockist-orders-loading" /> : null}
-        {v && v.depots.length === 0 ? (
-          <EmptyState title="No depot yet" message={"You will see orders here once a client service manager names you as a depot's stockist."} testID="stockist-no-depot" />
+        {p.loading && !v ? <SkeletonList rows={3} testID={`${id}-orders-loading`} /> : null}
+        {v && v.sites.length === 0 ? (
+          depot ? (
+            <EmptyState title="No depot yet" message={"You will see orders here once a client service manager names you as a depot's stockist."} testID="stockist-no-depot" />
+          ) : (
+            <EmptyState title="No warehouse yet" message="Orders appear here once your brand has a central or regional warehouse." testID="warehouse-no-site" />
+          )
         ) : null}
 
-        {v && v.depots.length > 0 ? (
+        {v && has ? (
           <>
-            <View style={{ gap: 8 }} testID="stockist-to-confirm">
-              <SectionHead title="To confirm" count={v.to_confirm.length} note="New cash and transfer orders" />
+            {!depot ? (
+              <View style={{ gap: 8 }} testID="warehouse-awaiting-finance">
+                <SectionHead title="Awaiting Finance" count={v.awaiting_finance.length} note="Bank transfers not yet cleared" />
+                {v.awaiting_finance.length === 0 ? (
+                  <TileCaption>No transfer is waiting for Finance.</TileCaption>
+                ) : (
+                  v.awaiting_finance.map((o) => <AwaitingFinanceCard key={o.order_id} o={o} />)
+                )}
+              </View>
+            ) : null}
+            <View style={{ gap: 8 }} testID={`${id}-to-confirm`}>
+              <SectionHead title="To confirm" count={v.to_confirm.length} note={depot ? "New cash and transfer orders" : "Paid: Finance cleared the transfer"} />
               {v.to_confirm.length === 0 ? <TileCaption>No new order is waiting.</TileCaption> : v.to_confirm.map((o) => <ConfirmCard key={o.order_id} o={o} p={p} />)}
             </View>
-            <View style={{ gap: 8 }} testID="stockist-to-dispatch">
+            <View style={{ gap: 8 }} testID={`${id}-to-dispatch`}>
               <SectionHead title="To dispatch" count={v.to_dispatch.length} note="Confirmed, stock held" />
               {v.to_dispatch.length === 0 ? <TileCaption>Nothing is ready to leave.</TileCaption> : v.to_dispatch.map((o) => <TradeDispatchCard key={o.order_id} o={o} p={p} />)}
             </View>
-            <View style={{ gap: 8 }} testID="stockist-in-transit">
+            <View style={{ gap: 8 }} testID={`${id}-in-transit`}>
               <SectionHead title="In transit" count={v.in_transit.length} note="Confirm with the owner's code" />
               {v.in_transit.length === 0 ? <TileCaption>Nothing is on the road.</TileCaption> : v.in_transit.map((o) => <TransitCard key={o.order_id} o={o} p={p} />)}
             </View>
             {v.closed_today.length > 0 ? (
-              <View style={{ gap: 8 }} testID="stockist-closed">
+              <View style={{ gap: 8 }} testID={`${id}-closed`}>
                 <SectionHead title="Closed today" count={v.closed_today.length} />
                 {v.closed_today.map((o) => (
                   <ClosedRow key={o.order_id} o={o} />
                 ))}
               </View>
             ) : null}
+            {v.monvelo.length > 0 ? (
+              <View style={{ gap: 8 }} testID="warehouse-monvelo">
+                <SectionHead title="Monvelo orders" count={v.monvelo.length} note="Read-only: Monvelo dispatches these" />
+                {v.monvelo.map((o) => (
+                  <MonveloRow key={o.order_id} o={o} />
+                ))}
+              </View>
+            ) : null}
           </>
         ) : null}
-        {empty && v.depots.length > 0 ? <EmptyState title="All caught up" message="New orders for your depot will appear here." testID="stockist-orders-empty" /> : null}
+        {empty && has ? (
+          <EmptyState title="All caught up" message={depot ? "New orders for your depot will appear here." : "New orders for your warehouses will appear here."} testID={`${id}-orders-empty`} />
+        ) : null}
       </KeyboardAwareScroll>
     </View>
   );

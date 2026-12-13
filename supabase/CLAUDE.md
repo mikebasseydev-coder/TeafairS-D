@@ -36,6 +36,7 @@ the authority; this file is the working summary.
 | Admin provisioning and batch loads (`provision_tenant`, `upsert_tenant_skus`, `post_opening_stock`) | done (local) |
 | Monvelo (A6) §23: field scope and dashboard, TM oversight, partner codes and kinds, 200 m radius, pairing, 15:00 cutoff for next-day supply, owner codes by email | done (local) |
 | B8b. STOCKIST workspace, the delivery contact just in time, payout profiles | done (local) |
+| B8c. Central warehouse (LM) workspace, FINANCE_OFFICER and the bank transfer gate | done (local) |
 | 4. Client offline queue | Spec B slice B5 built locally (2026-12-04): the queue in `src/shared/network/queue/`, team chat; tenant-scoped chat reads (migration `20261207120000`, pgTAP 091); B5b: Deliveries and funding reads (migration `20261208120000`, pgTAP 092) and tenant-scoped realtime; B6: the manager account and the Action Inbox (migration `20261209120000`, pgTAP 093); B7: the trade catalogue and field checkout (migration `20261210120000`, pgTAP 094); its 2026-12-08 amendment, owner orders and Monvelo on demand (migration `20261211120000`, pgTAP 095) |
 
 Linked to remote project `vwmjyfjdwrohfizljxrq`. Per the 2026-10-15 push
@@ -777,6 +778,64 @@ geography anywhere: territory and zone only.
   Before the push, check that no client reads `contact_phone` or
   `destination_phone` with a user's JWT, and that no POS agent or shop owner
   depends on a direct read of the class-A tables.
+
+### Central warehouse and Finance's payment gate (B8c, user 2026-12-13)
+
+Migrations `20261216120000_finance_officer_role_enum` and
+`20261216120100_warehouse_finance_gate_b8c`, pgTAP 099 (001, 004, 042, 046,
+049, 094, 095 and 098 updated; 21 trade and Monvelo files now name
+`p_settlement => 'MONVELO'`), local only. Rulings (user, 2026-12-13): reuse
+LOGISTICS_MANAGER (tenant-wide over every CENTRAL and REGIONAL warehouse);
+a new `FINANCE_OFFICER` beside TENANT_ADMIN clears transfers; a new
+settlement BANK_TRANSFER, paid before dispatch; Monvelo orders at the
+warehouse are shown read-only.
+
+- **Separation of duties.** The warehouse never approves a transfer, marks an
+  order paid or takes money. A BANK_TRANSFER order is confirmed or dispatched
+  only once it is cleared: a `trade_payment_clearances` row, or a SUCCESS
+  `payments` row that is not Monvelo's (`trade_payment_cleared`, internal), so
+  B10's Paystack can open the gate later. The trigger
+  `trade_fulfilments_payment_gate` enforces it on the table: CONFIRMED or
+  IN_TRANSIT while uncleared is P0001 "awaiting Finance: …"; REFUSED is never
+  allowed for a bank transfer ("Finance handles its refund").
+- **Routing (`trade_fulfilment_warehouse`).** Cash and transfer on delivery go
+  to the territory's (else the zone's) depot while an ACTIVE STOCKIST runs it,
+  **else nowhere**: `place_trade_order` refuses P0001 "no stockist delivers
+  here on delivery terms: the shop pays by bank transfer first, or by
+  Monvelo". BANK_TRANSFER goes to `trade_central_warehouse` (the territory's
+  oldest REGIONAL, else the tenant's oldest CENTRAL) and reserves to Lagos
+  date + 2; MONVELO to the territory's REGIONAL as before.
+  `get_trade_catalogue` reads stock where the order would ship and adds
+  `fulfilment` (`DEPOT`, `WAREHOUSE` or null) and `settlements` (the depot:
+  cash, transfer on delivery, Monvelo; the warehouse: bank transfer, Monvelo;
+  neither: Monvelo). The app offers only those.
+- **Finance.** `approve_trade_order_payment(key, order, reference)`
+  (FINANCE_OFFICER, TENANT_ADMIN): the bank's reference, trimmed and upper
+  case (`^[A-Z0-9][A-Z0-9 /._-]{3,59}$`), unique per tenant (23505 "that
+  transfer reference already cleared another order"); never by the placer,
+  the accountable agent or the selling agent (42501); holds the stock 7 days;
+  `TRADE_PAYMENT_CLEARED` notices to the ACTIVE LMs, the placer and the agent;
+  audited. `get_trade_payments_to_clear()`: `to_clear` (with `can_clear`) and
+  `cleared_today`. `stock_reservation_sweep` skips a cleared order.
+- **The LM's reads** (LOGISTICS_MANAGER only, every CENTRAL and REGIONAL
+  warehouse of the tenant): `get_warehouse_today()`, `get_warehouse_orders()`
+  (`awaiting_finance` read-only with status `AWAITING_FINANCE`, `to_confirm`,
+  `to_dispatch`, `in_transit`, `closed_today`, and `monvelo` from `orders`
+  columns only, for pgTAP 045), `get_warehouse_stock()`. No phone.
+  `trade_can_fulfil` now admits a warehouse's LM for BANK_TRANSFER only and a
+  depot for on-delivery only; `trade_contact_role` gives the LM the B8b
+  just-in-time contact for its live deliveries.
+- **Invitations.** The CSM may invite LOGISTICS_MANAGER, TENANT_ADMIN and
+  FINANCE_OFFICER; the ZSM may invite a STOCKIST (a territory, no area),
+  which closes the B8b gap.
+- **Seed:** `warehouse@rtm.local` (LM, reporting to the ZSM) and
+  `finance@rtm.local` (FINANCE_OFFICER), password, PIN 2580;
+  `omole-owner@rtm.local` owns the first Omole outlet (no stockist in Omole);
+  at the Omole Regional Warehouse one bank transfer order Finance cleared and
+  one awaiting Finance.
+- **Deploy:** push both migrations (the enum first, alone). Before the push,
+  list territories whose cash and transfer orders would now be refused (no
+  ACTIVE STOCKIST depot); their reps sell by bank transfer or Monvelo after.
 
 ### Onboarding: invitations and the membership PIN (2026-11-25)
 

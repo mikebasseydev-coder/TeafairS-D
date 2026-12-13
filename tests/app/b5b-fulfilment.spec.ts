@@ -35,7 +35,10 @@ async function lmWithOrders(page: Page, label: string) {
   const orders = await webOrdersForFulfilment(lm.id);
   await signIn(page, lm.email);
   await setPin(page);
-  await expect(page.getByTestId("tab-dispatch")).toBeVisible({ timeout: 20_000 });
+  // B8c: the LM opens on the warehouse's Today; web orders are on Deliveries, both sections
+  await expect(page.getByTestId("tab-today")).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId("tabbar-deliveries").click();
+  await expect(page.getByTestId("deliveries")).toBeVisible({ timeout: 20_000 });
   return orders;
 }
 
@@ -63,14 +66,13 @@ test("a dispatch goes through the queue: a failed send retries with the same key
 test("a wrong code shows the gateway's words, the next try is a new key, and offline the code is off", async ({ page, context }) => {
   const sent = recordGateway(page, "order-delivery-confirm");
   const { transit } = await lmWithOrders(page, "b5b-confirm");
-  await page.getByTestId("tabbar-deliveries").click();
   await expect(page.getByTestId(`deliver-${transit.ref}`)).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId(`code-state-${transit.ref}`)).toHaveText("Buyer has the code");
 
   // offline: nothing to type a code into is sent, and the screen says why
-  // (the LM's Dispatch tab stays mounted beside it, so look inside Deliveries)
+  // (the warehouse's Today tab stays mounted beside it, so look inside Deliveries)
   await context.setOffline(true);
-  await expect(page.getByTestId("tab-deliveries").getByTestId("deliveries-offline")).toBeVisible();
+  await expect(page.getByTestId("deliveries").getByTestId("deliveries-offline")).toBeVisible();
   await context.setOffline(false);
   await expect(page.getByTestId(`deliver-${transit.ref}`)).toBeVisible({ timeout: 20_000 });
 

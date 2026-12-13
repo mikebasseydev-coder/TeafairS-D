@@ -125,11 +125,11 @@ select throws_ok($$ select public.place_trade_order(pg_temp.key(1), pg_temp.shop
                  '42501', 'you order for your own shop', 'an owner cannot order for a shop they do not own');
 select throws_ok($$ select public.place_trade_order(pg_temp.key(2), pg_temp.shop(1), '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":12}]', pg_temp.terr('B'), 'CASH_ON_DELIVERY') $$,
                  '42501', 'your shop orders in its own territory', 'an owner cannot name another territory');
-insert into placed values (3, public.place_trade_order(pg_temp.key(3), pg_temp.shop(1), '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":12}]', null, 'TRANSFER_ON_DELIVERY'));
+insert into placed values (3, public.place_trade_order(pg_temp.key(3), pg_temp.shop(1), '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":12}]', null, 'BANK_TRANSFER'));
 select pg_temp.reset();
 select is((select jsonb_build_object('agent', o.agent_id, 'teafair', o.teafair_agent_id, 'placed', o.placed_by, 'terr', o.territory_id, 'settle', o.settlement_method)
              from public.orders o, placed p where p.n = 3 and o.id = (p.reply ->> 'order_id')::uuid),
-          jsonb_build_object('agent', pg_temp.p(4), 'teafair', pg_temp.p(4), 'placed', pg_temp.p(7), 'terr', pg_temp.terr('A'), 'settle', 'TRANSFER_ON_DELIVERY'),
+          jsonb_build_object('agent', pg_temp.p(4), 'teafair', pg_temp.p(4), 'placed', pg_temp.p(7), 'terr', pg_temp.terr('A'), 'settle', 'BANK_TRANSFER'),
           'an enrolled shop''s order: the area''s ASA is accountable, the owner placed it');
 
 select pg_temp.act(pg_temp.p(9));

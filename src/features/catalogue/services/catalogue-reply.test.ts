@@ -1,4 +1,4 @@
-import { ORDERING_ROLES, parseCatalogue, parseShops, READING_ROLES } from "./catalogue-reply";
+import { ORDERING_ROLES, allowedSettlement, parseCatalogue, parseShops, READING_ROLES } from "./catalogue-reply";
 
 const item = {
   sku_code: "PURERIGIN-COCONUT-OIL-200ML",
@@ -51,5 +51,23 @@ describe("who orders (user ruling 2026-12-08)", () => {
   it("field reps and the shop owner order; a POS agent who owns a shop only reads", () => {
     expect([...ORDERING_ROLES]).toEqual(["ZSA", "ASA", "RETAIL_SHOP_OWNER"]);
     expect([...READING_ROLES]).toEqual(["POS_AGENT"]);
+  });
+});
+
+describe("B8c: the ways the shop may pay", () => {
+  it("a warehouse-routed catalogue offers bank transfer first and Monvelo; unknown ways are dropped", () => {
+    const c = parseCatalogue({ can_order: true, stock_known: true, territory: null, items: [], fulfilment: "WAREHOUSE", settlements: ["BANK_TRANSFER", "MONVELO", "BARTER"] });
+    expect(c.fulfilment).toBe("WAREHOUSE");
+    expect(c.settlements).toEqual(["BANK_TRANSFER", "MONVELO"]);
+  });
+
+  it("an older reply allows every way", () => {
+    expect(parseCatalogue({ can_order: true, stock_known: true, territory: null, items: [] }).settlements).toBeNull();
+  });
+
+  it("a choice the server no longer allows moves to the first allowed way", () => {
+    expect(allowedSettlement("CASH_ON_DELIVERY", ["BANK_TRANSFER", "MONVELO"])).toBe("BANK_TRANSFER");
+    expect(allowedSettlement("MONVELO", ["BANK_TRANSFER", "MONVELO"])).toBe("MONVELO");
+    expect(allowedSettlement("CASH_ON_DELIVERY", null)).toBe("CASH_ON_DELIVERY");
   });
 });
