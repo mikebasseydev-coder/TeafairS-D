@@ -297,7 +297,12 @@ pnpm auth:otp [email]               # newest sign-in code (default redmi-tm@rtm.
   60 s resend window for that user. It refuses an address with no local
   account, because `generate_link` would create one.
 - In a dev build on a local stack, the code screen has a "Fill code (dev)"
-  button reading the fake Resend over the tunnel. It is required behind
+  button reading the fake Resend over the tunnel. Every email the local
+  functions send (sign-in codes, the B8b delivery codes) is printed in the
+  `dev:redmi` terminal with its code and listed, newest first, at
+  `http://127.0.0.1:8097/emails` (`?to=` filters by any part of an address).
+  The inbox is in memory: restarting the fake empties it. The code screen's
+  dev button is required behind
   `__DEV__` (absent from release bundles) and renders only for a
   `127.0.0.1`/`localhost`/`10.0.2.2` Supabase URL.
 

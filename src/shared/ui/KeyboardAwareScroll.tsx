@@ -17,10 +17,15 @@ export type KeyboardAwareScrollProps = {
   contentContainerStyle?: StyleProp<ViewStyle>;
   /** The bottom padding without a keyboard. */
   paddingBottom?: number;
+  /**
+   * How much below the focused field also stays above the keyboard, in dp:
+   * its hint and the button that acts on it (B8b delivery code, Redmi 14C).
+   */
+  revealBelow?: number;
   testID?: string;
 };
 
-export function KeyboardAwareScroll({ children, contentContainerStyle, paddingBottom = 0, testID }: KeyboardAwareScrollProps) {
+export function KeyboardAwareScroll({ children, contentContainerStyle, paddingBottom = 0, revealBelow = 0, testID }: KeyboardAwareScrollProps) {
   const frame = useRef<MeasurableView | null>(null);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const offset = useRef(0);
@@ -30,10 +35,10 @@ export function KeyboardAwareScroll({ children, contentContainerStyle, paddingBo
     if (Platform.OS === "web") return;
     const input = (TextInput.State?.currentlyFocusedInput?.() ?? null) as Focused;
     input?.measureInWindow?.((_x, y, _w, h) => {
-      const d = revealDelta(y + h, keyboardTop);
+      const d = revealDelta(y + h, keyboardTop, 24 + revealBelow);
       if (d > 0) scroll.current?.scrollTo({ y: offset.current + d, animated: true });
     });
-  }, []);
+  }, [revealBelow]);
 
   useEffect(() => {
     const ios = Platform.OS === "ios";

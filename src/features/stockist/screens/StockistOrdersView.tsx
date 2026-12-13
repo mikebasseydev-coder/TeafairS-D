@@ -4,9 +4,10 @@
 // "Call shop" need a connection, so offline their buttons are off and say
 // why. At 360 dp each card stacks: reference and total, the shop, its lines,
 // then the actions, two to a row at most; the list ends 24 dp above the
-// system bar and above the soft keyboard.
-import { useRef } from "react";
-import { ScrollView, View } from "react-native";
+// system bar and above the soft keyboard. A focused field scrolls up with
+// room for its hint and the button under it, so the delivery code and
+// Confirm delivery stay in sight while typing (Redmi 14C, 2026-12-13).
+import { View } from "react-native";
 import type { AppError } from "@/shared/network/errors";
 import { queueTone, type QueueStatus } from "@/shared/network/queue/queue-tone";
 import { lagosTime, naira } from "@/shared/format";
@@ -17,12 +18,11 @@ import {
   Card,
   EmptyState,
   Field,
+  KeyboardAwareScroll,
   SectionHead,
   SkeletonList,
   Text,
   TileCaption,
-  useKeyboardOverlap,
-  type MeasurableView,
 } from "@/shared/ui";
 import { SETTLEMENT_WORDS, isTradeCode, stockistRefusal, tradeCodeState, type StockistOrders, type TradeOrder } from "../services/stockist-reply";
 
@@ -57,6 +57,9 @@ export type StockistOrdersViewProps = {
   onRefresh: () => void;
   testID?: string;
 };
+
+/** Under a focused field: its hint (6 + 20), the gap (8) and a 48 dp button, with room to spare. */
+const REVEAL_BELOW = 96;
 
 const QUEUED_WORDS: Record<QueueStatus, string> = { PENDING: "Waiting to send", IN_FLIGHT: "Sending", TERMINAL: "Needs attention", DONE: "Sent" };
 
@@ -275,18 +278,11 @@ function ClosedRow({ o }: { o: TradeOrder }) {
 }
 
 export function StockistOrdersView(p: StockistOrdersViewProps) {
-  const frame = useRef<MeasurableView>(null);
-  const keyboard = useKeyboardOverlap(frame);
   const v = p.view;
   const empty = v && v.to_confirm.length + v.to_dispatch.length + v.in_transit.length + v.closed_today.length === 0;
   return (
-    <View ref={frame} onLayout={keyboard.onLayout} className="flex-1 bg-canvas">
-      <ScrollView
-        className="flex-1 bg-canvas"
-        contentContainerStyle={{ padding: 16, paddingBottom: 24 + keyboard.overlap, gap: 16 }}
-        keyboardShouldPersistTaps="handled"
-        testID={p.testID ?? "stockist-orders"}
-      >
+    <View className="flex-1 bg-canvas">
+      <KeyboardAwareScroll contentContainerStyle={{ padding: 16, gap: 16 }} paddingBottom={24} revealBelow={REVEAL_BELOW} testID={p.testID ?? "stockist-orders"}>
         <View style={{ gap: 4 }}>
           <Text variant="title">Orders</Text>
           {v && v.depots.length > 0 ? <TileCaption>{v.depots.map((d) => d.name).join(", ")}</TileCaption> : null}
@@ -332,7 +328,7 @@ export function StockistOrdersView(p: StockistOrdersViewProps) {
           </>
         ) : null}
         {empty && v.depots.length > 0 ? <EmptyState title="All caught up" message="New orders for your depot will appear here." testID="stockist-orders-empty" /> : null}
-      </ScrollView>
+      </KeyboardAwareScroll>
     </View>
   );
 }

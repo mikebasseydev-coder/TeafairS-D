@@ -164,6 +164,39 @@ async function ensureRedis() {
 const children = [];
 let stopping = false;
 let stopTunnels = () => {};
+let stopMail = () => {};
+
+// A reused fake Resend (started elsewhere) logs to its own terminal, so its
+// new emails are read from GET /emails every 2 s and printed here, code and
+// all. An older fake without GET /emails is reported, not silently ignored.
+async function echoEmails() {
+  const list = async () => {
+    try {
+      const r = await fetch(`${FAKE_RESEND}/emails`, { signal: AbortSignal.timeout(1000) });
+      return r.ok ? await r.json() : null;
+    } catch {
+      return null;
+    }
+  };
+  const first = await list();
+  if (!Array.isArray(first)) {
+    say("resend", "the running fake Resend is an older version without GET /emails: stop it (Ctrl+C in its terminal) and re-run dev:redmi");
+    return () => {};
+  }
+  const seen = new Set(first.map((e) => e.id ?? e.at));
+  const timer = setInterval(async () => {
+    const now = await list();
+    if (!Array.isArray(now)) return;
+    for (const e of [...now].reverse()) {
+      const id = e.id ?? e.at;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const code = /\b(\d{6})\b/.exec(String(e.text ?? ""))?.[1];
+      say("resend", `email to ${(e.to ?? []).join(", ")}: "${e.subject}"${code ? `  code ${code}` : ""}`);
+    }
+  }, 2000);
+  return () => clearInterval(timer);
+}
 
 function run(label, command, { critical = true } = {}) {
   const child = spawn(command, { cwd: ROOT, shell: true, env: { ...process.env, FORCE_COLOR: "1" }, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
@@ -200,6 +233,7 @@ function shutdown(code = 0) {
   if (stopping) return;
   stopping = true;
   stopTunnels();
+  stopMail();
   for (const c of children) {
     if (c.exitCode !== null || !c.pid) continue;
     try {
@@ -231,8 +265,12 @@ try {
   say("redmi", `adb reverse ${METRO_PORT}, ${API_PORT}, ${FAKE_RESEND_PORT} (kept up while this runs)`);
   stopTunnels = watchTunnels({ adb: ADB, serial, ports: [METRO_PORT, API_PORT, FAKE_RESEND_PORT], say: (l) => say("redmi", l) });
 
-  if ((await answers(`${FAKE_RESEND}/`)) === "fake resend") say("resend", `already running on ${FAKE_RESEND_PORT}, reused`);
-  else run("resend", "node scripts/fake-resend.mjs");
+  if ((await answers(`${FAKE_RESEND}/`)) === "fake resend") {
+    say("resend", `already running on ${FAKE_RESEND_PORT}, reused`);
+    // its own log is in another terminal: print its new emails here
+    stopMail = await echoEmails();
+  } else run("resend", "node scripts/fake-resend.mjs");
+  say("resend", `sign-in and delivery codes print here; every email: ${FAKE_RESEND}/emails`);
 
   const redis = await ensureRedis();
   execSync(`node scripts/api-test-env.mjs --app${redis ? " --redis" : ""}`, { cwd: ROOT, stdio: "inherit" });

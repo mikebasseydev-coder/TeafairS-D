@@ -5,14 +5,14 @@
 // with a fresh key; a typed code lives in this screen's memory only and is
 // cleared once tried. "Call shop" (Addition 1) asks the database for the
 // shop's number only when tapped, hands it to the dialler, and keeps nothing.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+// A note belongs to the stage it was written at and goes once the order moves.
+import { useCallback, useMemo, useState } from "react";
 import { Linking } from "react-native";
 import { useClaims } from "@/features/auth";
 import { useLiveRead } from "@/shared/network/live-read";
-import { selectEntries, useQueueStore } from "@/shared/network/queue/queue-store";
-import type { QueueStatus } from "@/shared/network/queue/queue-tone";
 import { useNow } from "@/shared/ui";
-import { reasonRefusal, stockistRefusal, telHref, type TradeOrder } from "../services/stockist-reply";
+import { queuedByOrder, useTradeEntries, useTradeLanded } from "../hooks/use-trade-landed";
+import { currentNotes, reasonRefusal, stockistRefusal, telHref, type TradeOrder, type TradeStage } from "../services/stockist-reply";
 import {
   confirmOrder,
   confirmTradeDelivery,
@@ -21,53 +21,36 @@ import {
   readStockistOrders,
   refuseOrder,
   sendNewCode,
-  tradeGroup,
 } from "../services/stockist-service";
 import { StockistOrdersView, type OrderBusy, type OrderNote } from "./StockistOrdersView";
-
-const OPS = new Set(["confirm_trade_order", "refuse_trade_order", "trade-order-dispatch"]);
 
 export function StockistOrdersScreen({ testID }: { testID?: string }) {
   const { activeTenantId } = useClaims();
   const now = useNow(15_000);
   const live = useLiveRead(activeTenantId ? `stockist-orders:${activeTenantId}` : null, readStockistOrders);
-  const entries = useQueueStore(selectEntries);
+  const mine = useTradeEntries();
   const [codes, setCodes] = useState<Record<string, string>>({});
   const [tracking, setTracking] = useState<Record<string, string>>({});
   const [refusing, setRefusing] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState<Record<string, OrderBusy>>({});
-  const [notes, setNotes] = useState<Record<string, OrderNote | undefined>>({});
+  const [notes, setNotes] = useState<Record<string, (OrderNote & { stage: TradeStage }) | undefined>>({});
 
   // the newest queued write of each order shows on its card instead of its buttons
-  const mine = useMemo(() => entries.filter((e) => OPS.has(e.operation)), [entries]);
-  const queued = useMemo(() => {
-    const out: Record<string, QueueStatus> = {};
-    for (const e of mine) {
-      const id = e.group?.startsWith("trade:") ? e.group.slice("trade:".length) : null;
-      if (id && e.group === tradeGroup(id)) out[id] = e.status;
-    }
-    return out;
-  }, [mine]);
-
+  const queued = useMemo(() => queuedByOrder(mine), [mine]);
   // a write landed: read again, so the order moves to its next stage
-  const landed = mine.filter((e) => e.status === "DONE").length;
-  const refresh = live.refresh;
-  const seen = useRef(landed);
-  useEffect(() => {
-    if (landed > seen.current) refresh();
-    seen.current = landed;
-  }, [landed, refresh]);
+  useTradeLanded(mine, live.refresh);
+  const shown = useMemo(() => currentNotes(notes, live.view), [notes, live.view]);
 
-  const note = (id: string, n: OrderNote | undefined) => setNotes((s) => ({ ...s, [id]: n }));
+  const note = (o: TradeOrder, n: OrderNote | undefined) => setNotes((s) => ({ ...s, [o.order_id]: n ? { ...n, stage: o.status } : undefined }));
   const ref = (o: TradeOrder) => ({ id: o.order_id, reference: o.reference });
   const queuedWords = "It sends now, or when this phone is back online.";
 
   const onConfirmOrder = useCallback((o: TradeOrder) => {
     try {
       confirmOrder(ref(o));
-      note(o.order_id, { tone: "info", words: `Confirm queued. ${queuedWords}` });
+      note(o, { tone: "info", words: `Confirm queued. ${queuedWords}` });
     } catch (e) {
-      note(o.order_id, { tone: "danger", words: e instanceof Error ? e.message : "This could not be queued." });
+      note(o, { tone: "danger", words: e instanceof Error ? e.message : "This could not be queued." });
     }
   }, []);
 
@@ -75,13 +58,13 @@ export function StockistOrdersScreen({ testID }: { testID?: string }) {
     (o: TradeOrder) => {
       const reason = refusing[o.order_id] ?? "";
       const why = reasonRefusal(reason);
-      if (why) return note(o.order_id, { tone: "danger", words: why });
+      if (why) return note(o, { tone: "danger", words: why });
       try {
         refuseOrder(ref(o), reason);
         setRefusing((s) => ({ ...s, [o.order_id]: undefined }));
-        note(o.order_id, { tone: "info", words: `Refusal queued. ${queuedWords}` });
+        note(o, { tone: "info", words: `Refusal queued. ${queuedWords}` });
       } catch (e) {
-        note(o.order_id, { tone: "danger", words: e instanceof Error ? e.message : "This could not be queued." });
+        note(o, { tone: "danger", words: e instanceof Error ? e.message : "This could not be queued." });
       }
     },
     [refusing],
@@ -91,9 +74,9 @@ export function StockistOrdersScreen({ testID }: { testID?: string }) {
     (o: TradeOrder) => {
       try {
         dispatchTradeOrder(ref(o), tracking[o.order_id]);
-        note(o.order_id, { tone: "info", words: `Dispatch queued: the owner's code goes by email once it lands. ${queuedWords}` });
+        note(o, { tone: "info", words: `Dispatch queued: the owner's code goes by email once it lands. ${queuedWords}` });
       } catch (e) {
-        note(o.order_id, { tone: "danger", words: e instanceof Error ? e.message : "This dispatch could not be queued." });
+        note(o, { tone: "danger", words: e instanceof Error ? e.message : "This dispatch could not be queued." });
       }
     },
     [tracking],
@@ -108,10 +91,10 @@ export function StockistOrdersScreen({ testID }: { testID?: string }) {
       // the code is never kept: a wrong one is typed again, as a new request
       setCodes((s) => ({ ...s, [o.order_id]: "" }));
       if (r.ok) {
-        note(o.order_id, undefined);
+        note(o, undefined);
         live.refresh();
       } else {
-        note(o.order_id, { tone: "danger", words: stockistRefusal(r.error) });
+        note(o, { tone: "danger", words: stockistRefusal(r.error) });
         if (r.error.code === "LOCKED") live.refresh();
       }
     },
@@ -125,7 +108,7 @@ export function StockistOrdersScreen({ testID }: { testID?: string }) {
       setBusy((s) => ({ ...s, [o.order_id]: undefined }));
       const d = r.ok ? (r.data as { delivery_code_sent?: boolean; destination?: string } | null) : null;
       note(
-        o.order_id,
+        o,
         !r.ok
           ? { tone: "danger", words: stockistRefusal(r.error) }
           : d?.delivery_code_sent
@@ -141,14 +124,14 @@ export function StockistOrdersScreen({ testID }: { testID?: string }) {
     setBusy((s) => ({ ...s, [o.order_id]: "call" }));
     const r = await fetchDeliveryContact(o.order_id);
     setBusy((s) => ({ ...s, [o.order_id]: undefined }));
-    if (!r.ok) return note(o.order_id, { tone: "danger", words: stockistRefusal(r.error) });
-    if (!r.data.contact_phone) return note(o.order_id, { tone: "info", words: "This shop has no phone number on file." });
-    note(o.order_id, undefined);
+    if (!r.ok) return note(o, { tone: "danger", words: stockistRefusal(r.error) });
+    if (!r.data.contact_phone) return note(o, { tone: "info", words: "This shop has no phone number on file." });
+    note(o, undefined);
     // handed to the dialler, never shown or kept here
     try {
       await Linking.openURL(telHref(r.data.contact_phone));
     } catch {
-      note(o.order_id, { tone: "danger", words: "This phone could not open the dialler." });
+      note(o, { tone: "danger", words: "This phone could not open the dialler." });
     }
   }, []);
 
@@ -164,7 +147,7 @@ export function StockistOrdersScreen({ testID }: { testID?: string }) {
       tracking={tracking}
       refusing={refusing}
       busy={busy}
-      notes={notes}
+      notes={shown}
       onCode={(id, c) => setCodes((s) => ({ ...s, [id]: c }))}
       onTracking={(id, t) => setTracking((s) => ({ ...s, [id]: t }))}
       onConfirmOrder={onConfirmOrder}

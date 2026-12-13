@@ -127,6 +127,26 @@ export function tradeCodeState(o: Pick<TradeOrder, "code_sent_at" | "code_locked
   return { words: "Owner has the code by email", tone: "success", canConfirm: true };
 }
 
+/** Every order on the Orders tab with its stage now, by order id. */
+export function stagesOf(v: StockistOrders | null): Record<string, TradeStage> {
+  const out: Record<string, TradeStage> = {};
+  if (!v) return out;
+  for (const o of [...v.to_confirm, ...v.to_dispatch, ...v.in_transit, ...v.closed_today]) out[o.order_id] = o.status;
+  return out;
+}
+
+/**
+ * The notes still true: each was written at one stage of its order ("Confirm
+ * queued" on a new order), and is dropped once the order has moved on or
+ * left the list, so a stale "queued" line never sits on the next card.
+ */
+export function currentNotes<N>(notes: Record<string, (N & { stage: TradeStage }) | undefined>, v: StockistOrders | null): Record<string, N | undefined> {
+  const now = stagesOf(v);
+  const out: Record<string, N | undefined> = {};
+  for (const [id, n] of Object.entries(notes)) if (n && now[id] === n.stage) out[id] = n;
+  return out;
+}
+
 /** A phone number for a tel: link: digits and a leading + only. */
 export function telHref(phone: string): string {
   return `tel:${phone.replace(/[^\d+]/g, "")}`;

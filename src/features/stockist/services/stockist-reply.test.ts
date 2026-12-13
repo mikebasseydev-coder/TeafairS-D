@@ -1,4 +1,4 @@
-import { isTradeCode, parseContact, parseOrders, parseStock, parseToday, reasonRefusal, stockistRefusal, telHref, tradeCodeState } from "./stockist-reply";
+import { currentNotes, isTradeCode, parseContact, parseOrders, parseStock, parseToday, reasonRefusal, stockistRefusal, telHref, tradeCodeState } from "./stockist-reply";
 
 const ORDER = {
   order_id: "0d000000-0000-4000-8000-000000000001",
@@ -77,5 +77,20 @@ describe("the STOCKIST's checks", () => {
   it("a wrong code says how many tries are left", () => {
     const e = { code: "WRONG_CODE", http: 422, message: "That delivery code is not right.", details: { attempts_remaining: 1 }, class: "business", terminal: true } as const;
     expect(stockistRefusal(e)).toBe("That code is not right. 1 try left.");
+  });
+});
+
+describe("a note on an order card (Redmi 14C, 2026-12-13)", () => {
+  const view = (to_confirm: unknown[], to_dispatch: unknown[]) => parseOrders({ depots: [DEPOT], to_confirm, to_dispatch, in_transit: [], closed_today: [] });
+  const queued = { [ORDER.order_id]: { tone: "info" as const, words: "Confirm queued.", stage: "NEW" as const } };
+
+  it("stays while the order is at the stage it was written at", () => {
+    expect(currentNotes(queued, view([ORDER], []))[ORDER.order_id]?.words).toBe("Confirm queued.");
+  });
+
+  it("goes once the order has moved on, or left the list", () => {
+    expect(currentNotes(queued, view([], [{ ...ORDER, status: "CONFIRMED" }]))[ORDER.order_id]).toBeUndefined();
+    expect(currentNotes(queued, view([], []))[ORDER.order_id]).toBeUndefined();
+    expect(currentNotes(queued, null)[ORDER.order_id]).toBeUndefined();
   });
 });
