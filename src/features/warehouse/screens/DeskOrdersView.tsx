@@ -111,6 +111,11 @@ function OrderHead({ o }: { o: TradeOrder }) {
       {o.address ? <TileCaption>{o.address}</TileCaption> : null}
       <View className="flex-row flex-wrap items-center" style={{ gap: 8 }}>
         <Badge tone="neutral" label={SETTLEMENT_WORDS[o.settlement_method]} />
+        {o.fulfilment_mode === "STOCKIST_PICKUP" ? (
+          <Badge tone="info" label="Retailer collects here" testID={`trade-mode-${o.reference}`} />
+        ) : o.customer_kind === "PREMISE" ? (
+          <Badge tone="info" label="Dispatch to retailer" testID={`trade-mode-${o.reference}`} />
+        ) : null}
         <TileCaption>Placed {lagosTime(o.placed_at)}</TileCaption>
       </View>
       {o.warehouse ? <TileCaption>{o.warehouse}</TileCaption> : null}
@@ -306,7 +311,7 @@ function TransitCard({ o, p }: { o: TradeOrder; p: DeskOrdersViewProps }) {
           </Half>
           <Half>
             <Button
-              label="Call shop"
+              label={o.customer_kind === "PREMISE" ? "Call retailer" : "Call shop"}
               variant="secondary"
               onPress={() => p.onCallShop(o)}
               busy={busy === "call"}

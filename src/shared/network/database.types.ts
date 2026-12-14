@@ -574,6 +574,68 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"dsa_premise_retailers": {
+                  Row: {
+                    "address_text": string,"assigned_by": string,"created_at": string,"dsa_id": string,"dsa_member_id": string,"ended_at": string | null,"ended_by": string | null,"id": string,"premise_kind": string,"premise_name": string,"retailer_id": string,"retailer_member_id": string,"status": string,"tenant_id": string,"territory_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address_text": string,"assigned_by": string,"created_at"?: string,"dsa_id": string,"dsa_member_id": string,"ended_at"?: string | null,"ended_by"?: string | null,"id"?: string,"premise_kind": string,"premise_name": string,"retailer_id": string,"retailer_member_id": string,"status"?: string,"tenant_id": string,"territory_id": string
+                  }
+                  Update: {
+                    "address_text"?: string,"assigned_by"?: string,"created_at"?: string,"dsa_id"?: string,"dsa_member_id"?: string,"ended_at"?: string | null,"ended_by"?: string | null,"id"?: string,"premise_kind"?: string,"premise_name"?: string,"retailer_id"?: string,"retailer_member_id"?: string,"status"?: string,"tenant_id"?: string,"territory_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "dsa_premise_retailers_assigned_by_fkey"
+      columns: ["assigned_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dsa_premise_retailers_dsa_id_fkey"
+      columns: ["dsa_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dsa_premise_retailers_ended_by_fkey"
+      columns: ["ended_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dsa_premise_retailers_retailer_id_fkey"
+      columns: ["retailer_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dsa_premise_retailers_tenant_id_dsa_member_id_fkey"
+      columns: ["tenant_id","dsa_member_id"]
+isOneToOne: false
+      referencedRelation: "tenant_users"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "dsa_premise_retailers_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dsa_premise_retailers_tenant_id_retailer_member_id_fkey"
+      columns: ["tenant_id","retailer_member_id"]
+isOneToOne: false
+      referencedRelation: "tenant_users"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "dsa_premise_retailers_tenant_id_territory_id_fkey"
+      columns: ["tenant_id","territory_id"]
+isOneToOne: false
+      referencedRelation: "territories"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
                 },"email_outbox": {
                   Row: {
                     "attempts": number,"created_at": string,"id": string,"next_attempt_at": string,"payload": NonNullable<Json>,"sent_at": string | null,"source_id": string,"source_table": string,"status": string,"template": string,"to_email": string | null
@@ -2294,14 +2356,14 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "agent_id": string | null,"attributed_agent_id": string | null,"attributed_venue_id": string | null,"channel": Database["public"]['Enums']["order_channel_enum"],"created_at": string,"delivery_lga_id": string | null,"discount_amount": number,"fulfilment_warehouse_id": string | null,"id": string,"payment_route": string | null,"placed_by": string | null,"policy_accepted_at": string | null,"policy_version_tag": string | null,"public_reference": string | null,"referral_code_id": string | null,"retail_shop_id": string | null,"settlement_method": string | null,"status": string,"teafair_agent_id": string,"tenant_id": string,"territory_id": string | null,"total_amount": number,"tracking_reference": string | null,"transport_fare": number,"updated_at": string,"utm_campaign": string | null,"utm_medium": string | null,"utm_source": string | null,"trade_depot_stage": string | null,"trade_owner_code_email": string | null
+                    "agent_id": string | null,"attributed_agent_id": string | null,"attributed_venue_id": string | null,"channel": Database["public"]['Enums']["order_channel_enum"],"created_at": string,"delivery_lga_id": string | null,"discount_amount": number,"fulfilment_mode": string | null,"fulfilment_warehouse_id": string | null,"id": string,"payment_route": string | null,"pickup_shop_id": string | null,"placed_by": string | null,"policy_accepted_at": string | null,"policy_version_tag": string | null,"premise_retailer_id": string | null,"public_reference": string | null,"referral_code_id": string | null,"retail_shop_id": string | null,"settlement_method": string | null,"status": string,"teafair_agent_id": string,"tenant_id": string,"territory_id": string | null,"total_amount": number,"tracking_reference": string | null,"transport_fare": number,"updated_at": string,"utm_campaign": string | null,"utm_medium": string | null,"utm_source": string | null,"premise_order_row": Json | null,"premise_order_stage": string | null,"trade_code_purpose": string | null,"trade_depot_stage": string | null,"trade_order_party": Json | null,"trade_owner_code_email": string | null
                   }
-                  ComputedFields: "trade_depot_stage" | "trade_owner_code_email"
+                  ComputedFields: "premise_order_row" | "premise_order_stage" | "trade_code_purpose" | "trade_depot_stage" | "trade_order_party" | "trade_owner_code_email"
                   Insert: {
-                    "agent_id"?: string | null,"attributed_agent_id"?: string | null,"attributed_venue_id"?: string | null,"channel": Database["public"]['Enums']["order_channel_enum"],"created_at"?: string,"delivery_lga_id"?: string | null,"discount_amount"?: number,"fulfilment_warehouse_id"?: string | null,"id"?: string,"payment_route"?: string | null,"placed_by"?: string | null,"policy_accepted_at"?: string | null,"policy_version_tag"?: string | null,"public_reference"?: string | null,"referral_code_id"?: string | null,"retail_shop_id"?: string | null,"settlement_method"?: string | null,"status"?: string,"teafair_agent_id": string,"tenant_id": string,"territory_id"?: string | null,"total_amount": number,"tracking_reference"?: string | null,"transport_fare"?: number,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null
+                    "agent_id"?: string | null,"attributed_agent_id"?: string | null,"attributed_venue_id"?: string | null,"channel": Database["public"]['Enums']["order_channel_enum"],"created_at"?: string,"delivery_lga_id"?: string | null,"discount_amount"?: number,"fulfilment_mode"?: string | null,"fulfilment_warehouse_id"?: string | null,"id"?: string,"payment_route"?: string | null,"pickup_shop_id"?: string | null,"placed_by"?: string | null,"policy_accepted_at"?: string | null,"policy_version_tag"?: string | null,"premise_retailer_id"?: string | null,"public_reference"?: string | null,"referral_code_id"?: string | null,"retail_shop_id"?: string | null,"settlement_method"?: string | null,"status"?: string,"teafair_agent_id": string,"tenant_id": string,"territory_id"?: string | null,"total_amount": number,"tracking_reference"?: string | null,"transport_fare"?: number,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null
                   }
                   Update: {
-                    "agent_id"?: string | null,"attributed_agent_id"?: string | null,"attributed_venue_id"?: string | null,"channel"?: Database["public"]['Enums']["order_channel_enum"],"created_at"?: string,"delivery_lga_id"?: string | null,"discount_amount"?: number,"fulfilment_warehouse_id"?: string | null,"id"?: string,"payment_route"?: string | null,"placed_by"?: string | null,"policy_accepted_at"?: string | null,"policy_version_tag"?: string | null,"public_reference"?: string | null,"referral_code_id"?: string | null,"retail_shop_id"?: string | null,"settlement_method"?: string | null,"status"?: string,"teafair_agent_id"?: string,"tenant_id"?: string,"territory_id"?: string | null,"total_amount"?: number,"tracking_reference"?: string | null,"transport_fare"?: number,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null
+                    "agent_id"?: string | null,"attributed_agent_id"?: string | null,"attributed_venue_id"?: string | null,"channel"?: Database["public"]['Enums']["order_channel_enum"],"created_at"?: string,"delivery_lga_id"?: string | null,"discount_amount"?: number,"fulfilment_mode"?: string | null,"fulfilment_warehouse_id"?: string | null,"id"?: string,"payment_route"?: string | null,"pickup_shop_id"?: string | null,"placed_by"?: string | null,"policy_accepted_at"?: string | null,"policy_version_tag"?: string | null,"premise_retailer_id"?: string | null,"public_reference"?: string | null,"referral_code_id"?: string | null,"retail_shop_id"?: string | null,"settlement_method"?: string | null,"status"?: string,"teafair_agent_id"?: string,"tenant_id"?: string,"territory_id"?: string | null,"total_amount"?: number,"tracking_reference"?: string | null,"transport_fare"?: number,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null
                   }
                   Relationships: [
                     {
@@ -2335,6 +2397,12 @@ isOneToOne: false
       referencedRelation: "warehouses"
       referencedColumns: ["tenant_id","id"]
     },{
+      foreignKeyName: "orders_pickup_shop_id_fkey"
+      columns: ["pickup_shop_id"]
+isOneToOne: false
+      referencedRelation: "retail_shops"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "orders_placed_by_fkey"
       columns: ["placed_by"]
 isOneToOne: false
@@ -2346,6 +2414,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "refund_policies"
       referencedColumns: ["version_tag"]
+    },{
+      foreignKeyName: "orders_premise_retailer_id_fkey"
+      columns: ["premise_retailer_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
     },{
       foreignKeyName: "orders_referral_code_fk"
       columns: ["tenant_id","referral_code_id"]
@@ -2481,6 +2555,50 @@ isOneToOne: false
       columns: ["tenant_id","web_pos_venue_id"]
 isOneToOne: false
       referencedRelation: "web_pos_venues"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"premise_sales_attributions": {
+                  Row: {
+                    "created_at": string,"dsa_commission": number,"dsa_id": string,"dsm_commission": number,"dsm_id": string | null,"earned_at": string | null,"fulfilment_mode": string,"goods_value": number,"order_id": string,"premise_retailer_id": string,"retailer_commission": number,"status": string,"tenant_id": string,"units": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"dsa_commission"?: number,"dsa_id": string,"dsm_commission"?: number,"dsm_id"?: string | null,"earned_at"?: string | null,"fulfilment_mode": string,"goods_value": number,"order_id": string,"premise_retailer_id": string,"retailer_commission"?: number,"status"?: string,"tenant_id": string,"units": number,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"dsa_commission"?: number,"dsa_id"?: string,"dsm_commission"?: number,"dsm_id"?: string | null,"earned_at"?: string | null,"fulfilment_mode"?: string,"goods_value"?: number,"order_id"?: string,"premise_retailer_id"?: string,"retailer_commission"?: number,"status"?: string,"tenant_id"?: string,"units"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "premise_sales_attributions_dsa_id_fkey"
+      columns: ["dsa_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "premise_sales_attributions_dsm_id_fkey"
+      columns: ["dsm_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "premise_sales_attributions_premise_retailer_id_fkey"
+      columns: ["premise_retailer_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "premise_sales_attributions_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "premise_sales_attributions_tenant_id_order_id_fkey"
+      columns: ["tenant_id","order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
       referencedColumns: ["tenant_id","id"]
     }
                   ]
@@ -2684,6 +2802,62 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"retailer_shop_pairings": {
+                  Row: {
+                    "end_reason": string | null,"ended_at": string | null,"ended_by": string | null,"id": string,"paired_at": string,"paired_by": string,"retail_shop_id": string,"retailer_id": string,"retailer_member_id": string,"status": string,"tenant_id": string,"territory_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "end_reason"?: string | null,"ended_at"?: string | null,"ended_by"?: string | null,"id"?: string,"paired_at"?: string,"paired_by": string,"retail_shop_id": string,"retailer_id": string,"retailer_member_id": string,"status"?: string,"tenant_id": string,"territory_id": string
+                  }
+                  Update: {
+                    "end_reason"?: string | null,"ended_at"?: string | null,"ended_by"?: string | null,"id"?: string,"paired_at"?: string,"paired_by"?: string,"retail_shop_id"?: string,"retailer_id"?: string,"retailer_member_id"?: string,"status"?: string,"tenant_id"?: string,"territory_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "retailer_shop_pairings_ended_by_fkey"
+      columns: ["ended_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "retailer_shop_pairings_paired_by_fkey"
+      columns: ["paired_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "retailer_shop_pairings_retail_shop_id_fkey"
+      columns: ["retail_shop_id"]
+isOneToOne: false
+      referencedRelation: "retail_shops"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "retailer_shop_pairings_retailer_id_fkey"
+      columns: ["retailer_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "retailer_shop_pairings_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "retailer_shop_pairings_tenant_id_retailer_member_id_fkey"
+      columns: ["tenant_id","retailer_member_id"]
+isOneToOne: false
+      referencedRelation: "tenant_users"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "retailer_shop_pairings_tenant_id_territory_id_fkey"
+      columns: ["tenant_id","territory_id"]
+isOneToOne: false
+      referencedRelation: "territories"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
                 },"route_waypoints": {
                   Row: {
                     "geofence_radius_m": number,"id": string,"landmark_name": string,"location": unknown,"route_id": string,"seq": number,"tenant_id": string
@@ -2739,6 +2913,44 @@ isOneToOne: false
       columns: ["tenant_id","territory_id"]
 isOneToOne: false
       referencedRelation: "territories"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"shop_stock_credits": {
+                  Row: {
+                    "amount": number,"created_at": string,"id": string,"kind": string,"order_id": string,"owner_id": string,"retail_shop_id": string,"tenant_id": string,"units": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"created_at"?: string,"id"?: string,"kind": string,"order_id": string,"owner_id": string,"retail_shop_id": string,"tenant_id": string,"units"?: number
+                  }
+                  Update: {
+                    "amount"?: number,"created_at"?: string,"id"?: string,"kind"?: string,"order_id"?: string,"owner_id"?: string,"retail_shop_id"?: string,"tenant_id"?: string,"units"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "shop_stock_credits_owner_id_fkey"
+      columns: ["owner_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shop_stock_credits_retail_shop_id_fkey"
+      columns: ["retail_shop_id"]
+isOneToOne: false
+      referencedRelation: "retail_shops"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shop_stock_credits_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shop_stock_credits_tenant_id_order_id_fkey"
+      columns: ["tenant_id","order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
       referencedColumns: ["tenant_id","id"]
     }
                   ]
@@ -3200,14 +3412,14 @@ isOneToOne: false
                   ]
                 },"tenant_settings": {
                   Row: {
-                    "allow_shared_network": boolean,"currency": string,"custom_fields": NonNullable<Json>,"tenant_id": string,"timezone": string,"updated_at": string,"web_agent_commission_bps": number,"web_default_agent_id": string | null,"web_default_warehouse_id": string | null,"web_reservation_hours": number,"web_transport_fare": number
+                    "allow_shared_network": boolean,"currency": string,"custom_fields": NonNullable<Json>,"dsa_commission_bps": number,"dsm_commission_bps": number,"premise_retailer_commission_bps": number,"shop_pickup_handling_fee_per_unit": number,"tenant_id": string,"timezone": string,"updated_at": string,"web_agent_commission_bps": number,"web_default_agent_id": string | null,"web_default_warehouse_id": string | null,"web_reservation_hours": number,"web_transport_fare": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "allow_shared_network"?: boolean,"currency"?: string,"custom_fields"?: NonNullable<Json>,"tenant_id": string,"timezone"?: string,"updated_at"?: string,"web_agent_commission_bps"?: number,"web_default_agent_id"?: string | null,"web_default_warehouse_id"?: string | null,"web_reservation_hours"?: number,"web_transport_fare"?: number
+                    "allow_shared_network"?: boolean,"currency"?: string,"custom_fields"?: NonNullable<Json>,"dsa_commission_bps"?: number,"dsm_commission_bps"?: number,"premise_retailer_commission_bps"?: number,"shop_pickup_handling_fee_per_unit"?: number,"tenant_id": string,"timezone"?: string,"updated_at"?: string,"web_agent_commission_bps"?: number,"web_default_agent_id"?: string | null,"web_default_warehouse_id"?: string | null,"web_reservation_hours"?: number,"web_transport_fare"?: number
                   }
                   Update: {
-                    "allow_shared_network"?: boolean,"currency"?: string,"custom_fields"?: NonNullable<Json>,"tenant_id"?: string,"timezone"?: string,"updated_at"?: string,"web_agent_commission_bps"?: number,"web_default_agent_id"?: string | null,"web_default_warehouse_id"?: string | null,"web_reservation_hours"?: number,"web_transport_fare"?: number
+                    "allow_shared_network"?: boolean,"currency"?: string,"custom_fields"?: NonNullable<Json>,"dsa_commission_bps"?: number,"dsm_commission_bps"?: number,"premise_retailer_commission_bps"?: number,"shop_pickup_handling_fee_per_unit"?: number,"tenant_id"?: string,"timezone"?: string,"updated_at"?: string,"web_agent_commission_bps"?: number,"web_default_agent_id"?: string | null,"web_default_warehouse_id"?: string | null,"web_reservation_hours"?: number,"web_transport_fare"?: number
                   }
                   Relationships: [
                     {
@@ -3514,14 +3726,14 @@ isOneToOne: false
                   ]
                 },"trade_fulfilments": {
                   Row: {
-                    "code_failed_attempts": number,"code_locked_until": string | null,"code_sent_at": string | null,"confirmed_at": string | null,"confirmed_by": string | null,"created_at": string,"delivered_at": string | null,"delivered_by": string | null,"dispatched_at": string | null,"dispatched_by": string | null,"order_id": string,"refusal_reason": string | null,"refused_at": string | null,"refused_by": string | null,"status": string,"tenant_id": string,"tracking_reference": string | null,"updated_at": string,"warehouse_id": string
+                    "code_failed_attempts": number,"code_locked_until": string | null,"code_sent_at": string | null,"confirmed_at": string | null,"confirmed_by": string | null,"created_at": string,"delivered_at": string | null,"delivered_by": string | null,"dispatched_at": string | null,"dispatched_by": string | null,"order_id": string,"refusal_reason": string | null,"refused_at": string | null,"refused_by": string | null,"status": string,"tenant_id": string,"tracking_reference": string | null,"updated_at": string,"warehouse_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "code_failed_attempts"?: number,"code_locked_until"?: string | null,"code_sent_at"?: string | null,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"created_at"?: string,"delivered_at"?: string | null,"delivered_by"?: string | null,"dispatched_at"?: string | null,"dispatched_by"?: string | null,"order_id": string,"refusal_reason"?: string | null,"refused_at"?: string | null,"refused_by"?: string | null,"status": string,"tenant_id": string,"tracking_reference"?: string | null,"updated_at"?: string,"warehouse_id": string
+                    "code_failed_attempts"?: number,"code_locked_until"?: string | null,"code_sent_at"?: string | null,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"created_at"?: string,"delivered_at"?: string | null,"delivered_by"?: string | null,"dispatched_at"?: string | null,"dispatched_by"?: string | null,"order_id": string,"refusal_reason"?: string | null,"refused_at"?: string | null,"refused_by"?: string | null,"status": string,"tenant_id": string,"tracking_reference"?: string | null,"updated_at"?: string,"warehouse_id"?: string | null
                   }
                   Update: {
-                    "code_failed_attempts"?: number,"code_locked_until"?: string | null,"code_sent_at"?: string | null,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"created_at"?: string,"delivered_at"?: string | null,"delivered_by"?: string | null,"dispatched_at"?: string | null,"dispatched_by"?: string | null,"order_id"?: string,"refusal_reason"?: string | null,"refused_at"?: string | null,"refused_by"?: string | null,"status"?: string,"tenant_id"?: string,"tracking_reference"?: string | null,"updated_at"?: string,"warehouse_id"?: string
+                    "code_failed_attempts"?: number,"code_locked_until"?: string | null,"code_sent_at"?: string | null,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"created_at"?: string,"delivered_at"?: string | null,"delivered_by"?: string | null,"dispatched_at"?: string | null,"dispatched_by"?: string | null,"order_id"?: string,"refusal_reason"?: string | null,"refused_at"?: string | null,"refused_by"?: string | null,"status"?: string,"tenant_id"?: string,"tracking_reference"?: string | null,"updated_at"?: string,"warehouse_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -3991,6 +4203,9 @@ isOneToOne: false
 "apply_paystack_refund":
 { Args: { "p_amount_minor": number,"p_currency": string,"p_reason": string,"p_refund_id": string,"p_source": string,"p_transaction_reference": string,"p_verified": Json }; Returns: Json
                            },
+"apply_shop_stock_credit":
+{ Args: { "p_idempotency_key": string,"p_order_id": string }; Returns: Json
+                           },
 "appoint_client_service_manager":
 { Args: { "p_contact": string,"p_idempotency_key": string,"p_tenant_id": string }; Returns: Json
                            },
@@ -4116,6 +4331,9 @@ isOneToOne: false
 "cancel_monvelo_financing":
 { Args: { "p_financing_id": string,"p_idempotency_key": string,"p_reason": string }; Returns: Json
                            },
+"cancel_premise_order":
+{ Args: { "p_idempotency_key": string,"p_order_id": string }; Returns: Json
+                           },
 "change_tenant_pin":
 { Args: { "p_current_pin": string,"p_idempotency_key": string,"p_new_pin": string }; Returns: Json
                            },
@@ -4234,12 +4452,15 @@ isOneToOne: false
 "created_at": string,
 "delivery_lga_id": string | null,
 "discount_amount": number,
+"fulfilment_mode": string | null,
 "fulfilment_warehouse_id": string | null,
 "id": string,
 "payment_route": string | null,
+"pickup_shop_id": string | null,
 "placed_by": string | null,
 "policy_accepted_at": string | null,
 "policy_version_tag": string | null,
+"premise_retailer_id": string | null,
 "public_reference": string | null,
 "referral_code_id": string | null,
 "retail_shop_id": string | null,
@@ -4315,12 +4536,15 @@ isOneToOne: false
 "created_at": string,
 "delivery_lga_id": string | null,
 "discount_amount": number,
+"fulfilment_mode": string | null,
 "fulfilment_warehouse_id": string | null,
 "id": string,
 "payment_route": string | null,
+"pickup_shop_id": string | null,
 "placed_by": string | null,
 "policy_accepted_at": string | null,
 "policy_version_tag": string | null,
+"premise_retailer_id": string | null,
 "public_reference": string | null,
 "referral_code_id": string | null,
 "retail_shop_id": string | null,
@@ -4363,6 +4587,9 @@ isOneToOne: false
                            },
 "get_chat_thread":
 { Args: { "p_channel_id": string,"p_limit"?: number }; Returns: Json
+                           },
+"get_dsa_workspace":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_field_agent_today":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -4437,6 +4664,18 @@ isOneToOne: false
                            },
 "get_order_dispute_evidence":
 { Args: { "p_order_id": string }; Returns: Json
+                           },
+"get_premise_catalogue":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_reseller_home":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_reseller_orders":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_shop_pickups":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_stockist_cob":
 { Args: { "p_business_date"?: string }; Returns: Json
@@ -5149,6 +5388,9 @@ isOneToOne: false
 "pair_monvelo_shop_agent":
 { Args: { "p_agent_id": string,"p_idempotency_key": string,"p_shop_id": string }; Returns: Json
                            },
+"pair_retailer_shop":
+{ Args: { "p_idempotency_key": string,"p_retailer_member_id": string,"p_shop_id": string }; Returns: Json
+                           },
 "payment_for_monvelo":
 { Args: { "p_payment": Omit<Database["public"]['Tables']["payments"]['Row'], Database["public"]['Tables']["payments"]['ComputedFields']> }; Returns: boolean
                            },
@@ -5160,6 +5402,9 @@ isOneToOne: false
                            },
 "pin_policy_refusal":
 { Args: { "p_pin": string }; Returns: string
+                           },
+"place_premise_order":
+{ Args: { "p_idempotency_key": string,"p_lines": Json,"p_mode": string,"p_settlement"?: string,"p_shop_id"?: string }; Returns: Json
                            },
 "place_trade_order":
 { Args: { "p_idempotency_key": string,"p_lines": Json,"p_settlement"?: string,"p_shop_id": string,"p_territory_id"?: string }; Returns: Json
@@ -5178,6 +5423,88 @@ isOneToOne: false
                            },
 "post_opening_stock":
 { Args: { "p_decision_id": string,"p_idempotency_key": string,"p_items": Json,"p_reference"?: string,"p_warehouse_id": string }; Returns: Json
+                           },
+"premise_acting_dsa":
+{ Args: { "p_dsa_member": string,"p_me": Omit<Database["public"]['Tables']["tenant_users"]['Row'], Database["public"]['Tables']["tenant_users"]['ComputedFields']> }; Returns: {
+              "area_id": string | null,
+"created_at": string,
+"id": string,
+"is_primary": boolean,
+"pin_failed_attempts": number,
+"pin_hash": string | null,
+"pin_locked_until": string | null,
+"pin_pass_at": string | null,
+"profile_id": string,
+"reports_to_id": string | null,
+"role": Database["public"]['Enums']["tenant_role_enum"],
+"status": Database["public"]['Enums']["tenant_user_status_enum"],
+"tenant_id": string,
+"territory_id": string | null,
+"updated_at": string,
+"zone_id": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "tenant_users"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"premise_assignment":
+{ Args: { "p_retailer": string,"p_tenant": string }; Returns: {
+              "address_text": string,
+"assigned_by": string,
+"created_at": string,
+"dsa_id": string,
+"dsa_member_id": string,
+"ended_at": string | null,
+"ended_by": string | null,
+"id": string,
+"premise_kind": string,
+"premise_name": string,
+"retailer_id": string,
+"retailer_member_id": string,
+"status": string,
+"tenant_id": string,
+"territory_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "dsa_premise_retailers"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"premise_managed_retailer":
+{ Args: { "p_me": Omit<Database["public"]['Tables']["tenant_users"]['Row'], Database["public"]['Tables']["tenant_users"]['ComputedFields']>,"p_retailer_member": string }; Returns: {
+              "address_text": string,
+"assigned_by": string,
+"created_at": string,
+"dsa_id": string,
+"dsa_member_id": string,
+"ended_at": string | null,
+"ended_by": string | null,
+"id": string,
+"premise_kind": string,
+"premise_name": string,
+"retailer_id": string,
+"retailer_member_id": string,
+"status": string,
+"tenant_id": string,
+"territory_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "dsa_premise_retailers"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"premise_order_row":
+{ Args: { "p_order": Omit<Database["public"]['Tables']["orders"]['Row'], Database["public"]['Tables']["orders"]['ComputedFields']> }; Returns: Json
+                           },
+"premise_order_stage":
+{ Args: { "p_order": Omit<Database["public"]['Tables']["orders"]['Row'], Database["public"]['Tables']["orders"]['ComputedFields']> }; Returns: string
+                           },
+"premise_pairable_shop":
+{ Args: { "p_shop": string,"p_tenant": string,"p_territory": string }; Returns: boolean
                            },
 "propose_monvelo_brand_terms":
 { Args: { "p_brand": string,"p_idempotency_key": string,"p_interest_free_days": number,"p_late_charge_bps": number,"p_rebate_bps": number,"p_valid_from": string,"p_valid_to": string }; Returns: Json
@@ -5202,6 +5529,12 @@ isOneToOne: false
                            },
 "read_support_ticket":
 { Args: { "p_public_reference": string,"p_secret": string }; Returns: Json
+                           },
+"ready_shop_pickup":
+{ Args: { "p_gateway_proof": string,"p_idempotency_key": string,"p_order_id": string }; Returns: Json
+                           },
+"reassign_premise_retailer":
+{ Args: { "p_dsa_member_id": string,"p_idempotency_key": string,"p_retailer_member_id": string }; Returns: Json
                            },
 "record_monvelo_checkout":
 { Args: { "p_access_code": string,"p_authorization_url": string,"p_gateway_proof": string,"p_idempotency_key": string,"p_payment_id": string }; Returns: Json
@@ -5256,6 +5589,9 @@ isOneToOne: false
                            },
 "register_monvelo_insurer":
 { Args: { "p_api_provider": string,"p_code": string,"p_idempotency_key": string,"p_legal_name": string,"p_naicom_licence_no": string }; Returns: Json
+                           },
+"register_premise_retailer":
+{ Args: { "p_address": string,"p_contact": string,"p_dsa_member_id"?: string,"p_idempotency_key": string,"p_premise_kind": string,"p_premise_name": string }; Returns: Json
                            },
 "reject_monvelo_repayment":
 { Args: { "p_idempotency_key": string,"p_repayment_id": string }; Returns: Json
@@ -5388,6 +5724,9 @@ isOneToOne: false
                            },
 "settle_paystack_payment":
 { Args: { "p_amount_minor": number,"p_currency": string,"p_event": string,"p_reference": string,"p_split_share_minor": number,"p_split_subaccount": string,"p_status": string,"p_transaction_id": string,"p_verified": Json }; Returns: Json
+                           },
+"shop_credit_balance":
+{ Args: { "p_shop": string,"p_tenant": string }; Returns: number
                            },
 "sign_off_stockist_cob":
 { Args: { "p_idempotency_key": string,"p_note": string,"p_reconciliation_id": string }; Returns: Json
@@ -5614,6 +5953,9 @@ isOneToOne: false
 "trade_central_warehouse":
 { Args: { "p_tenant": string,"p_territory": string }; Returns: string
                            },
+"trade_code_purpose":
+{ Args: { "p_order": Omit<Database["public"]['Tables']["orders"]['Row'], Database["public"]['Tables']["orders"]['ComputedFields']> }; Returns: string
+                           },
 "trade_contact_role":
 { Args: { "p_me": Omit<Database["public"]['Tables']["tenant_users"]['Row'], Database["public"]['Tables']["tenant_users"]['ComputedFields']>,"p_order": Omit<Database["public"]['Tables']["orders"]['Row'], Database["public"]['Tables']["orders"]['ComputedFields']> }; Returns: string
                            },
@@ -5632,6 +5974,12 @@ isOneToOne: false
 "trade_fulfilment_warehouse":
 { Args: { "p_settlement": string,"p_tenant": string,"p_territory": string }; Returns: string
                            },
+"trade_order_credit_applied":
+{ Args: { "p_order": string,"p_tenant": string }; Returns: number
+                           },
+"trade_order_party":
+{ Args: { "p_order": Omit<Database["public"]['Tables']["orders"]['Row'], Database["public"]['Tables']["orders"]['ComputedFields']> }; Returns: Json
+                           },
 "trade_order_reference":
 { Args: { "p_order_id": string }; Returns: string
                            },
@@ -5646,6 +5994,9 @@ isOneToOne: false
                            },
 "unpair_monvelo_shop_agent":
 { Args: { "p_idempotency_key": string,"p_reason": string,"p_shop_id": string }; Returns: Json
+                           },
+"unpair_retailer_shop":
+{ Args: { "p_idempotency_key": string,"p_pairing_id": string,"p_reason": string }; Returns: Json
                            },
 "update_my_display_name":
 { Args: { "p_full_name": string,"p_idempotency_key": string }; Returns: Json
@@ -5720,12 +6071,15 @@ isOneToOne: false
 "created_at": string,
 "delivery_lga_id": string | null,
 "discount_amount": number,
+"fulfilment_mode": string | null,
 "fulfilment_warehouse_id": string | null,
 "id": string,
 "payment_route": string | null,
+"pickup_shop_id": string | null,
 "placed_by": string | null,
 "policy_accepted_at": string | null,
 "policy_version_tag": string | null,
+"premise_retailer_id": string | null,
 "public_reference": string | null,
 "referral_code_id": string | null,
 "retail_shop_id": string | null,
@@ -5843,7 +6197,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "audit_source_enum": "USER"|"SYSTEM"|"WEBHOOK"|"CRON"|"WEB","commission_status_enum": "SPLIT"|"SETTLED"|"DISPUTED","density_category_enum": "HIGH_DENSITY"|"MARKET_SQUARE"|"EVENT_CENTER"|"SUBURBAN","gateway_provider_enum": "PAYSTACK","kyc_status_enum": "UNVERIFIED"|"PENDING"|"VERIFIED"|"REJECTED","order_channel_enum": "ONLINE"|"FIELD_SALES"|"RETAIL","otp_purpose_enum": "PICKUP_CONFIRM"|"POS_SETTLEMENT","payment_status_enum": "INITIATED"|"PROCESSING"|"SUCCESS"|"FAILED"|"REFUNDED","platform_role_enum": "PLATFORM_SUPER_ADMIN"|"MONVELO_OPERATOR"|"MONVELO_FINANCE","pos_network_enum": "MONIEPOINT"|"OPAY"|"PALMPAY","tenant_role_enum": "ZSM"|"TM"|"ASM"|"DSM"|"DSA"|"POS_AGENT"|"RETAIL_SHOP_OWNER"|"ZSA"|"ASA"|"CLIENT_SERVICE_MANAGER"|"TENANT_ADMIN"|"LOGISTICS_MANAGER"|"STOCKIST"|"FINANCE_OFFICER","tenant_status_enum": "ACTIVE"|"SUSPENDED"|"INACTIVE","tenant_user_status_enum": "ACTIVE"|"INVITED"|"DISABLED","venue_channel_enum": "CHURCH"|"MOSQUE"|"HOSPITAL"|"OFFICE_COMPLEX"|"RESIDENTIAL_ESTATE"|"EDUCATIONAL_INSTITUTION"|"EVENT_CENTER"|"TRANSIT_HUB"|"OPEN_MARKET"|"OTHER","warehouse_kind_enum": "CENTRAL"|"REGIONAL"|"STOCKIST"
+            "audit_source_enum": "USER"|"SYSTEM"|"WEBHOOK"|"CRON"|"WEB","commission_status_enum": "SPLIT"|"SETTLED"|"DISPUTED","density_category_enum": "HIGH_DENSITY"|"MARKET_SQUARE"|"EVENT_CENTER"|"SUBURBAN","gateway_provider_enum": "PAYSTACK","kyc_status_enum": "UNVERIFIED"|"PENDING"|"VERIFIED"|"REJECTED","order_channel_enum": "ONLINE"|"FIELD_SALES"|"RETAIL","otp_purpose_enum": "PICKUP_CONFIRM"|"POS_SETTLEMENT","payment_status_enum": "INITIATED"|"PROCESSING"|"SUCCESS"|"FAILED"|"REFUNDED","platform_role_enum": "PLATFORM_SUPER_ADMIN"|"MONVELO_OPERATOR"|"MONVELO_FINANCE","pos_network_enum": "MONIEPOINT"|"OPAY"|"PALMPAY","tenant_role_enum": "ZSM"|"TM"|"ASM"|"DSM"|"DSA"|"POS_AGENT"|"RETAIL_SHOP_OWNER"|"ZSA"|"ASA"|"CLIENT_SERVICE_MANAGER"|"TENANT_ADMIN"|"LOGISTICS_MANAGER"|"STOCKIST"|"FINANCE_OFFICER"|"PREMISE_RETAILER","tenant_status_enum": "ACTIVE"|"SUSPENDED"|"INACTIVE","tenant_user_status_enum": "ACTIVE"|"INVITED"|"DISABLED","venue_channel_enum": "CHURCH"|"MOSQUE"|"HOSPITAL"|"OFFICE_COMPLEX"|"RESIDENTIAL_ESTATE"|"EDUCATIONAL_INSTITUTION"|"EVENT_CENTER"|"TRANSIT_HUB"|"OPEN_MARKET"|"OTHER","warehouse_kind_enum": "CENTRAL"|"REGIONAL"|"STOCKIST"
           }
           CompositeTypes: {
             "pin_check": {
@@ -5967,7 +6321,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "audit_source_enum": ["USER", "SYSTEM", "WEBHOOK", "CRON", "WEB"],"commission_status_enum": ["SPLIT", "SETTLED", "DISPUTED"],"density_category_enum": ["HIGH_DENSITY", "MARKET_SQUARE", "EVENT_CENTER", "SUBURBAN"],"gateway_provider_enum": ["PAYSTACK"],"kyc_status_enum": ["UNVERIFIED", "PENDING", "VERIFIED", "REJECTED"],"order_channel_enum": ["ONLINE", "FIELD_SALES", "RETAIL"],"otp_purpose_enum": ["PICKUP_CONFIRM", "POS_SETTLEMENT"],"payment_status_enum": ["INITIATED", "PROCESSING", "SUCCESS", "FAILED", "REFUNDED"],"platform_role_enum": ["PLATFORM_SUPER_ADMIN", "MONVELO_OPERATOR", "MONVELO_FINANCE"],"pos_network_enum": ["MONIEPOINT", "OPAY", "PALMPAY"],"tenant_role_enum": ["ZSM", "TM", "ASM", "DSM", "DSA", "POS_AGENT", "RETAIL_SHOP_OWNER", "ZSA", "ASA", "CLIENT_SERVICE_MANAGER", "TENANT_ADMIN", "LOGISTICS_MANAGER", "STOCKIST", "FINANCE_OFFICER"],"tenant_status_enum": ["ACTIVE", "SUSPENDED", "INACTIVE"],"tenant_user_status_enum": ["ACTIVE", "INVITED", "DISABLED"],"venue_channel_enum": ["CHURCH", "MOSQUE", "HOSPITAL", "OFFICE_COMPLEX", "RESIDENTIAL_ESTATE", "EDUCATIONAL_INSTITUTION", "EVENT_CENTER", "TRANSIT_HUB", "OPEN_MARKET", "OTHER"],"warehouse_kind_enum": ["CENTRAL", "REGIONAL", "STOCKIST"]
+            "audit_source_enum": ["USER", "SYSTEM", "WEBHOOK", "CRON", "WEB"],"commission_status_enum": ["SPLIT", "SETTLED", "DISPUTED"],"density_category_enum": ["HIGH_DENSITY", "MARKET_SQUARE", "EVENT_CENTER", "SUBURBAN"],"gateway_provider_enum": ["PAYSTACK"],"kyc_status_enum": ["UNVERIFIED", "PENDING", "VERIFIED", "REJECTED"],"order_channel_enum": ["ONLINE", "FIELD_SALES", "RETAIL"],"otp_purpose_enum": ["PICKUP_CONFIRM", "POS_SETTLEMENT"],"payment_status_enum": ["INITIATED", "PROCESSING", "SUCCESS", "FAILED", "REFUNDED"],"platform_role_enum": ["PLATFORM_SUPER_ADMIN", "MONVELO_OPERATOR", "MONVELO_FINANCE"],"pos_network_enum": ["MONIEPOINT", "OPAY", "PALMPAY"],"tenant_role_enum": ["ZSM", "TM", "ASM", "DSM", "DSA", "POS_AGENT", "RETAIL_SHOP_OWNER", "ZSA", "ASA", "CLIENT_SERVICE_MANAGER", "TENANT_ADMIN", "LOGISTICS_MANAGER", "STOCKIST", "FINANCE_OFFICER", "PREMISE_RETAILER"],"tenant_status_enum": ["ACTIVE", "SUSPENDED", "INACTIVE"],"tenant_user_status_enum": ["ACTIVE", "INVITED", "DISABLED"],"venue_channel_enum": ["CHURCH", "MOSQUE", "HOSPITAL", "OFFICE_COMPLEX", "RESIDENTIAL_ESTATE", "EDUCATIONAL_INSTITUTION", "EVENT_CENTER", "TRANSIT_HUB", "OPEN_MARKET", "OTHER"],"warehouse_kind_enum": ["CENTRAL", "REGIONAL", "STOCKIST"]
           }
         }
 } as const

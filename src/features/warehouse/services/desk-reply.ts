@@ -52,6 +52,9 @@ const OrderRow = z.object({
   transfer_reference: z.string().nullable().optional().transform((v) => v ?? null),
   // B8d, the depot: the two gates
   stock_released: z.boolean().optional().transform((v) => v ?? false),
+  // B9: a premise retailer's order (no shop): collected at the depot or dispatched to the premise
+  customer_kind: z.enum(["SHOP", "PREMISE"]).nullable().optional().transform((v) => v ?? "SHOP"),
+  fulfilment_mode: z.enum(["SHOP_PICKUP", "STOCKIST_PICKUP", "DIRECT_DISPATCH"]).nullable().optional().transform((v) => v ?? null),
 });
 export type TradeOrder = z.infer<typeof OrderRow>;
 

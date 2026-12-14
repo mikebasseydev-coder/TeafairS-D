@@ -117,6 +117,12 @@ export const SEED = {
     omoleOwner: { email: "omole-owner@rtm.local", phone: "2348000000921", name: "Bisi Ogunleye" },
     /** B8d (2026-12-14): the tenant's read-only admin: Stockists (live depot stock) and close of business. */
     tenantAdmin: { email: "tenant-admin@rtm.local", phone: "2348000000922", name: "Ngozi Okafor" },
+    /**
+     * B9 (2026-12-14): a premise-based retailer (zero inventory) in Ojodu-Berger,
+     * registered by the DSA (Musa Danladi) and paired with Funke Akande Provisions.
+     * Password, PIN 2580.
+     */
+    reseller: { email: "reseller@rtm.local", phone: "2348000000923", name: "Amaka Obi" },
   },
   /** The Ojodu area the ASA works (A6 §3: zone - territory - area). */
   ojoduAreaId: sid("area:ojodu-central"),
@@ -337,6 +343,7 @@ async function main() {
       finance: await ensureUser(supabase.auth.admin, SEED.users.finance),
       omoleOwner: await ensureUser(supabase.auth.admin, SEED.users.omoleOwner),
       tenantAdmin: await ensureUser(supabase.auth.admin, SEED.users.tenantAdmin),
+      reseller: await ensureUser(supabase.auth.admin, SEED.users.reseller),
     };
     for (const [k, u] of Object.entries(SEED.users)) console.log(`user ${k}: ${u.email} (phone ${last4(u.phone)})`);
 
@@ -838,6 +845,65 @@ async function main() {
                    (now() at time zone 'Africa/Lagos')::date - ${back}::int, ${ids.warehouse})`;
       }
 
+      // B9 (2026-12-14): the premise retailer under the Ojodu DSA (on the remote the DSA
+      // registers them with register_premise_retailer and they accept the invitation)
+      const resellerTu = sid("tu:reseller");
+      await tx`
+        insert into public.tenant_users (id, tenant_id, profile_id, role, territory_id, reports_to_id, is_primary, status, pin_hash)
+        values (${resellerTu}, ${T}, ${ids.reseller}, 'PREMISE_RETAILER', ${SEED.ojoduTerritoryId}, ${sid("tu:dsa")}, true, 'ACTIVE',
+                extensions.crypt(${SEED.fieldPin}, extensions.gen_salt('bf', 10)))
+        on conflict (tenant_id, profile_id) do update
+          set role = 'PREMISE_RETAILER', territory_id = excluded.territory_id, zone_id = null, area_id = null,
+              reports_to_id = excluded.reports_to_id, is_primary = true, status = 'ACTIVE', pin_hash = excluded.pin_hash,
+              pin_failed_attempts = 0, pin_locked_until = null, pin_pass_at = null`;
+      await tx`
+        insert into public.dsa_premise_retailers (id, tenant_id, retailer_member_id, retailer_id, dsa_member_id, dsa_id,
+                                                  territory_id, premise_name, premise_kind, address_text, assigned_by)
+        values (${sid("premise:reseller")}, ${T}, ${resellerTu}, ${ids.reseller}, ${sid("tu:dsa")}, ${ids.dsa},
+                ${SEED.ojoduTerritoryId}, 'Amaka''s Corner Kiosk', 'MARKET', 'Stall 14, Ojodu Berger Market, Lagos', ${ids.dsa})
+        on conflict (id) do nothing`;
+      // paired with Funke Akande Provisions (shop pickups from Funke's shelf)
+      await tx`
+        insert into public.retailer_shop_pairings (id, tenant_id, retailer_member_id, retailer_id, retail_shop_id, territory_id, paired_by)
+        values (${sid("pairing:reseller-funke")}, ${T}, ${resellerTu}, ${ids.reseller}, ${SEED.ownedShopId},
+                ${SEED.ojoduTerritoryId}, ${ids.dsa})
+        on conflict (id) do nothing`;
+      // a re-seed cancels the previous run's premise orders not yet handed over
+      const stalePremise = await tx<{ id: string }[]>`
+        select o.id from public.orders o
+         where o.tenant_id = ${T} and o.premise_retailer_id = ${ids.reseller} and o.status = 'PENDING'
+           and not exists (select 1 from public.trade_fulfilments f where f.order_id = o.id)`;
+      for (const o of stalePremise) {
+        await tx`update public.orders set status = 'CANCELLED' where id = ${o.id}`;
+        await tx`select public.stock_release_order(${T}, ${o.id}, 'CANCELLED')`;
+      }
+      // the retailer books three orders through the real RPC (as the retailer, like PostgREST):
+      // a shop pickup Finance cleared (Funke hands it over with the code), a shop pickup
+      // awaiting Finance, and a direct dispatch from the depot awaiting Finance
+      const premiseOrders: { id: string; mode: string; cleared: boolean }[] = [];
+      for (const b of [
+        { mode: "SHOP_PICKUP", shop: SEED.ownedShopId, qty: 3, cleared: true },
+        { mode: "SHOP_PICKUP", shop: SEED.ownedShopId, qty: 6, cleared: false },
+        { mode: "DIRECT_DISPATCH", shop: null, qty: 6, cleared: false },
+      ]) {
+        await tx`select set_config('role', 'authenticated', true),
+                        set_config('request.jwt.claims', ${JSON.stringify({
+                          sub: ids.reseller, role: "authenticated", amr: [{ method: "password" }],
+                          app_metadata: { active_tenant_id: T },
+                        })}, true)`;
+        const [r] = await tx<{ id: string }[]>`
+          select (public.place_premise_order(${crypto.randomUUID()}::uuid,
+                    ${tx.json([{ sku_code: "PURERIGIN-COCONUT-OIL-200ML", qty: b.qty }])},
+                    ${b.mode}, ${b.shop}::uuid) ->> 'order_id') as id`;
+        await tx`select set_config('role', 'postgres', true), set_config('request.jwt.claims', '', true)`;
+        premiseOrders.push({ id: r.id, mode: b.mode, cleared: b.cleared });
+        if (b.cleared) {
+          // as approve_trade_order_payment would
+          await tx`insert into public.trade_payment_clearances (order_id, tenant_id, transfer_reference, amount, cleared_by)
+                   values (${r.id}, ${T}, ${"SEED-GTB-" + r.id.replace(/-/g, "").slice(0, 8).toUpperCase()}, ${b.qty * 4000}, ${ids.finance})`;
+        }
+      }
+
       // mark_order_dispatched checks the gateway proof against Vault; a db reset wipes Vault
       const [v] = await tx<{ id: string }[]>`select id from vault.secrets where name = 'gateway_secret'`;
       if (v) await tx`select vault.update_secret(${v.id}::uuid, ${gatewaySecret})`;
@@ -870,6 +936,7 @@ async function main() {
     console.log(`B8c: warehouse@rtm.local (LOGISTICS_MANAGER, every Central/Regional warehouse) and finance@rtm.local (FINANCE_OFFICER), password, PIN ${SEED.fieldPin}; at the Omole Regional Warehouse one bank transfer order Finance cleared (ready to confirm) and one awaiting Finance, for "${SEED.omoleOwnedShopName}" (owner omole-owner@rtm.local gets the code by email)`);
     console.log(`B8b/B8d: stockist@rtm.local (STOCKIST, password, PIN ${SEED.fieldPin}) runs the Ojodu Stockist Depot under an SLA (₦100 a unit, 0.5% shrinkage); four bank transfer orders there: one awaiting Finance, one awaiting the LM's release, two released (one for "${SEED.ownedShopName}", whose owner gets the code by email; one for an outlet with no owner account)`);
     console.log(`B8d: tenant-admin@rtm.local (TENANT_ADMIN, password, PIN ${SEED.fieldPin}) reads Stockists and COB; yesterday's Ojodu COB shows one bottle of shrinkage for warehouse@rtm.local to sign off`);
+    console.log(`B9: reseller@rtm.local (PREMISE_RETAILER, password, PIN ${SEED.fieldPin}) under dsa@rtm.local, paired with "${SEED.ownedShopName}": a shop pickup Finance cleared (Funke hands it over on the Pickups tab; the code goes to the reseller's email), a shop pickup and a direct dispatch awaiting Finance`);
     console.log(`shop owner shop-owner@rtm.local: RETAIL_SHOP_OWNER in TEAFAIR (PIN ${SEED.fieldPin}), owns "${SEED.ownedShopName}", lands on Restock`);
     console.log(`shop owner new-shop-owner@rtm.local (PIN ${SEED.fieldPin}): owns "${SEED.newOwnedShopName}" (Ojodu), not in Monvelo: the consent step at checkout, once; a re-seed clears the consent`);
     console.log(`catalogue (B7): asa@rtm.local, zsa@rtm.local and shop-owner@rtm.local order from TEAFAIR (PIN ${SEED.fieldPin}); regional warehouses in Ojodu and Omole; the owner's outlet is Monvelo-ready for Purerigin`);

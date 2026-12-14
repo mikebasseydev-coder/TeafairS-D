@@ -44,6 +44,8 @@ export const gatewaySchemas = {
   "trade-order-dispatch": z.object({ idempotency_key: uuid, order_id: uuid, tracking_reference: z.string().max(100).optional() }),
   "trade-delivery-code": z.object({ idempotency_key: uuid, order_id: uuid }),
   "trade-delivery-confirm": z.object({ idempotency_key: uuid, order_id: uuid, code: code6 }),
+  // B9: the shop owner puts a paid shop pickup on the counter
+  "trade-pickup-ready": z.object({ idempotency_key: uuid, order_id: uuid }),
   "support-staff-attachment": z.object({ idempotency_key: uuid, ticket_id: uuid, ...photo }),
   "monvelo-agent-register": z.discriminatedUnion("action", [
     z.object({

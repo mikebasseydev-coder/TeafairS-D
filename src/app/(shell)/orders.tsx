@@ -4,6 +4,8 @@
 import { useRouter } from "expo-router";
 import { useActiveRole } from "@/features/auth";
 import { CatalogueScreen, ORDERING_ROLES } from "@/features/catalogue";
+import { DsaOrdersScreen } from "@/features/dsa";
+import { ResellerOrdersScreen } from "@/features/reseller";
 import { ShellTabScreen } from "@/features/shell";
 import { DeskOrdersScreen } from "@/features/warehouse";
 
@@ -17,5 +19,8 @@ export default function OrdersTab() {
   if (role === "STOCKIST") return <DeskOrdersScreen desk="depot" testID="tab-orders" />;
   // B8c: the logistics manager's bank transfer orders, behind Finance's gate
   if (role === "LOGISTICS_MANAGER") return <DeskOrdersScreen desk="warehouse" testID="tab-orders" />;
+  // B9: the premise retailer's own orders; the DSA's and DSM's retailers' orders
+  if (role === "PREMISE_RETAILER") return <ResellerOrdersScreen testID="tab-orders" />;
+  if (role === "DSA" || role === "DSM") return <DsaOrdersScreen testID="tab-orders" />;
   return <ShellTabScreen tab="orders" />;
 }

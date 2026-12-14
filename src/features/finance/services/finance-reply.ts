@@ -18,6 +18,9 @@ const ToClear = z.object({
   placed_by: z.string().nullable(),
   can_clear: z.boolean(),
   hold_until: z.string().nullable(),
+  // B9: shop stock credit already applied; the transfer covers only the rest
+  credit_applied: money.optional().transform((v) => v ?? "0"),
+  to_pay: money.optional(),
 });
 export type TransferToClear = z.infer<typeof ToClear>;
 

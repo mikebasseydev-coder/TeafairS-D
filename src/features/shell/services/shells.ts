@@ -3,7 +3,7 @@
 // the tabs; Spec C and D fill each tab with its domain screen.
 import type { TenantRole } from "@/shared/tokens";
 
-export type ShellKind = "field-manager" | "field-agent" | "logistics" | "stockist" | "finance" | "shop" | "pos" | "read-only";
+export type ShellKind = "field-manager" | "field-agent" | "logistics" | "stockist" | "finance" | "shop" | "pos" | "reseller" | "read-only";
 
 export const SHELL_TABS = [
   "home",
@@ -30,6 +30,9 @@ export const SHELL_TABS = [
   // B8d: the stockist depots' consignment stock and the daily close of business
   "stockists",
   "cob",
+  // B9: the premise retailer books orders; the DSA and DSM register and pair retailers
+  "book",
+  "retailers",
 ] as const;
 export type ShellTab = (typeof SHELL_TABS)[number];
 
@@ -45,10 +48,9 @@ const SHELL_BY_ROLE: Record<TenantRole, ShellKind> = {
   ASM: "field-manager",
   TM: "field-manager",
   // B8a (user 2026-12-11): the DSM is the Direct Sales Manager (the direct and
-  // affinity channel, within territories and zones), so a manager's home; the
-  // DSA, the Direct Sales Agent who reports to a DSM, has no workspace until B9
+  // affinity channel, within territories and zones), so a manager's home
   DSM: "field-manager",
-  // a placeholder home only (the Home tab), on the manager shell's frame
+  // B9: the Direct Sales Agent's premise retailer workspace, on the manager shell's frame
   DSA: "field-manager",
   ZSA: "field-agent",
   ASA: "field-agent",
@@ -57,6 +59,8 @@ const SHELL_BY_ROLE: Record<TenantRole, ShellKind> = {
   STOCKIST: "stockist",
   // B8c (2026-12-13): clears bank transfers; tenant-wide, password sign-in
   FINANCE_OFFICER: "finance",
+  // B9 (2026-12-14): a premise-based retailer (no inventory), password and PIN
+  PREMISE_RETAILER: "reseller",
   RETAIL_SHOP_OWNER: "shop",
   POS_AGENT: "pos",
   CLIENT_SERVICE_MANAGER: "read-only",
@@ -79,8 +83,9 @@ export function tabsForRole(role: TenantRole, opts: { ownsShop?: boolean } = {})
   switch (shellForRole(role)) {
     case "field-manager":
       if (role === "TM") return ["home", "team", "approvals", "monvelo", "chat"];
-      if (role === "DSM") return ["home", "team", "orders", "chat"];
-      if (role === "DSA") return ["home"];
+      // B9: the DSM and the DSA register and pair premise retailers; Orders is their retailers' orders
+      if (role === "DSM") return ["home", "team", "retailers", "orders", "chat"];
+      if (role === "DSA") return ["home", "retailers", "orders", "profile"];
       return ["home", "team", "territories", "approvals", "chat"];
     case "field-agent":
       return role === "ZSA" || role === "ASA" ? ["today", "shops", "orders", "monvelo"] : ["today", "shops", "orders"];
@@ -97,7 +102,11 @@ export function tabsForRole(role: TenantRole, opts: { ownsShop?: boolean } = {})
       // B8d: Finance reads the depots' close-of-business reconciliation
       return ["transfers", "cob", "profile"];
     case "shop":
+      // B9: Pickups is the counter for paired premise retailers, and the shop's stock credit
       return ["restock", "shops", "pickups", "monvelo"];
+    case "reseller":
+      // B9: Today (and earnings), Book Order, Orders, Account (payout, PIN)
+      return ["today", "book", "orders", "profile"];
     case "pos":
       return opts.ownsShop ? ["codes", "lookup", "restock"] : ["codes", "lookup"];
     case "read-only":

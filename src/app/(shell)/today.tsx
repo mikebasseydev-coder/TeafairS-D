@@ -8,6 +8,7 @@ import { useActiveRole } from "@/features/auth";
 import { FIELD_TODAY_ROLES, FieldTodayScreen } from "@/features/field";
 import { MonveloHoldsTile } from "@/features/monvelo";
 import { ShellTabScreen } from "@/features/shell";
+import { ResellerTodayScreen } from "@/features/reseller";
 import { DeskTodayScreen } from "@/features/warehouse";
 
 export default function TodayTab() {
@@ -31,6 +32,10 @@ export default function TodayTab() {
         onOpenDeliveries={() => router.navigate("/deliveries")}
       />
     );
+  }
+  // B9: the premise retailer's day and earnings
+  if (role === "PREMISE_RETAILER") {
+    return <ResellerTodayScreen testID="tab-today" onBook={() => router.navigate("/book")} onOrders={() => router.navigate("/orders")} />;
   }
   return <ShellTabScreen tab="today" />;
 }

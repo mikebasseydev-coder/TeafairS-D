@@ -119,6 +119,19 @@ export const APP_RPCS = [
   "get_stockist_cob",
   "run_daily_stockist_cob_reconciliation",
   "sign_off_stockist_cob",
+  // B9: the premise retailer (no inventory), its DSA and DSM, and the shop owner's pickup counter and stock credit
+  "get_reseller_home",
+  "get_reseller_orders",
+  "get_premise_catalogue",
+  "place_premise_order",
+  "cancel_premise_order",
+  "get_dsa_workspace",
+  "register_premise_retailer",
+  "reassign_premise_retailer",
+  "pair_retailer_shop",
+  "unpair_retailer_shop",
+  "get_shop_pickups",
+  "apply_shop_stock_credit",
 ] as const;
 
 export type AppRpcName = (typeof APP_RPCS)[number];

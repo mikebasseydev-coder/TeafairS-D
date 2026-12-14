@@ -885,3 +885,102 @@ export async function clearanceState(orderId: string): Promise<{ cleared: boolea
     await db.end();
   }
 }
+
+/**
+ * B9: a premise retailer under a fresh DSA (and DSM) in a new territory of the
+ * seeded Lagos zone (switched on for the app), paired with a fresh verified
+ * shop owner's shop; a finance officer clears its transfers.
+ */
+export async function premiseDesk(label: string): Promise<{
+  retailer: { id: string; email: string };
+  owner: { id: string; email: string };
+  dsa: { id: string; email: string };
+  dsm: { id: string; email: string };
+  finance: { id: string; email: string };
+  shopId: string;
+  shopName: string;
+  premiseName: string;
+  phone: string;
+}> {
+  const retailer = await createPerson(`${label}-ret`);
+  const owner = await createPerson(`${label}-owner`);
+  const dsa = await createPerson(`${label}-dsa`);
+  const dsm = await createPerson(`${label}-dsm`);
+  const tm = await createPerson(`${label}-tm`);
+  const finance = await createPerson(`${label}-fin`);
+  const db = sql();
+  try {
+    return await db.begin(async (tx) => {
+      const tag = randomUUID().slice(0, 8);
+      const [zone] = await tx<{ id: string }[]>`
+        select id from public.zones where tenant_id = ${TEAFAIR_TENANT_ID} and state_code = 'LA' order by id limit 1`;
+      const [t] = await tx<{ id: string }[]>`
+        insert into public.territories (tenant_id, zone_id, territory_name)
+        values (${TEAFAIR_TENANT_ID}, ${zone.id}, ${"PW premise " + tag}) returning id`;
+      const [tmTu] = await tx<{ id: string }[]>`
+        insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status, territory_id)
+        values (${TEAFAIR_TENANT_ID}, ${tm.id}, 'TM', true, 'ACTIVE', ${t.id}) returning id`;
+      const [dsmTu] = await tx<{ id: string }[]>`
+        insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status, territory_id, reports_to_id)
+        values (${TEAFAIR_TENANT_ID}, ${dsm.id}, 'DSM', true, 'ACTIVE', ${t.id}, ${tmTu.id}) returning id`;
+      const [dsaTu] = await tx<{ id: string }[]>`
+        insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status, territory_id, reports_to_id)
+        values (${TEAFAIR_TENANT_ID}, ${dsa.id}, 'DSA', true, 'ACTIVE', ${t.id}, ${dsmTu.id}) returning id`;
+      const [retTu] = await tx<{ id: string }[]>`
+        insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status, territory_id, reports_to_id)
+        values (${TEAFAIR_TENANT_ID}, ${retailer.id}, 'PREMISE_RETAILER', true, 'ACTIVE', ${t.id}, ${dsaTu.id}) returning id`;
+      await tx`insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status)
+               values (${TEAFAIR_TENANT_ID}, ${owner.id}, 'RETAIL_SHOP_OWNER', true, 'ACTIVE'),
+                      (${TEAFAIR_TENANT_ID}, ${finance.id}, 'FINANCE_OFFICER', true, 'ACTIVE')`;
+      const premiseName = `PW Kiosk ${tag}`;
+      await tx`insert into public.dsa_premise_retailers (tenant_id, retailer_member_id, retailer_id, dsa_member_id, dsa_id, territory_id,
+                                                         premise_name, premise_kind, address_text, assigned_by)
+               values (${TEAFAIR_TENANT_ID}, ${retTu.id}, ${retailer.id}, ${dsaTu.id}, ${dsa.id}, ${t.id},
+                       ${premiseName}, 'MALL', '3 Playwright Mall, Ikeja', ${dsa.id})`;
+      const phone = "+23481" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
+      const shopName = `PW Pickup Shop ${tag}`;
+      const [shop] = await tx<{ id: string }[]>`
+        insert into public.retail_shops (shop_name, contact_phone, density_category, location, address_text, owner_id)
+        values (${shopName}, ${phone}, 'MARKET_SQUARE', extensions.st_setsrid(extensions.st_makepoint(3.35, 6.6), 4326),
+                '9 Playwright Street, Ikeja', ${owner.id})
+        returning id`;
+      await tx`insert into public.tenant_shop_coverage (tenant_id, retail_shop_id, territory_id, assigned_by)
+               values (${TEAFAIR_TENANT_ID}, ${shop.id}, ${t.id}, ${tm.id})`;
+      await tx`insert into public.retailer_shop_pairings (tenant_id, retailer_member_id, retailer_id, retail_shop_id, territory_id, paired_by)
+               values (${TEAFAIR_TENANT_ID}, ${retTu.id}, ${retailer.id}, ${shop.id}, ${t.id}, ${dsa.id})`;
+      // the retailer's own number, read only by the depot's stockist just in time (never in these screens)
+      await tx`update public.profiles set phone_number = ${phone.replace("+23481", "+23480")} where id = ${retailer.id}`;
+      return { retailer, owner, dsa, dsm, finance, shopId: shop.id, shopName, premiseName, phone };
+    });
+  } finally {
+    await db.end();
+  }
+}
+
+/** B9: the retailer's newest premise order, and its stock credit lines and attribution. */
+export async function premiseState(retailerId: string): Promise<{ orderId: string | null; credits: string[]; attribution: string | null }> {
+  const db = sql();
+  try {
+    const [o] = await db<{ id: string }[]>`
+      select id from public.orders where premise_retailer_id = ${retailerId} order by created_at desc limit 1`;
+    if (!o) return { orderId: null, credits: [], attribution: null };
+    const credits = await db<{ line: string }[]>`
+      select kind || ':' || amount as line from public.shop_stock_credits where order_id = ${o.id} order by kind`;
+    const [a] = await db<{ status: string }[]>`select status from public.premise_sales_attributions where order_id = ${o.id}`;
+    return { orderId: o.id, credits: credits.map((c) => c.line), attribution: a?.status ?? null };
+  } finally {
+    await db.end();
+  }
+}
+
+/** B9: Finance's clearance of a premise order, as approve_trade_order_payment would (a fixture). */
+export async function clearPremiseOrder(orderId: string, financeId: string): Promise<void> {
+  const db = sql();
+  try {
+    await db`insert into public.trade_payment_clearances (order_id, tenant_id, transfer_reference, amount, cleared_by)
+             select o.id, o.tenant_id, ${"PW-B9-" + randomUUID().slice(0, 8).toUpperCase()}, o.total_amount, ${financeId}
+               from public.orders o where o.id = ${orderId}`;
+  } finally {
+    await db.end();
+  }
+}

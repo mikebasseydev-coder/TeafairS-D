@@ -3,7 +3,7 @@
 // with neither the code nor the address (only a masked hint). A replay carries
 // no code (the database never stored it), so it sends nothing.
 import { maskEmail } from "../messaging/mask-email.ts";
-import type { TradeCodeSender } from "./code-email.ts";
+import type { CodePurpose, TradeCodeSender } from "./code-email.ts";
 
 export type IssuedCode = {
   order_id: string;
@@ -14,6 +14,8 @@ export type IssuedCode = {
   /** First call only; never stored, never returned to the caller. */
   code?: string;
   destination_email?: string;
+  /** B9: PICKUP when the code is read out at a counter. */
+  code_purpose?: CodePurpose;
 };
 
 export type CodeOutcome = {
@@ -28,7 +30,7 @@ export async function sendIssuedCode(r: IssuedCode, send: TradeCodeSender): Prom
   const out: CodeOutcome = { order_id: r.order_id, reference: r.reference, delivery_code_sent: false };
   if (r.replayed || !r.code || !r.destination_email) return out;
   try {
-    await send(r.destination_email, r.code, r.code_id);
+    await send(r.destination_email, r.code, r.code_id, r.code_purpose === "PICKUP" ? "PICKUP" : "DELIVERY");
   } catch {
     // no error object is logged: it could echo the address or the code
     return { ...out, destination: maskEmail(r.destination_email) };

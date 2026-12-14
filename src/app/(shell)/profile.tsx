@@ -10,7 +10,8 @@ import { ShellTabScreen, StaffAccountScreen } from "@/features/shell";
 export default function ProfileTab() {
   const role = useActiveRole();
   const router = useRouter();
-  if (role === "STOCKIST") return <PayoutScreen onChangePin={() => router.push("/pin-change")} withSignOut testID="tab-profile" />;
+  // B9: the DSA and the premise retailer keep their payout details here too
+  if (role === "STOCKIST" || role === "DSA" || role === "PREMISE_RETAILER") return <PayoutScreen onChangePin={() => router.push("/pin-change")} withSignOut testID="tab-profile" />;
   if (role === "LOGISTICS_MANAGER")
     return <StaffAccountScreen onChangePin={() => router.push("/pin-change")} note="Every central and regional warehouse of this brand" testID="tab-profile" />;
   if (role === "FINANCE_OFFICER")

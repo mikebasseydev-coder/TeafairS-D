@@ -6,26 +6,38 @@
 // error. RTM code: it imports nothing from the Monvelo or web domains.
 import type { EmailSender } from "../messaging/resend.ts";
 
-const SUBJECT = "Your Teafair delivery code";
-const LINE =
-  "Your Teafair order is on its way. When it arrives, check the goods, then read this code to the person delivering it.";
-const FOOTER = "Never share this code before the goods are in your shop, or with anyone who is not with you in person.";
+/** DELIVERY: goods come to the recipient; PICKUP (B9): the recipient collects them at a counter. */
+export type CodePurpose = "DELIVERY" | "PICKUP";
+
+const COPY: Record<CodePurpose, { subject: string; line: string; footer: string }> = {
+  DELIVERY: {
+    subject: "Your Teafair delivery code",
+    line: "Your Teafair order is on its way. When it arrives, check the goods, then read this code to the person delivering it.",
+    footer: "Never share this code before the goods are in your shop, or with anyone who is not with you in person.",
+  },
+  PICKUP: {
+    subject: "Your Teafair pickup code",
+    line: "Your Teafair order is ready for collection. When you collect it, check the goods, then read this code to the person handing it over.",
+    footer: "Never share this code before the goods are in your hands, or with anyone who is not with you in person.",
+  },
+};
 
 /** The message for one code; exported for tests. */
-export function tradeCodeEmail(to: string, code: string, idempotencyKey: string) {
+export function tradeCodeEmail(to: string, code: string, idempotencyKey: string, purpose: CodePurpose = "DELIVERY") {
   if (!/^\d{6}$/.test(code)) throw new Error("a delivery code is six digits");
+  const { subject, line, footer } = COPY[purpose] ?? COPY.DELIVERY;
   return {
     to,
-    subject: SUBJECT,
-    text: `${LINE}\n\nYour code: ${code}\n\n${FOOTER}\n`,
-    html: `<p>${LINE}</p><p style="font-size:24px;letter-spacing:4px"><strong>${code}</strong></p><p>${FOOTER}</p>`,
+    subject,
+    text: `${line}\n\nYour code: ${code}\n\n${footer}\n`,
+    html: `<p>${line}</p><p style="font-size:24px;letter-spacing:4px"><strong>${code}</strong></p><p>${footer}</p>`,
     // a retried send of the same code never emails twice
     idempotencyKey,
   };
 }
 
-export type TradeCodeSender = (to: string, code: string, codeId: string) => Promise<void>;
+export type TradeCodeSender = (to: string, code: string, codeId: string, purpose?: CodePurpose) => Promise<void>;
 
 export function tradeCodeSender(send: EmailSender): TradeCodeSender {
-  return (to, code, codeId) => send(tradeCodeEmail(to, code, `trade-code:${codeId}`));
+  return (to, code, codeId, purpose) => send(tradeCodeEmail(to, code, `trade-code:${codeId}`, purpose ?? "DELIVERY"));
 }

@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { AppError } from "@/shared/network/errors";
 
 /** upsert_agent_payout_profile's roles. */
-export const PAYOUT_ROLES = ["ASA", "DSA", "ZSA", "DSM", "TM", "ZSM", "STOCKIST"] as const;
+export const PAYOUT_ROLES = ["ASA", "DSA", "ZSA", "DSM", "TM", "ZSM", "STOCKIST", "PREMISE_RETAILER"] as const;
 
 export function hasPayout(role: string | null | undefined): boolean {
   return !!role && (PAYOUT_ROLES as readonly string[]).includes(role);

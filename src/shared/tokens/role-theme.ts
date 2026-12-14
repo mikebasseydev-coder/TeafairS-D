@@ -18,6 +18,8 @@ export const TENANT_ROLES = [
   "STOCKIST",
   // B8c: clears bank transfers before a Central/Regional warehouse ships
   "FINANCE_OFFICER",
+  // B9: a premise-based retailer with no inventory, under a DSA
+  "PREMISE_RETAILER",
 ] as const;
 export type TenantRole = (typeof TENANT_ROLES)[number];
 

@@ -44,6 +44,11 @@ function ToClearCard({ t, p }: { t: TransferToClear; p: TransfersViewProps }) {
             </Text>
           </View>
           <Text variant="body">{t.shop_name}</Text>
+          {Number(t.credit_applied) > 0 && t.to_pay ? (
+            <TileCaption testID={`transfer-to-pay-${t.reference}`}>
+              Stock credit {naira(t.credit_applied)} applied · clear {naira(t.to_pay)} by transfer
+            </TileCaption>
+          ) : null}
           <TileCaption>
             {[t.warehouse, t.territory].filter(Boolean).join(" · ")}
             {t.placed_by ? ` · placed by ${t.placed_by}` : ""} · {lagosTime(t.placed_at)}

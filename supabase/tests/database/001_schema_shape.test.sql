@@ -98,20 +98,21 @@ select tables_are('public', array[
   'trade_payment_clearances',
   -- B8d: consignment SLAs, the logistics release, handling fees, realtime nudges, the daily close of business
   'stockist_slas', 'trade_stock_releases', 'stockist_handling_fees', 'trade_live_signals',
-  'daily_stock_reconciliations', 'daily_stock_reconciliation_lines'
-], 'public holds exactly the 114 tables');
+  'daily_stock_reconciliations', 'daily_stock_reconciliation_lines',
+  'dsa_premise_retailers', 'retailer_shop_pairings', 'premise_sales_attributions', 'shop_stock_credits'
+], 'public holds exactly the 118 tables');
 
 -- every table has RLS enabled, even before Phase 2 adds policies:
 -- no table is ever readable by accident between phases
 select is(
   (select count(*)::int from pg_tables
     where schemaname = 'public' and rowsecurity),
-  114, 'RLS is enabled on all 114 tables');
+  118, 'RLS is enabled on all 118 tables');
 
 -- enums (§6.2)
 select enum_has_labels('public', 'platform_role_enum', array['PLATFORM_SUPER_ADMIN','MONVELO_OPERATOR','MONVELO_FINANCE']);
 select enum_has_labels('public', 'tenant_role_enum',
-  array['ZSM','TM','ASM','DSM','DSA','POS_AGENT','RETAIL_SHOP_OWNER','ZSA','ASA','CLIENT_SERVICE_MANAGER','TENANT_ADMIN','LOGISTICS_MANAGER','STOCKIST', 'FINANCE_OFFICER']);
+  array['ZSM','TM','ASM','DSM','DSA','POS_AGENT','RETAIL_SHOP_OWNER','ZSA','ASA','CLIENT_SERVICE_MANAGER','TENANT_ADMIN','LOGISTICS_MANAGER','STOCKIST', 'FINANCE_OFFICER', 'PREMISE_RETAILER']);
 select enum_has_labels('public', 'tenant_status_enum', array['ACTIVE','SUSPENDED','INACTIVE']);
 select enum_has_labels('public', 'tenant_user_status_enum', array['ACTIVE','INVITED','DISABLED']);
 select enum_has_labels('public', 'kyc_status_enum', array['UNVERIFIED','PENDING','VERIFIED','REJECTED']);

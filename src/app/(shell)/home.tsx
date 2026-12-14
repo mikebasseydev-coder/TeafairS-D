@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useActiveRole } from "@/features/auth";
 import { DashboardHomeScreen, OPERATIONAL_DASHBOARD_ROLES } from "@/features/dashboard";
+import { DsaHomeScreen } from "@/features/dsa";
 import { FIELD_FULFILMENT_ROLES } from "@/features/fulfilment";
 import { ShellTabScreen } from "@/features/shell";
 import { Button } from "@/shared/ui";
@@ -13,6 +14,10 @@ import { Button } from "@/shared/ui";
 export default function HomeTab() {
   const role = useActiveRole();
   const router = useRouter();
+  // B9: the DSA's premise retailer overview
+  if (role === "DSA") {
+    return <DsaHomeScreen testID="tab-home" onRetailers={() => router.navigate("/retailers")} onOrders={() => router.navigate("/orders")} />;
+  }
   const deliveries = !!role && (FIELD_FULFILMENT_ROLES as readonly string[]).includes(role);
   const home =
     role && (OPERATIONAL_DASHBOARD_ROLES as readonly string[]).includes(role) ? <DashboardHomeScreen testID="tab-home" /> : <ShellTabScreen tab="home" />;

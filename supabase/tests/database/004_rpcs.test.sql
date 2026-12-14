@@ -82,6 +82,7 @@ grant execute on function pg_temp.act_as(uuid, uuid) to authenticated;
 -- get_stockist_today, get_stockist_orders, get_stockist_stock, get_my_payout_profile (B8b: the workspace and payout reads)
 -- get_warehouse_today, get_warehouse_orders, get_warehouse_stock, get_trade_payments_to_clear (B8c: the warehouse and Finance reads)
 -- get_stockist_inventory, get_stockist_cob (B8d: the consignment depots and the close of business)
+-- get_reseller_home, get_reseller_orders, get_premise_catalogue, get_dsa_workspace, get_shop_pickups (B9)
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
@@ -121,6 +122,11 @@ select is(
       and p.oid <> 'public.get_trade_payments_to_clear()'::regprocedure
       and p.oid <> 'public.get_stockist_inventory()'::regprocedure
       and p.oid <> 'public.get_stockist_cob(date)'::regprocedure
+      and p.oid <> 'public.get_reseller_home()'::regprocedure
+      and p.oid <> 'public.get_reseller_orders()'::regprocedure
+      and p.oid <> 'public.get_premise_catalogue()'::regprocedure
+      and p.oid <> 'public.get_dsa_workspace()'::regprocedure
+      and p.oid <> 'public.get_shop_pickups()'::regprocedure
       and (p.proargnames[1] is distinct from 'p_idempotency_key'
            or p.proargtypes[0] <> 'uuid'::regtype)),
   0, 'every app-callable RPC takes p_idempotency_key uuid first');

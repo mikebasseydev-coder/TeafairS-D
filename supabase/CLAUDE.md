@@ -38,6 +38,7 @@ the authority; this file is the working summary.
 | B8b. STOCKIST workspace, the delivery contact just in time, payout profiles | done (local) |
 | B8c. Central warehouse (LM) workspace, FINANCE_OFFICER and the bank transfer gate | done (local) |
 | B8d. Consignment depots: SLAs, the Finance + logistics release gate, handling fees, live depot stock, daily COB | done (local) |
+| B9. Premise-based retailers, DSA pairing, shop pickups and stock credit | done (local) |
 | 4. Client offline queue | Spec B slice B5 built locally (2026-12-04): the queue in `src/shared/network/queue/`, team chat; tenant-scoped chat reads (migration `20261207120000`, pgTAP 091); B5b: Deliveries and funding reads (migration `20261208120000`, pgTAP 092) and tenant-scoped realtime; B6: the manager account and the Action Inbox (migration `20261209120000`, pgTAP 093); B7: the trade catalogue and field checkout (migration `20261210120000`, pgTAP 094); its 2026-12-08 amendment, owner orders and Monvelo on demand (migration `20261211120000`, pgTAP 095) |
 
 Linked to remote project `vwmjyfjdwrohfizljxrq`. Per the 2026-10-15 push
@@ -924,6 +925,81 @@ or transfer on delivery).
 - **Deploy:** push the migration. Before it, list the open depot orders on
   delivery terms (they keep their terms) and the territories whose depot has
   no SLA (nothing there can be released until the CSM agrees one).
+
+### Premise-based retailers, shop pickups and stock credit (B9, user 2026-12-14)
+
+Migrations `20261218120000_premise_retailer_role_enum` and
+`20261218120100_premise_retailers_b9`, pgTAP 101 (001, 004, 042 and 049
+updated), the function `trade-pickup-ready`, the API spec
+`tests/api/premise.spec.ts`, local only. Rulings (user, 2026-12-14): POS
+owners stay `POS_AGENT` (no new role); the emailed code stays for
+`RETAIL_SHOP_OWNER` and `POS_AGENT` only, so `PREMISE_RETAILER` signs in
+with a password and PIN; territories only (no districts); the shop owner's
+stock replacement credit is 100% of the wholesale value supplied, plus a
+handling fee per unit (default ₦100), both locked until the 6-digit code is
+verified; `SHOP_PICKUP` is paid first by `BANK_TRANSFER` cleared by Finance
+(or the TENANT_ADMIN), so B10's Paystack slots in.
+
+- **The role.** `PREMISE_RETAILER` on `tenant_role_enum`: a territory and a
+  `reports_to_id` (its DSA), no zone or area
+  (`tenant_users_premise_retailer_anchor`); zero inventory; not staff
+  (`my_staff_tenant_ids()` excludes it), so it reads only through its own
+  RPCs.
+- **Tables** (SELECT-only RLS: staff, or the row's own retailer or owner):
+  `dsa_premise_retailers` (one ACTIVE premise per retailer: name, kind,
+  address, its DSA), `retailer_shop_pairings` (a shop in the retailer's
+  territory whose owner is an ACTIVE shop owner; an end needs a reason of 10
+  to 300 characters), `premise_sales_attributions` (one per order: units,
+  goods value, the retailer's, DSA's and DSM's commission; PENDING, EARNED or
+  VOID), `shop_stock_credits` (STOCK_REPLACEMENT and HANDLING positive,
+  REDEMPTION negative; one per order and kind).
+- **Orders.** `orders` gains `premise_retailer_id`, `fulfilment_mode`
+  (`SHOP_PICKUP`, `STOCKIST_PICKUP`, `DIRECT_DISPATCH`) and
+  `pickup_shop_id`; a premise order is FIELD_SALES, BANK_TRANSFER, with no
+  `retail_shop_id`; a shop pickup has no warehouse
+  (`trade_fulfilments.warehouse_id` is now nullable). `agent_id` and
+  `teafair_agent_id` are the DSA.
+- **RPCs.** `register_premise_retailer` (DSA for itself; DSM naming a DSA of
+  its team; an INVITED membership plus the premise), `reassign_premise_retailer`
+  (DSM), `pair_retailer_shop`, `unpair_retailer_shop`, `place_premise_order`
+  (bank transfer only; a verified email; SHOP_PICKUP needs an ACTIVE pairing
+  and reserves no Teafair stock; STOCKIST_PICKUP the territory's depot;
+  DIRECT_DISPATCH the depot, else the REGIONAL/CENTRAL warehouse; a PENDING
+  attribution at the tenant's rates), `cancel_premise_order` (before
+  clearance), `ready_shop_pickup` (gateway proof; the pickup shop's owner; the
+  payment gate trigger refuses it before Finance), `apply_shop_stock_credit`
+  (the owner's own uncleared bank transfer order; `least(balance, total)`
+  under an advisory lock; full cover counts as cleared and holds the stock 7
+  days). Reads: `get_reseller_home`, `get_reseller_orders`,
+  `get_premise_catalogue`, `get_dsa_workspace`, `get_shop_pickups`. No phone
+  in any of them; `get_active_delivery_contact` returns the retailer's number
+  for a premise order (audited, never the number).
+- **No premature credit.** The trigger `trade_fulfilments_premise_earnings`
+  turns the attribution EARNED and, for a shop pickup, writes the
+  STOCK_REPLACEMENT and HANDLING credits only when the fulfilment turns
+  DELIVERED (the code verified by `confirm_trade_delivery`);
+  `orders_premise_void` voids a PENDING attribution on cancel or refund.
+- **Settings** (migration only, like the web commission): `tenant_settings.shop_pickup_handling_fee_per_unit`
+  (100), `premise_retailer_commission_bps`, `dsa_commission_bps`,
+  `dsm_commission_bps` (0 until the user sets rates).
+- **B8 changes.** Finance's clearance is the total less credit applied
+  (`get_trade_payments_to_clear` shows `credit_applied` and `to_pay`); the
+  stock sweep and the COB use `trade_payment_cleared` (credit counts);
+  the depot's rows carry `customer_kind` and `fulfilment_mode`; dispatch and
+  resend reply `code_purpose` (PICKUP for the two pickup modes), and the
+  trade gateways word the email for a pickup. Payout profiles admit
+  PREMISE_RETAILER.
+- **Gateway.** `trade-pickup-ready` (user gateway, caller's JWT,
+  `GATEWAY_SECRET`, `RESEND_API_KEY`): emails the collector's code to the
+  retailer, replies `delivery_code_sent` and a masked destination.
+- **Seed:** `reseller@rtm.local` (Amaka Obi, password, PIN 2580) under
+  `dsa@rtm.local` in Ojodu-Berger, premise "Amaka's Corner Kiosk", paired
+  with Funke Akande Provisions; a shop pickup Finance cleared, a shop pickup
+  and a direct dispatch awaiting Finance.
+- **Deploy:** push both migrations (the enum first, alone), then deploy
+  `trade-pickup-ready` and redeploy `trade-order-dispatch` and
+  `trade-delivery-code` (the pickup wording). Set the commission rates in a
+  migration once agreed.
 
 ### Onboarding: invitations and the membership PIN (2026-11-25)
 

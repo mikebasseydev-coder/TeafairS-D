@@ -25,7 +25,7 @@ describe("role defaults (ruling 2026-11-27)", () => {
     expect(effectiveTheme(null, "ZSA")).toBe("daylight");
   });
   it("names exactly the two enums of Spec B §1", () => {
-    expect(TENANT_ROLES).toHaveLength(14);
+    expect(TENANT_ROLES).toHaveLength(15);
     expect([...PLATFORM_ROLES]).toEqual(["PLATFORM_SUPER_ADMIN", "MONVELO_OPERATOR", "MONVELO_FINANCE"]);
   });
 });

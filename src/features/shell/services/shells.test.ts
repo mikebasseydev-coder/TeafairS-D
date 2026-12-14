@@ -14,6 +14,7 @@ describe("the role shells (Spec B §10)", () => {
     ["LOGISTICS_MANAGER", "logistics"],
     ["STOCKIST", "stockist"],
     ["FINANCE_OFFICER", "finance"],
+    ["PREMISE_RETAILER", "reseller"],
     ["RETAIL_SHOP_OWNER", "shop"],
     ["POS_AGENT", "pos"],
     ["CLIENT_SERVICE_MANAGER", "read-only"],
@@ -39,7 +40,7 @@ describe("the role shells (Spec B §10)", () => {
   it("Monvelo: the TM, ZSA, ASA, shop owner, CSM and TENANT_ADMIN have it (B4b); the ASM, DSA and the others do not", () => {
     const has = (role: (typeof TENANT_ROLES)[number]) => tabsForRole(role).includes("monvelo");
     expect(["TM", "ZSA", "ASA", "RETAIL_SHOP_OWNER", "TENANT_ADMIN", "CLIENT_SERVICE_MANAGER"].every((r) => has(r as never))).toBe(true);
-    expect(["ASM", "ZSM", "DSM", "DSA", "POS_AGENT", "LOGISTICS_MANAGER", "STOCKIST"].some((r) => has(r as never))).toBe(
+    expect(["ASM", "ZSM", "DSM", "DSA", "POS_AGENT", "LOGISTICS_MANAGER", "STOCKIST", "PREMISE_RETAILER"].some((r) => has(r as never))).toBe(
       false,
     );
   });
@@ -58,12 +59,16 @@ describe("the role shells (Spec B §10)", () => {
   });
 });
 
-describe("B8a: the DSM (Direct Sales Manager) gets the manager's home; the DSA (Direct Sales Agent) waits for B9", () => {
-  it("DSM: home, team, orders and chat", () => {
-    expect(tabsForRole("DSM")).toEqual(["home", "team", "orders", "chat"]);
+describe("B9: the DSM and the DSA run premise retailers; the retailer books", () => {
+  it("DSM: home, team, retailers, orders and chat", () => {
+    expect(tabsForRole("DSM")).toEqual(["home", "team", "retailers", "orders", "chat"]);
   });
-  it("DSA: a placeholder home only", () => {
-    expect(tabsForRole("DSA")).toEqual(["home"]);
+  it("DSA: home, retailers, orders and account", () => {
+    expect(tabsForRole("DSA")).toEqual(["home", "retailers", "orders", "profile"]);
+  });
+  it("PREMISE_RETAILER: today, book, orders and account", () => {
+    expect(tabsForRole("PREMISE_RETAILER")).toEqual(["today", "book", "orders", "profile"]);
+    expect(TAB_COPY.book.label).toBe("Book");
   });
 });
 

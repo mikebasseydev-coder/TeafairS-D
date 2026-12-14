@@ -23,3 +23,10 @@ Deno.test("each email is keyed on its code, so a retry never sends twice", async
   await send("owner@example.com", "123456", "c1");
   assertEquals([sent.length, sent[0].to, sent[0].idempotencyKey], [1, "owner@example.com", "trade-code:c1"]);
 });
+
+Deno.test("a pickup code (B9) is worded for a counter, not a delivery", () => {
+  const e = tradeCodeEmail("retailer@example.com", "042917", "k", "PICKUP");
+  assertEquals(e.subject, "Your Teafair pickup code");
+  assertEquals([e.text.includes("ready for collection"), e.text.includes("042917"), e.subject.includes("042917")],
+    [true, true, false]);
+});

@@ -395,7 +395,10 @@ insert into order_callers values
   ('apply_paystack_refund', 'a refund before dispatch releases'),
   ('stock_reservation_sweep', 'an expired PENDING order is cancelled and released'),
   ('monvelo_cancel_trade_order', 'a trade order is cancelled with its financing (A6 §18.1; Tasks 7 and 8)'),
-  ('monvelo_sweep_money', 'a FUNDED financing not delivered in 23 hours is REFUND_DUE: its order is cancelled and released (A6 §4.4)');
+  ('monvelo_sweep_money', 'a FUNDED financing not delivered in 23 hours is REFUND_DUE: its order is cancelled and released (A6 §4.4)'),
+  ('place_premise_order', 'B9: a premise order reserves at its depot or warehouse (never for a shop pickup)'),
+  ('cancel_premise_order', 'B9: the retailer cancels an uncleared order: released'),
+  ('apply_shop_stock_credit', 'B9: credit that pays a restock in full holds its stock like a Finance clearance');
 
 -- every write statement an operational body makes that is not one of its permitted forms
 create function pg_temp.op_violations(s text) returns setof text language sql immutable as $$
