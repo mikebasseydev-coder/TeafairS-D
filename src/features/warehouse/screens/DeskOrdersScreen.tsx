@@ -11,6 +11,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Linking } from "react-native";
 import { useClaims } from "@/features/auth";
 import { useLiveRead } from "@/shared/network/live-read";
+import { useRealtimeNudge } from "@/shared/network/use-realtime";
 import { useNow } from "@/shared/ui";
 import { queuedByOrder, useTradeEntries, useTradeLanded } from "../hooks/use-trade-landed";
 import { currentNotes, type Desk, reasonRefusal, deskRefusal, telHref, type TradeOrder, type TradeStage } from "../services/desk-reply";
@@ -41,6 +42,8 @@ export function DeskOrdersScreen({ desk, testID }: { desk: Desk; testID?: string
   const queued = useMemo(() => queuedByOrder(mine), [mine]);
   // a write landed: read again, so the order moves to its next stage
   useTradeLanded(mine, live.refresh);
+  // B8d: a release or a clearance arrives without a pull
+  useRealtimeNudge({ table: "trade_live_signals", tenantId: activeTenantId ?? null }, live.refresh);
   // B8c: back on the tab, read again (Finance may have cleared a transfer meanwhile)
   const refresh = live.refresh;
   useFocusEffect(

@@ -45,7 +45,7 @@ describe("the role shells (Spec B §10)", () => {
   });
 
   it("the read-only roles see the summary and the Monvelo portfolio (B4b)", () => {
-    expect(tabsForRole("TENANT_ADMIN")).toEqual(["summary", "monvelo", "transfers"]);
+    expect(tabsForRole("TENANT_ADMIN")).toEqual(["summary", "monvelo", "transfers", "stockists"]);
     expect(tabsForRole("CLIENT_SERVICE_MANAGER")).toEqual(["summary", "monvelo"]);
   });
 
@@ -100,7 +100,7 @@ describe("B8c: the Central/Regional warehouse and Finance's gate", () => {
   });
 
   it("the finance officer clears transfers; a TENANT_ADMIN can too, the CSM cannot", () => {
-    expect(tabsForRole("FINANCE_OFFICER")).toEqual(["transfers", "profile"]);
+    expect(tabsForRole("FINANCE_OFFICER")).toEqual(["transfers", "cob", "profile"]);
     expect(tabsForRole("TENANT_ADMIN")).toContain("transfers");
     expect(tabsForRole("CLIENT_SERVICE_MANAGER")).not.toContain("transfers");
     expect(TAB_COPY.transfers.label).toBe("Transfers");

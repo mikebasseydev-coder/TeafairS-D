@@ -115,6 +115,8 @@ export const SEED = {
     finance: { email: "finance@rtm.local", phone: "2348000000920", name: "Zainab Garba" },
     /** B8c: the owner of the first Omole outlet (no stockist there): bank transfer orders, codes by email. */
     omoleOwner: { email: "omole-owner@rtm.local", phone: "2348000000921", name: "Bisi Ogunleye" },
+    /** B8d (2026-12-14): the tenant's read-only admin: Stockists (live depot stock) and close of business. */
+    tenantAdmin: { email: "tenant-admin@rtm.local", phone: "2348000000922", name: "Ngozi Okafor" },
   },
   /** The Ojodu area the ASA works (A6 §3: zone - territory - area). */
   ojoduAreaId: sid("area:ojodu-central"),
@@ -334,6 +336,7 @@ async function main() {
       warehouse: await ensureUser(supabase.auth.admin, SEED.users.warehouse),
       finance: await ensureUser(supabase.auth.admin, SEED.users.finance),
       omoleOwner: await ensureUser(supabase.auth.admin, SEED.users.omoleOwner),
+      tenantAdmin: await ensureUser(supabase.auth.admin, SEED.users.tenantAdmin),
     };
     for (const [k, u] of Object.entries(SEED.users)) console.log(`user ${k}: ${u.email} (phone ${last4(u.phone)})`);
 
@@ -695,37 +698,13 @@ async function main() {
         await tx`update public.territories set tm_id = ${ids.redmiTm} where id = ${m.territory}`;
       }
 
-      // B8b: two cash trade orders waiting at the Ojodu Stockist Depot, placed by the ASA:
-      // one for Funke's shop (a verified owner email: the code can be sent) and one for an
-      // outlet with no owner account (dispatch is refused: no code can be sent). A re-seed
-      // first cancels the previous run's demo orders still waiting, releasing their stock.
-      const stale = await tx<{ id: string }[]>`
-        select o.id from public.orders o
-         where o.tenant_id = ${T} and o.fulfilment_warehouse_id = ${SEED.ojoduDepotId} and o.placed_by = ${ids.asa}
-           and o.status = 'PENDING' and o.settlement_method = 'CASH_ON_DELIVERY'
-           and not exists (select 1 from public.trade_fulfilments f where f.order_id = o.id)`;
-      for (const o of stale) {
-        await tx`update public.orders set status = 'CANCELLED' where id = ${o.id}`;
-        await tx`select public.stock_release_order(${T}, ${o.id}, 'CANCELLED')`;
-      }
-      for (const shop of [SEED.ownedShopId, sid("shop:5")]) {
-        const [o] = await tx<{ id: string }[]>`
-          insert into public.orders (tenant_id, channel, retail_shop_id, agent_id, teafair_agent_id, total_amount, status,
-                                     territory_id, fulfilment_warehouse_id, settlement_method, placed_by)
-          values (${T}, 'FIELD_SALES', ${shop}, ${ids.asa}, ${ids.asa}, 24000, 'PENDING', ${SEED.ojoduTerritoryId},
-                  ${SEED.ojoduDepotId}, 'CASH_ON_DELIVERY', ${ids.asa})
-          returning id`;
-        await tx`insert into public.order_items (tenant_id, order_id, sku_code, qty, unit_price)
-                 values (${T}, ${o.id}, 'PURERIGIN-COCONUT-OIL-200ML', 6, 4000)`;
-        await tx`select public.stock_reserve_order(o, ((now() at time zone 'Africa/Lagos')::date + 1)::timestamp at time zone 'Africa/Lagos')
-                   from public.orders o where o.id = ${o.id}`;
-      }
-
       // B8c: the logistics manager (every Central/Regional warehouse, reporting to
       // the ZSM) and the finance officer, each tenant-wide with PIN 2580
       for (const m of [
         { id: sid("tu:warehouse"), profile: ids.warehouse, role: "LOGISTICS_MANAGER", reportsTo: managerTu },
         { id: sid("tu:finance"), profile: ids.finance, role: "FINANCE_OFFICER", reportsTo: null },
+        // B8d: the tenant's read-only admin (Stockists, Transfers, close of business)
+        { id: sid("tu:tenant-admin"), profile: ids.tenantAdmin, role: "TENANT_ADMIN", reportsTo: null },
       ]) {
         await tx`
           insert into public.tenant_users (id, tenant_id, profile_id, role, reports_to_id, is_primary, status, pin_hash)
@@ -777,6 +756,88 @@ async function main() {
         }
       }
 
+      // B8d (2026-12-14): the Ojodu depot is a consignment centre under an SLA citing the
+      // Lagos DISTRIBUTION decision (on the remote the CSM agrees it with set_stockist_sla):
+      // ₦100 a unit handled on each verified delivery, 0.5% shrinkage tolerance
+      await tx`
+        insert into public.stockist_slas (tenant_id, warehouse_id, stockist_id, starts_on, custody_terms,
+                                          shrinkage_tolerance_bps, handling_fee_kind, handling_fee_per_unit,
+                                          decision_id, recorded_by)
+        select ${T}, ${SEED.ojoduDepotId}, ${ids.stockist}, (now() at time zone 'Africa/Lagos')::date - 7,
+               'Seed: the stockist holds Teafair''s consignment stock at the Ojodu depot, counted weekly, and releases only dual-approved orders.',
+               50, 'PER_UNIT', 100, ${sid("decision:lagos")}, ${ids.manager}
+         where not exists (select 1 from public.stockist_slas s
+                            where s.warehouse_id = ${SEED.ojoduDepotId} and s.status = 'ACTIVE')`;
+
+      // B8d: customers pay Teafair directly, so the depot's orders are bank transfers, one in
+      // each state of the two gates, placed by the ASA: awaiting Finance; cleared, awaiting the
+      // LM's release; cleared and released (Funke's shop: the code can be sent); and the same
+      // for an outlet with no owner account (dispatch is refused: no code can be sent). A
+      // re-seed first cancels the previous run's demo orders not yet confirmed (B8b's cash
+      // orders included), releasing their stock.
+      const stale = await tx<{ id: string }[]>`
+        select o.id from public.orders o
+         where o.tenant_id = ${T} and o.fulfilment_warehouse_id = ${SEED.ojoduDepotId} and o.placed_by = ${ids.asa}
+           and o.status = 'PENDING'
+           and not exists (select 1 from public.trade_fulfilments f where f.order_id = o.id)`;
+      for (const o of stale) {
+        await tx`update public.orders set status = 'CANCELLED' where id = ${o.id}`;
+        await tx`select public.stock_release_order(${T}, ${o.id}, 'CANCELLED')`;
+      }
+      for (const d of [
+        { shop: SEED.ownedShopId, cleared: false, released: false },
+        { shop: SEED.ownedShopId, cleared: true, released: false },
+        { shop: SEED.ownedShopId, cleared: true, released: true },
+        { shop: sid("shop:5"), cleared: true, released: true },
+      ]) {
+        const [o] = await tx<{ id: string }[]>`
+          insert into public.orders (tenant_id, channel, retail_shop_id, agent_id, teafair_agent_id, total_amount, status,
+                                     territory_id, fulfilment_warehouse_id, settlement_method, placed_by)
+          values (${T}, 'FIELD_SALES', ${d.shop}, ${ids.asa}, ${ids.asa}, 24000, 'PENDING', ${SEED.ojoduTerritoryId},
+                  ${SEED.ojoduDepotId}, 'BANK_TRANSFER', ${ids.asa})
+          returning id`;
+        await tx`insert into public.order_items (tenant_id, order_id, sku_code, qty, unit_price)
+                 values (${T}, ${o.id}, 'PURERIGIN-COCONUT-OIL-200ML', 6, 4000)`;
+        await tx`select public.stock_reserve_order(o, ((now() at time zone 'Africa/Lagos')::date + 2)::timestamp at time zone 'Africa/Lagos')
+                   from public.orders o where o.id = ${o.id}`;
+        if (d.cleared) {
+          // as approve_trade_order_payment and approve_trade_stock_release would (the seed writes as postgres)
+          await tx`insert into public.trade_payment_clearances (order_id, tenant_id, transfer_reference, amount, cleared_by)
+                   values (${o.id}, ${T}, ${"SEED-GTB-" + o.id.replace(/-/g, "").slice(0, 8).toUpperCase()}, 24000, ${ids.finance})`;
+          await tx`select public.stock_hold_order(${T}, ${o.id}, now() + interval '7 days')`;
+        }
+        if (d.released) {
+          await tx`insert into public.trade_stock_releases (order_id, tenant_id, warehouse_id, logistics_approved_by)
+                   values (${o.id}, ${T}, ${SEED.ojoduDepotId}, ${ids.warehouse})`;
+        }
+      }
+
+      // B8d: yesterday the depot lost one bottle (a STOCK adjustment, once per database), so
+      // yesterday's close of business shows shrinkage over the 0.5% tolerance for the LM to
+      // sign off with a note; today's is provisional
+      await tx`
+        insert into public.contact_report_decisions (id, tenant_id, report_id, seq, subject, decision_text)
+        values (${sid("decision:stock")}, ${T}, ${sid("contact-report:lagos")}, 3, 'STOCK',
+                'Seed: stock adjustments at the Ojodu depot are recorded against this decision.')
+        on conflict (id) do nothing`;
+      const shrink = await tx<{ id: string }[]>`
+        insert into public.stock_movements (id, tenant_id, kind, warehouse_id, sku_code, batch_number, quantity, reason,
+                                            decision_id, recorded_by, created_at)
+        values (${sid("movement:ojodu-shrinkage")}, ${T}, 'ADJUSTMENT', ${SEED.ojoduDepotId}, 'PURERIGIN-COCONUT-OIL-200ML',
+                'SEED-PURERIGIN-COCONUT-OIL-200ML-S1', -1, 'Seed: one bottle found broken at the count',
+                ${sid("decision:stock")}, ${ids.warehouse},
+                (((now() at time zone 'Africa/Lagos')::date - 1) + time '12:00') at time zone 'Africa/Lagos')
+        on conflict (id) do nothing
+        returning id`;
+      if (shrink.length > 0) {
+        await tx`update public.inventory_batches set quantity = quantity - 1
+                  where id = ${sid(`batch:${SEED.ojoduDepotId}:PURERIGIN-COCONUT-OIL-200ML`)}`;
+      }
+      for (const back of [1, 0]) {
+        await tx`select public.stockist_cob_compute(${T}, ${SEED.ojoduDepotId},
+                   (now() at time zone 'Africa/Lagos')::date - ${back}::int, ${ids.warehouse})`;
+      }
+
       // mark_order_dispatched checks the gateway proof against Vault; a db reset wipes Vault
       const [v] = await tx<{ id: string }[]>`select id from vault.secrets where name = 'gateway_secret'`;
       if (v) await tx`select vault.update_secret(${v.id}::uuid, ${gatewaySecret})`;
@@ -807,7 +868,8 @@ async function main() {
     console.log("device persona redmi-tm@rtm.local: TM in TEAFAIR (primary, PIN 2580) and SUREACH (PIN 1590)");
     console.log(`B8a: staff sign in with the seed password; dsm@rtm.local (Direct Sales Manager, the dashboard) and dsa@rtm.local (Direct Sales Agent, a placeholder home), PIN ${SEED.fieldPin}`);
     console.log(`B8c: warehouse@rtm.local (LOGISTICS_MANAGER, every Central/Regional warehouse) and finance@rtm.local (FINANCE_OFFICER), password, PIN ${SEED.fieldPin}; at the Omole Regional Warehouse one bank transfer order Finance cleared (ready to confirm) and one awaiting Finance, for "${SEED.omoleOwnedShopName}" (owner omole-owner@rtm.local gets the code by email)`);
-    console.log(`B8b: stockist@rtm.local (STOCKIST, password, PIN ${SEED.fieldPin}) runs the Ojodu Stockist Depot; two cash trade orders wait there (one for "${SEED.ownedShopName}", whose owner gets the code by email; one for an outlet with no owner account)`);
+    console.log(`B8b/B8d: stockist@rtm.local (STOCKIST, password, PIN ${SEED.fieldPin}) runs the Ojodu Stockist Depot under an SLA (₦100 a unit, 0.5% shrinkage); four bank transfer orders there: one awaiting Finance, one awaiting the LM's release, two released (one for "${SEED.ownedShopName}", whose owner gets the code by email; one for an outlet with no owner account)`);
+    console.log(`B8d: tenant-admin@rtm.local (TENANT_ADMIN, password, PIN ${SEED.fieldPin}) reads Stockists and COB; yesterday's Ojodu COB shows one bottle of shrinkage for warehouse@rtm.local to sign off`);
     console.log(`shop owner shop-owner@rtm.local: RETAIL_SHOP_OWNER in TEAFAIR (PIN ${SEED.fieldPin}), owns "${SEED.ownedShopName}", lands on Restock`);
     console.log(`shop owner new-shop-owner@rtm.local (PIN ${SEED.fieldPin}): owns "${SEED.newOwnedShopName}" (Ojodu), not in Monvelo: the consent step at checkout, once; a re-seed clears the consent`);
     console.log(`catalogue (B7): asa@rtm.local, zsa@rtm.local and shop-owner@rtm.local order from TEAFAIR (PIN ${SEED.fieldPin}); regional warehouses in Ojodu and Omole; the owner's outlet is Monvelo-ready for Purerigin`);

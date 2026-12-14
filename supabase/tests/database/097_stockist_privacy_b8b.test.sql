@@ -69,18 +69,24 @@ insert into public.inventory_batches (id, tenant_id, warehouse_id, sku_code, bat
    'PURERIGIN-COCONUT-OIL-200ML', 'B8B-1', 30, now() + interval '200 days'),
   ('b8b60000-0000-4000-8000-000000000002', '7eaf0000-0000-4000-8000-000000000001', 'b8b30000-0000-4000-8000-000000000001',
    'PURERIGIN-COCONUT-OIL-100ML', 'B8B-2', 12, now() + interval '200 days');
--- O1, O3, O5: cash at D1 for shop A; O2: transfer at D1 for shop B; O4: Monvelo at D1
+-- O1, O3, O5: at D1 for shop A; O2: at D1 for shop B; O4: Monvelo at D1. B8d (2026-12-14): customers pay
+-- Teafair directly, so O1, O2, O3 and O5 are bank transfers Finance cleared and the LM released (both gates)
 insert into public.orders (id, tenant_id, channel, retail_shop_id, agent_id, teafair_agent_id, total_amount, status,
                            territory_id, fulfilment_warehouse_id, settlement_method, placed_by, created_at)
 select pg_temp.o(n), '7eaf0000-0000-4000-8000-000000000001', 'FIELD_SALES',
        case when n = 2 then 'b8b50000-0000-4000-8000-000000000002'::uuid else 'b8b50000-0000-4000-8000-000000000001'::uuid end,
        pg_temp.u(2), pg_temp.u(2), 12000, 'PENDING', 'b8b20000-0000-4000-8000-000000000001',
        'b8b30000-0000-4000-8000-000000000001',
-       case n when 2 then 'TRANSFER_ON_DELIVERY' when 4 then 'MONVELO' else 'CASH_ON_DELIVERY' end,
+       case n when 4 then 'MONVELO' else 'BANK_TRANSFER' end,
        case when n = 1 then pg_temp.u(5) else pg_temp.u(2) end, now() - make_interval(mins => 60 - n)
   from generate_series(1, 5) n;
 insert into public.order_items (tenant_id, order_id, sku_code, qty, unit_price)
 select '7eaf0000-0000-4000-8000-000000000001', pg_temp.o(n), 'PURERIGIN-COCONUT-OIL-200ML', 3, 4000 from generate_series(1, 5) n;
+insert into public.trade_payment_clearances (order_id, tenant_id, transfer_reference, amount, cleared_by)
+select pg_temp.o(n), '7eaf0000-0000-4000-8000-000000000001', 'B8B-GTB-' || n, 12000, pg_temp.u(8) from generate_series(1, 5) n where n <> 4;
+insert into public.trade_stock_releases (order_id, tenant_id, warehouse_id, logistics_approved_by)
+select pg_temp.o(n), '7eaf0000-0000-4000-8000-000000000001', 'b8b30000-0000-4000-8000-000000000001', pg_temp.u(7)
+  from generate_series(1, 5) n where n <> 4;
 set local session_replication_role = origin;
 do $$ begin perform vault.create_secret('test-gw-secret', 'gateway_secret'); end $$;
 select public.stock_reserve_order(o, now() + interval '12 hours')
@@ -179,11 +185,12 @@ select is(public.confirm_trade_delivery(pg_temp.k(3), pg_temp.o(1), (select v ->
   'true', 'the owner''s code delivers O1');
 select throws_ok(format('select public.get_active_delivery_contact(%L)', pg_temp.o(1)), '42501',
   'the shop''s contact is available only while its delivery is live', 'delivered: the contact is closed');
--- refused: closed
-select is(public.refuse_trade_order(pg_temp.k(4), pg_temp.o(3), 'Out of the 200ml today') ->> 'status', 'REFUSED',
-  'the STOCKIST refuses O3');
+-- not refused (B8d): closed
+-- B8d: a paid order is never refused at a desk, so O3 stays unconfirmed: no contact either
+select throws_ok(format('select public.refuse_trade_order(%L, %L, %L)', pg_temp.k(4), pg_temp.o(3), 'Out of the 200ml today'),
+  'P0001', null, 'the STOCKIST cannot refuse the paid O3');
 select throws_ok(format('select public.get_active_delivery_contact(%L)', pg_temp.o(3)), '42501', null,
-  'refused: the contact is closed');
+  'unconfirmed: the contact is closed');
 select pg_temp.reset();
 update public.orders set status = 'CANCELLED' where id = pg_temp.o(5);
 insert into public.trade_fulfilments (order_id, tenant_id, warehouse_id, status, confirmed_at, confirmed_by)

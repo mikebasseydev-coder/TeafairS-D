@@ -36,7 +36,7 @@ export function CataloguePreviewScreen({ monvelo }: { monvelo: (a: MonveloPanelA
   const [cart, setCart] = useState<Cart>(START);
   const [units, setUnits] = useState<Record<string, PackUnit>>({ [PR_200.sku_code]: "CARTON" });
   const [brand, setBrand] = useState(ALL_BRANDS);
-  const [settlement, setSettlement] = useState<Settlement>("CASH_ON_DELIVERY");
+  const [settlement, setSettlement] = useState<Settlement>("BANK_TRANSFER");
   const [mv, setMv] = useState<MonveloChoice>({ state: "unknown" });
   const [savedAt] = useState(() => Date.now() - 42 * 60_000);
   const insets = useSafeAreaInsets();

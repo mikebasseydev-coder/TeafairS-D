@@ -2,8 +2,8 @@
 // with its shop, warehouse, total and who placed it; the officer types the
 // bank's transfer reference from the statement and clears it, online only.
 // An order the officer placed or sold is shown without the button: someone
-// else in Finance clears it. Cleared today is listed under, with the
-// reference. At 360 dp each card stacks; the list ends above the keyboard.
+// else in Finance clears it. Cleared today (the Lagos day, B8d: always
+// shown, empty or not) is listed under, with the reference. At 360 dp each card stacks; the list ends above the keyboard.
 import { View } from "react-native";
 import type { AppError } from "@/shared/network/errors";
 import { lagosTime, naira } from "@/shared/format";
@@ -110,7 +110,7 @@ export function TransfersView(p: TransfersViewProps) {
       <KeyboardAwareScroll contentContainerStyle={{ padding: 16, gap: 16 }} paddingBottom={24} revealBelow={96} testID={p.testID ?? "finance-transfers"}>
         <View style={{ gap: 4 }}>
           <Text variant="title">Transfers to clear</Text>
-          <TileCaption>Bank transfer orders ship from the warehouse only once Finance clears the money.</TileCaption>
+          <TileCaption>Bank transfer orders ship from a warehouse or depot only once Finance clears the money.</TileCaption>
         </View>
         {p.offline ? (
           <Banner tone="warning" title="Unavailable offline" message="Clearing a transfer needs a connection." testID="finance-offline" />
@@ -129,14 +129,14 @@ export function TransfersView(p: TransfersViewProps) {
                 v.to_clear.map((t) => <ToClearCard key={t.order_id} t={t} p={p} />)
               )}
             </View>
-            {v.cleared_today.length > 0 ? (
-              <View style={{ gap: 8 }} testID="finance-cleared-today">
-                <SectionHead title="Cleared today" count={v.cleared_today.length} />
-                {v.cleared_today.map((c) => (
-                  <ClearedRow key={c.order_id} c={c} />
-                ))}
-              </View>
-            ) : null}
+            <View style={{ gap: 8 }} testID="finance-cleared-today">
+              <SectionHead title="Cleared today" count={v.cleared_today.length} note="Since midnight, Lagos time" />
+              {v.cleared_today.length === 0 ? (
+                <TileCaption testID="finance-cleared-none">Nothing cleared yet today.</TileCaption>
+              ) : (
+                v.cleared_today.map((c) => <ClearedRow key={c.order_id} c={c} />)
+              )}
+            </View>
           </>
         ) : null}
       </KeyboardAwareScroll>

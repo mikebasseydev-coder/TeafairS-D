@@ -37,6 +37,7 @@ the authority; this file is the working summary.
 | Monvelo (A6) §23: field scope and dashboard, TM oversight, partner codes and kinds, 200 m radius, pairing, 15:00 cutoff for next-day supply, owner codes by email | done (local) |
 | B8b. STOCKIST workspace, the delivery contact just in time, payout profiles | done (local) |
 | B8c. Central warehouse (LM) workspace, FINANCE_OFFICER and the bank transfer gate | done (local) |
+| B8d. Consignment depots: SLAs, the Finance + logistics release gate, handling fees, live depot stock, daily COB | done (local) |
 | 4. Client offline queue | Spec B slice B5 built locally (2026-12-04): the queue in `src/shared/network/queue/`, team chat; tenant-scoped chat reads (migration `20261207120000`, pgTAP 091); B5b: Deliveries and funding reads (migration `20261208120000`, pgTAP 092) and tenant-scoped realtime; B6: the manager account and the Action Inbox (migration `20261209120000`, pgTAP 093); B7: the trade catalogue and field checkout (migration `20261210120000`, pgTAP 094); its 2026-12-08 amendment, owner orders and Monvelo on demand (migration `20261211120000`, pgTAP 095) |
 
 Linked to remote project `vwmjyfjdwrohfizljxrq`. Per the 2026-10-15 push
@@ -836,6 +837,93 @@ warehouse are shown read-only.
 - **Deploy:** push both migrations (the enum first, alone). Before the push,
   list territories whose cash and transfer orders would now be refused (no
   ACTIVE STOCKIST depot); their reps sell by bank transfer or Monvelo after.
+
+### Consignment depots, the dual release gate and close of business (B8d, user 2026-12-14)
+
+Migration `20261217120000_consignment_cob_b8d`, pgTAP 100 (001, 004, 094,
+097, 098 and 099 updated), the API spec `tests/api/consignment.spec.ts`,
+local only. The user's ruling: stockists are SLA-governed consignment
+fulfilment centres; **customers pay Teafair directly** (a bank transfer
+cleared by Finance, or Monvelo); a depot releases only dual-approved orders.
+**This supersedes B8c's on-delivery routing** (the depot no longer takes cash
+or transfer on delivery).
+
+- **Paid first, everywhere.** The trigger `orders_trade_paid_first` refuses a
+  new FIELD_SALES order on CASH_ON_DELIVERY or TRANSFER_ON_DELIVERY (P0001
+  "customers pay Teafair directly: …"); older orders keep their terms.
+  `trade_fulfilment_warehouse` sends a bank transfer to the territory's
+  (else the zone's) depot while an ACTIVE STOCKIST runs it
+  (`trade_depot_for_territory`, internal), else the REGIONAL/CENTRAL
+  warehouse; MONVELO as before. `get_trade_catalogue` offers
+  `["BANK_TRANSFER","MONVELO"]` (`fulfilment` DEPOT or WAREHOUSE), else
+  `["MONVELO"]`.
+- **SLAs.** `stockist_slas` (staff read): custody terms (10..2000), shrinkage
+  tolerance in basis points, a handling fee PER_UNIT (naira) or PERCENT (bps),
+  one ACTIVE per depot. `set_stockist_sla(key, decision, warehouse, terms,
+  bps, kind, value)`: the CSM, citing DISTRIBUTION; ends the active one.
+- **The two gates.** Finance: `trade_payment_cleared` (B8c). Logistics:
+  `trade_stock_releases` (`logistics_approved_by`, `logistics_approved_at`;
+  staff read), written only by `approve_trade_stock_release(key, order)`:
+  the LOGISTICS_MANAGER, never the order's placer or seller (42501), only a
+  PENDING depot FIELD_SALES order already cleared ("awaiting Finance: …"),
+  with an ACTIVE stockist and an ACTIVE SLA; tells the STOCKIST
+  (`TRADE_STOCK_RELEASED`); audited. The trigger
+  `trade_fulfilments_payment_gate` refuses CONFIRMED, IN_TRANSIT or DELIVERED
+  at a STOCKIST depot without both ("awaiting logistics: …"), so
+  `confirm_trade_order`, `trade-order-dispatch` and `trade-delivery-confirm`
+  all fail closed. At a depot only its STOCKIST fulfils (`trade_can_fulfil`);
+  Finance never releases and the LM never clears.
+- **Handling fees.** `stockist_handling_fees` (one per order, ACCRUED, staff
+  read) is written by the trigger `trade_fulfilments_accrue_fee` when a
+  fulfilment turns DELIVERED (the owner's code verified), at the ACTIVE SLA:
+  units × fee, or goods value × bps / 10000. No payout path yet.
+- **Reads.** `get_stockist_orders` gains `awaiting_finance` (stage
+  AWAITING_FINANCE or AWAITING_RELEASE, `trade_depot_stage`) and each row
+  `payment_cleared` and `stock_released`; `get_stockist_today` gains
+  `awaiting_finance` and `fees_today`. `get_stockist_inventory()` (LM,
+  TENANT_ADMIN; `can_release` for the LM only): every STOCKIST depot with its
+  stockist (a name), its SLA, per SKU on hand, held, available, out for
+  delivery, wholesale unit value, stock value and last movement, and
+  `to_release` (50, oldest first). No phone.
+- **Realtime.** `trade_live_signals` (tenant id and a source word only; read
+  by ACTIVE members other than shop owners and POS agents,
+  `my_trade_desk_tenant_ids()`) is in the publication; triggers on orders,
+  clearances, releases, fulfilments and stock movements write it, and the
+  desks, Finance and the consignment screens re-read on a nudge (orders are
+  not published: they carry customer columns). Cron
+  `prune-trade-live-signals` (00:40 UTC) keeps a day.
+- **Close of business.** `daily_stock_reconciliations` and
+  `daily_stock_reconciliation_lines` (read by ACTIVE LM, FINANCE_OFFICER and
+  TENANT_ADMIN, `my_cob_tenant_ids()`). Per depot and Lagos business day:
+  opening + inbound − closing = net outbound (closing is today's batches less
+  the movements after the cut, so stock loaded without movements still
+  reconciles), split into dispatched, delivered, in transit, held, transfers
+  out and shrinkage (negative adjustments); money: the value dispatched
+  against Finance's clearances (or a settled non-Monvelo payment) for those
+  orders, the clearances of the day, the released units and the fees.
+  Variances: NO_ACTIVE_SLA, UNAPPROVED_RELEASE (a dispatch without both
+  gates), SHRINKAGE_OVER_TOLERANCE (**per SKU**: shrinkage above opening ×
+  bps), CREDIT_SHORTFALL, CREDIT_SURPLUS; MATCHED only with none.
+  `run_daily_stockist_cob_reconciliation(key, date)` (LM; the last 60 days,
+  today provisional, recomputed until signed off), `sign_off_stockist_cob(key,
+  reconciliation, note)` (LM; never provisional; a variance needs a note of
+  10+ characters, at most 1000), `get_stockist_cob(date default yesterday)`
+  (LM, Finance, TENANT_ADMIN; `can_run` for the LM; the last 14 days). Cron
+  `stockist-cob-reconciliation` (23:20 UTC, 00:20 Lagos) reconciles
+  yesterday for every tenant.
+- **PostgREST loads pg-safeupdate**, which psql (and so pgTAP) does not: an
+  UPDATE or DELETE with no WHERE passes pgTAP and fails in the app (21000).
+  The COB compute's temp-table updates carry `where true`; the API spec runs
+  the reconciliation through PostgREST to keep it honest.
+- **Seed:** the Ojodu depot has an SLA (₦100 a unit, 0.5%); four bank
+  transfer orders there (awaiting Finance; awaiting the release; two
+  released, one for a shop with no owner account); a one-bottle STOCK
+  adjustment yesterday, so yesterday's COB shows SHRINKAGE_OVER_TOLERANCE for
+  `warehouse@rtm.local` to sign off; `tenant-admin@rtm.local` (TENANT_ADMIN,
+  password, PIN 2580).
+- **Deploy:** push the migration. Before it, list the open depot orders on
+  delivery terms (they keep their terms) and the territories whose depot has
+  no SLA (nothing there can be released until the CSM agrees one).
 
 ### Onboarding: invitations and the membership PIN (2026-11-25)
 

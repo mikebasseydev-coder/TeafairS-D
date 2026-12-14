@@ -1,6 +1,6 @@
 // Slice B7 (2026-12-06) against the local stack: the trade catalogue and the
 // field checkout. An ASA builds an order of whole packs and cartons at 360 dp,
-// picks the shop and Transfer on delivery, places it offline, and it lands
+// picks the shop and Bank transfer first (B8d: customers pay Teafair directly), places it offline, and it lands
 // once on reconnect; Monvelo shows the shop's own reason; no shop phone
 // reaches the app. A shop owner orders for their own shop from Restock at
 // 360 dp, the shop already chosen, and the order names the territory's TM
@@ -32,7 +32,7 @@ async function asaOnOrders(page: Page, label: string) {
   return { asa, ...t };
 }
 
-test("an ASA orders 2 cartons and a pack at 360 dp, offline, and it lands once with Transfer on delivery", async ({ page, context }) => {
+test("an ASA orders 2 cartons and a pack at 360 dp, offline, and it lands once as a bank transfer", async ({ page, context }) => {
   await page.setViewportSize(SMALL_PHONE);
   const replies: string[] = [];
   page.on("response", async (r) => {
@@ -89,7 +89,7 @@ test("an ASA orders 2 cartons and a pack at 360 dp, offline, and it lands once w
   // a shop with no owner account cannot be onboarded (2026-12-08); every other shop can
   await expect(cart.getByTestId("settle-MONVELO")).toContainText("the shop has no owner account", { timeout: 20_000 });
   await expect(cart.getByTestId("settle-MONVELO")).toBeDisabled();
-  await cart.getByTestId("settle-TRANSFER_ON_DELIVERY").click();
+  await cart.getByTestId("settle-BANK_TRANSFER").click();
   await expectNothingCut(cart);
 
   // offline: it queues, nothing reaches the database
@@ -106,13 +106,13 @@ test("an ASA orders 2 cartons and a pack at 360 dp, offline, and it lands once w
   // the confirmation follows the order's own entry (Redmi, 2026-12-10)
   await expect(page.getByTestId("cart-queued-status")).toHaveText("Sent", { timeout: 20_000 });
   await expect(page.getByTestId("cart-queued")).toContainText(`Order for ${shopName} is placed`);
-  expect(await shopOrders(shopId)).toEqual([{ settlement_method: "TRANSFER_ON_DELIVERY", total_amount: "111000.00", channel: "FIELD_SALES" }]);
+  expect(await shopOrders(shopId)).toEqual([{ settlement_method: "BANK_TRANSFER", total_amount: "111000.00", channel: "FIELD_SALES" }]);
   expect(new Set(placed.map((b) => b.p_idempotency_key)).size).toBe(1);
   expect(placed[0]).toMatchObject({
     p_shop_id: shopId,
     p_lines: [{ sku_code: PR100, qty: 6 }, { sku_code: PR200, qty: 24 }],
     p_territory_id: null,
-    p_settlement: "TRANSFER_ON_DELIVERY",
+    p_settlement: "BANK_TRANSFER",
   });
 
   // the cart starts afresh for the next order
@@ -162,7 +162,7 @@ test("a shop owner orders for their own shop from Restock at 360 dp, offline fro
   await expect(step.getByTestId("monvelo-onboarding-agree")).toBeVisible();
   await expect(cart.getByTestId("cart-submit")).toBeDisabled();
   await expectNothingCut(cart);
-  await cart.getByTestId("settle-CASH_ON_DELIVERY").click();
+  await cart.getByTestId("settle-BANK_TRANSFER").click();
 
   // Airplane Mode: the saved shelf, the cart kept, and the order queued on the phone
   await cart.getByTestId("cart-back").click();
@@ -189,10 +189,10 @@ test("a shop owner orders for their own shop from Restock at 360 dp, offline fro
   await expect(page.getByTestId("cart-queued-status")).toHaveText("Sent", { timeout: 20_000 });
   await expect(page.getByTestId("cart-queued")).toContainText(`Order for ${t.shopName} is placed`);
   await expect(page.getByTestId("cart-queued-offline")).toHaveCount(0);
-  expect(await shopOrders(t.shopId)).toEqual([{ settlement_method: "CASH_ON_DELIVERY", total_amount: "48000.00", channel: "FIELD_SALES" }]);
+  expect(await shopOrders(t.shopId)).toEqual([{ settlement_method: "BANK_TRANSFER", total_amount: "48000.00", channel: "FIELD_SALES" }]);
   // the territory's TM is accountable; the owner placed it
   expect(await shopOrderAgents(t.shopId)).toEqual([{ teafair_agent_id: tm.id, placed_by: owner.id }]);
-  expect(placed[0]).toMatchObject({ p_shop_id: t.shopId, p_lines: [{ sku_code: PR200, qty: 12 }], p_settlement: "CASH_ON_DELIVERY" });
+  expect(placed[0]).toMatchObject({ p_shop_id: t.shopId, p_lines: [{ sku_code: PR200, qty: 12 }], p_settlement: "BANK_TRANSFER" });
 
   await page.getByTestId("cart-new-order").click();
   await expect(page.getByTestId("cart-bar")).toHaveCount(0);

@@ -27,6 +27,9 @@ export const SHELL_TABS = [
   "profile",
   // B8c: Finance clears bank transfers before a Central/Regional warehouse ships
   "transfers",
+  // B8d: the stockist depots' consignment stock and the daily close of business
+  "stockists",
+  "cob",
 ] as const;
 export type ShellTab = (typeof SHELL_TABS)[number];
 
@@ -84,21 +87,24 @@ export function tabsForRole(role: TenantRole, opts: { ownsShop?: boolean } = {})
     case "logistics":
       // B8c: the Central/Regional warehouses' trade orders (Today, Orders,
       // Stock), the web orders' dispatch and delivery on one Deliveries tab,
-      // and the Account (PIN, sign-out)
+      // and the Account (PIN, sign-out). B8d: Stock also holds the stockist
+      // depots and the close of business (a section strip), within five tabs
       return ["today", "orders", "stock", "deliveries", "profile"];
     case "stockist":
       // B8b: Today, Orders, Stock, Account (the profile tab: payout and verification)
       return ["today", "orders", "stock", "profile"];
     case "finance":
-      return ["transfers", "profile"];
+      // B8d: Finance reads the depots' close-of-business reconciliation
+      return ["transfers", "cob", "profile"];
     case "shop":
       return ["restock", "shops", "pickups", "monvelo"];
     case "pos":
       return opts.ownsShop ? ["codes", "lookup", "restock"] : ["codes", "lookup"];
     case "read-only":
       // B4b (2026-12-03): the Monvelo portfolio beside the summary
-      // B8c: a TENANT_ADMIN clears bank transfers too (the CSM does not)
-      return role === "TENANT_ADMIN" ? ["summary", "monvelo", "transfers"] : ["summary", "monvelo"];
+      // B8c: a TENANT_ADMIN clears bank transfers too (the CSM does not);
+      // B8d: and reads the stockist depots and their close of business
+      return role === "TENANT_ADMIN" ? ["summary", "monvelo", "transfers", "stockists"] : ["summary", "monvelo"];
   }
 }
 

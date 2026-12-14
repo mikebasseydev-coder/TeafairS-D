@@ -107,14 +107,15 @@ select is(public.auth_sign_in_method(pg_temp.u(5)), 'PASSWORD', 'a finance offic
 select is(public.auth_sign_in_method(pg_temp.u(3)), 'PASSWORD', 'the logistics manager signs in with a password');
 
 -- ── routing ─────────────────────────────────────────────────────────────
+-- B8d: on-delivery settlements route like a bank transfer, then the orders trigger refuses them
 select is(public.trade_fulfilment_warehouse(pg_temp.t(), 'b8c20000-0000-4000-8000-000000000001', 'CASH_ON_DELIVERY'),
-  null::uuid, 'no depot in Ikeja C: cash on delivery has nowhere to go');
+  'b8c30000-0000-4000-8000-000000000001'::uuid, 'no depot in Ikeja C: cash routes like a bank transfer (B8d), to be refused');
 select is(public.trade_fulfilment_warehouse(pg_temp.t(), 'b8c20000-0000-4000-8000-000000000001', 'BANK_TRANSFER'),
   'b8c30000-0000-4000-8000-000000000001'::uuid, 'a bank transfer goes to the territory''s REGIONAL warehouse');
 select is(public.trade_fulfilment_warehouse(pg_temp.t(), 'b8c20000-0000-4000-8000-000000000002', 'CASH_ON_DELIVERY'),
   'b8c30000-0000-4000-8000-000000000002'::uuid, 'Epe C''s depot takes cash on delivery');
 select is(public.trade_fulfilment_warehouse(pg_temp.t(), 'b8c20000-0000-4000-8000-000000000002', 'BANK_TRANSFER'),
-  'b8c30000-0000-4000-8000-000000000003'::uuid, 'a bank transfer in Epe C still goes to its REGIONAL warehouse');
+  'b8c30000-0000-4000-8000-000000000002'::uuid, 'B8d: a bank transfer in Epe C goes to its stockist depot');
 select is(public.trade_central_warehouse(pg_temp.t(), 'b8c20000-0000-4000-8000-000000000003'),
   (select w.id from public.warehouses w where w.tenant_id = pg_temp.t() and w.kind = 'CENTRAL' order by w.created_at, w.id limit 1),
   'no REGIONAL warehouse in Ado C: the tenant''s CENTRAL one');
@@ -122,8 +123,8 @@ select is(public.trade_central_warehouse(pg_temp.t(), 'b8c20000-0000-4000-8000-0
 select pg_temp.act(pg_temp.u(2), pg_temp.t());
 select throws_ok($$ select public.place_trade_order('b8c90000-0000-4000-8000-000000000001', 'b8c50000-0000-4000-8000-000000000001',
                      '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":3}]'::jsonb, null, 'CASH_ON_DELIVERY') $$,
-  'P0001', 'no stockist delivers here on delivery terms: the shop pays by bank transfer first, or by Monvelo',
-  'a TM cannot place a cash order where no stockist delivers');
+  'P0001', 'customers pay Teafair directly: by bank transfer, cleared by Finance, or by Monvelo',
+  'a TM cannot place a cash order (B8d: customers pay Teafair directly)');
 insert into got select 'placed', public.place_trade_order(pg_temp.k(2), 'b8c50000-0000-4000-8000-000000000001',
   '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":3}]'::jsonb, null, 'BANK_TRANSFER');
 select pg_temp.reset();

@@ -16,8 +16,8 @@ export { SETTLEMENTS, type Settlement };
 export const SETTLEMENT_WORDS: Record<Settlement, { label: string; sub: string }> = {
   CASH_ON_DELIVERY: { label: "Cash on delivery", sub: "The shop pays the driver in cash" },
   TRANSFER_ON_DELIVERY: { label: "Transfer on delivery", sub: "The shop pays by bank transfer at delivery" },
-  // B8c: the warehouse ships only once Finance has cleared the transfer
-  BANK_TRANSFER: { label: "Bank transfer first", sub: "The shop pays first; it ships once Finance confirms the transfer" },
+  // B8c/B8d: a warehouse or depot ships only once Finance has cleared the transfer (on delivery: older orders only)
+  BANK_TRANSFER: { label: "Bank transfer first", sub: "The shop pays Teafair first; it ships once Finance confirms the transfer" },
   MONVELO: { label: "Monvelo trade credit", sub: "A POS partner funds it; the shop repays later" },
 };
 

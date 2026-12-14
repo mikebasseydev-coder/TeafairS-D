@@ -657,11 +657,16 @@ export async function stockistDepot(label: string): Promise<{
         insert into public.orders (tenant_id, channel, retail_shop_id, agent_id, teafair_agent_id, total_amount, status,
                                    territory_id, fulfilment_warehouse_id, settlement_method, placed_by)
         values (${TEAFAIR_TENANT_ID}, 'FIELD_SALES', ${shop.id}, ${asa.id}, ${asa.id}, 24000, 'PENDING', ${t.id}, ${w.id},
-                'CASH_ON_DELIVERY', ${asa.id})
+                'BANK_TRANSFER', ${asa.id})
         returning id`;
       await tx`insert into public.order_items (tenant_id, order_id, sku_code, qty, unit_price)
                values (${TEAFAIR_TENANT_ID}, ${o.id}, 'PURERIGIN-COCONUT-OIL-200ML', 6, 4000)`;
       await tx`select public.stock_reserve_order(o, now() + interval '1 day') from public.orders o where o.id = ${o.id}`;
+      // B8d: customers pay Teafair directly; the depot ships only what Finance cleared and the LM released
+      await tx`insert into public.trade_payment_clearances (order_id, tenant_id, transfer_reference, amount, cleared_by)
+               values (${o.id}, ${TEAFAIR_TENANT_ID}, ${"PW-GTB-" + tag.toUpperCase()}, 24000, ${asa.id})`;
+      await tx`insert into public.trade_stock_releases (order_id, tenant_id, warehouse_id, logistics_approved_by)
+               values (${o.id}, ${TEAFAIR_TENANT_ID}, ${w.id}, ${asa.id})`;
       return { stockist, owner, orderId: o.id, reference: "TR-" + o.id.replace(/-/g, "").slice(0, 6).toUpperCase(), shopName, phone };
     });
   } finally {
@@ -756,6 +761,114 @@ export async function warehouseDesk(label: string): Promise<{
       await tx`select public.stock_reserve_order(o, now() + interval '2 days') from public.orders o where o.id = ${o.id}`;
       return { lm, finance, owner, warehouseId: w.id, orderId: o.id, reference: "TR-" + o.id.replace(/-/g, "").slice(0, 6).toUpperCase(), shopName, phone };
     });
+  } finally {
+    await db.end();
+  }
+}
+
+/**
+ * B8d: a stockist depot under an SLA (₦100 a unit, 0.5% shrinkage) in a new
+ * territory, its STOCKIST, a tenant-wide logistics manager (reporting to a
+ * ZSM), a finance officer and a TENANT_ADMIN, and a bank transfer order
+ * waiting for Finance, for a shop whose owner has a verified email. Earlier
+ * runs' depot orders still waiting are cancelled first, so the LM's list
+ * (oldest first, at most 50) shows this one.
+ */
+export async function consignmentDesk(label: string): Promise<{
+  lm: { id: string; email: string };
+  finance: { id: string; email: string };
+  admin: { id: string; email: string };
+  stockist: { id: string; email: string };
+  owner: { id: string; email: string };
+  warehouseId: string;
+  orderId: string;
+  reference: string;
+  phone: string;
+}> {
+  const lm = await createPerson(`${label}-lm`);
+  const finance = await createPerson(`${label}-fin`);
+  const admin = await createPerson(`${label}-admin`);
+  const zsm = await createPerson(`${label}-zsm`);
+  const stockist = await createPerson(`${label}-stk`);
+  const owner = await createPerson(`${label}-owner`);
+  const tm = await createPerson(`${label}-tm`);
+  const db = sql();
+  try {
+    return await db.begin(async (tx) => {
+      const tag = randomUUID().slice(0, 8);
+      const stale = await tx<{ id: string }[]>`
+        select o.id from public.orders o join public.warehouses w on w.id = o.fulfilment_warehouse_id
+         where o.tenant_id = ${TEAFAIR_TENANT_ID} and w.name like 'PW Consignment %' and o.status = 'PENDING'
+           and not exists (select 1 from public.trade_fulfilments f where f.order_id = o.id)`;
+      for (const s of stale) {
+        await tx`update public.orders set status = 'CANCELLED' where id = ${s.id}`;
+        await tx`select public.stock_release_order(${TEAFAIR_TENANT_ID}, ${s.id}, 'CANCELLED')`;
+      }
+      const [zsmTu] = await tx<{ id: string }[]>`
+        insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status)
+        values (${TEAFAIR_TENANT_ID}, ${zsm.id}, 'ZSM', true, 'ACTIVE') returning id`;
+      await tx`insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status, reports_to_id)
+               values (${TEAFAIR_TENANT_ID}, ${lm.id}, 'LOGISTICS_MANAGER', true, 'ACTIVE', ${zsmTu.id})`;
+      await tx`insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status)
+               values (${TEAFAIR_TENANT_ID}, ${finance.id}, 'FINANCE_OFFICER', true, 'ACTIVE'),
+                      (${TEAFAIR_TENANT_ID}, ${admin.id}, 'TENANT_ADMIN', true, 'ACTIVE')`;
+      await tx`insert into public.zones (tenant_id, zone_name, state_code) values (${TEAFAIR_TENANT_ID}, 'Playwright zone', 'AB')
+               on conflict do nothing`;
+      const [zone] = await tx<{ id: string }[]>`
+        select id from public.zones where tenant_id = ${TEAFAIR_TENANT_ID} and state_code = 'AB'`;
+      const [t] = await tx<{ id: string }[]>`
+        insert into public.territories (tenant_id, zone_id, territory_name)
+        values (${TEAFAIR_TENANT_ID}, ${zone.id}, ${"PW consignment " + tag}) returning id`;
+      await tx`insert into public.tenant_users (tenant_id, profile_id, role, is_primary, status, territory_id)
+               values (${TEAFAIR_TENANT_ID}, ${stockist.id}, 'STOCKIST', true, 'ACTIVE', ${t.id}),
+                      (${TEAFAIR_TENANT_ID}, ${tm.id}, 'TM', true, 'ACTIVE', ${t.id})`;
+      const [w] = await tx<{ id: string }[]>`
+        insert into public.warehouses (tenant_id, name, kind, territory_id, manager_id)
+        values (${TEAFAIR_TENANT_ID}, ${"PW Consignment " + tag}, 'STOCKIST', ${t.id}, ${stockist.id}) returning id`;
+      await tx`update public.territories set trade_warehouse_id = ${w.id} where id = ${t.id}`;
+      const [decision] = await tx<{ id: string }[]>`
+        select id from public.contact_report_decisions
+         where tenant_id = ${TEAFAIR_TENANT_ID} and subject = 'DISTRIBUTION' order by id limit 1`;
+      await tx`insert into public.stockist_slas (tenant_id, warehouse_id, stockist_id, starts_on, custody_terms, shrinkage_tolerance_bps,
+                                                 handling_fee_kind, handling_fee_per_unit, decision_id, recorded_by)
+               values (${TEAFAIR_TENANT_ID}, ${w.id}, ${stockist.id}, (now() at time zone 'Africa/Lagos')::date,
+                       'Playwright: consignment custody, counted weekly',
+                       50, 'PER_UNIT', 100, ${decision.id}, ${zsm.id})`;
+      await tx`insert into public.inventory_batches (tenant_id, warehouse_id, sku_code, batch_number, quantity, expires_at) values
+                 (${TEAFAIR_TENANT_ID}, ${w.id}, 'PURERIGIN-COCONUT-OIL-200ML', ${"PW-" + tag + "-1"}, 120, now() + interval '1 year')`;
+      const phone = "+23481" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
+      const [shop] = await tx<{ id: string }[]>`
+        insert into public.retail_shops (shop_name, contact_phone, density_category, location, address_text, owner_id)
+        values (${"PW Consignment Shop " + tag}, ${phone}, 'MARKET_SQUARE', extensions.st_setsrid(extensions.st_makepoint(3.35, 6.6), 4326),
+                '14 Playwright Street, Aba', ${owner.id})
+        returning id`;
+      await tx`insert into public.tenant_shop_coverage (tenant_id, retail_shop_id, territory_id, assigned_by)
+               values (${TEAFAIR_TENANT_ID}, ${shop.id}, ${t.id}, ${tm.id})`;
+      const [o] = await tx<{ id: string }[]>`
+        insert into public.orders (tenant_id, channel, retail_shop_id, agent_id, teafair_agent_id, total_amount, status,
+                                   territory_id, fulfilment_warehouse_id, settlement_method, placed_by)
+        values (${TEAFAIR_TENANT_ID}, 'FIELD_SALES', ${shop.id}, ${tm.id}, ${tm.id}, 24000, 'PENDING', ${t.id}, ${w.id},
+                'BANK_TRANSFER', ${tm.id})
+        returning id`;
+      await tx`insert into public.order_items (tenant_id, order_id, sku_code, qty, unit_price)
+               values (${TEAFAIR_TENANT_ID}, ${o.id}, 'PURERIGIN-COCONUT-OIL-200ML', 6, 4000)`;
+      await tx`select public.stock_reserve_order(o, now() + interval '2 days') from public.orders o where o.id = ${o.id}`;
+      return { lm, finance, admin, stockist, owner, warehouseId: w.id, orderId: o.id,
+               reference: "TR-" + o.id.replace(/-/g, "").slice(0, 6).toUpperCase(), phone };
+    });
+  } finally {
+    await db.end();
+  }
+}
+
+/** B8d: an order's release (and its audit row) and the SLA handling fee accrued on delivery. */
+export async function consignmentState(orderId: string): Promise<{ released: boolean; audited: boolean; fee: string | null }> {
+  const db = sql();
+  try {
+    const r = await db`select 1 from public.trade_stock_releases where order_id = ${orderId}`;
+    const a = await db`select 1 from public.audit_logs where operation = 'approve_trade_stock_release' and entity_id = ${orderId}`;
+    const [f] = await db<{ fee_amount: string }[]>`select fee_amount::text from public.stockist_handling_fees where order_id = ${orderId}`;
+    return { released: r.length === 1, audited: a.length === 1, fee: f?.fee_amount ?? null };
   } finally {
     await db.end();
   }

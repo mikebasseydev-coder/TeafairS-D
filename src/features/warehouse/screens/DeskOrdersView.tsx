@@ -146,9 +146,17 @@ function AwaitingFinanceCard({ o }: { o: TradeOrder }) {
       <View style={{ gap: 8 }}>
         <OrderHead o={o} />
         <View className="flex-row">
-          <Badge tone="warning" label="Awaiting Finance transfer approval" testID={`trade-awaiting-badge-${o.reference}`} />
+          <Badge
+            tone="warning"
+            label={o.status === "AWAITING_RELEASE" ? "Paid · awaiting logistics release" : "Awaiting Finance transfer approval"}
+            testID={`trade-awaiting-badge-${o.reference}`}
+          />
         </View>
-        <TileCaption>It unlocks for confirming once Finance clears the bank transfer. The warehouse takes no payment.</TileCaption>
+        <TileCaption>
+          {o.status === "AWAITING_RELEASE"
+            ? "Finance cleared the payment. It unlocks for confirming once the logistics manager releases the stock."
+            : "It unlocks once Finance clears the bank transfer and logistics releases the stock. The desk takes no payment."}
+        </TileCaption>
       </View>
     </Card>
   );
@@ -371,18 +379,20 @@ export function DeskOrdersView(p: DeskOrdersViewProps) {
 
         {v && has ? (
           <>
-            {!depot ? (
-              <View style={{ gap: 8 }} testID="warehouse-awaiting-finance">
-                <SectionHead title="Awaiting Finance" count={v.awaiting_finance.length} note="Bank transfers not yet cleared" />
-                {v.awaiting_finance.length === 0 ? (
-                  <TileCaption>No transfer is waiting for Finance.</TileCaption>
-                ) : (
-                  v.awaiting_finance.map((o) => <AwaitingFinanceCard key={o.order_id} o={o} />)
-                )}
-              </View>
-            ) : null}
+            <View style={{ gap: 8 }} testID={depot ? "stockist-awaiting" : "warehouse-awaiting-finance"}>
+              <SectionHead
+                title={depot ? "Awaiting approval" : "Awaiting Finance"}
+                count={v.awaiting_finance.length}
+                note={depot ? "Finance clears, then logistics releases" : "Bank transfers not yet cleared"}
+              />
+              {v.awaiting_finance.length === 0 ? (
+                <TileCaption>{depot ? "No order is waiting for approval." : "No transfer is waiting for Finance."}</TileCaption>
+              ) : (
+                v.awaiting_finance.map((o) => <AwaitingFinanceCard key={o.order_id} o={o} />)
+              )}
+            </View>
             <View style={{ gap: 8 }} testID={`${id}-to-confirm`}>
-              <SectionHead title="To confirm" count={v.to_confirm.length} note={depot ? "New cash and transfer orders" : "Paid: Finance cleared the transfer"} />
+              <SectionHead title="To confirm" count={v.to_confirm.length} note={depot ? "Paid and released to your depot" : "Paid: Finance cleared the transfer"} />
               {v.to_confirm.length === 0 ? <TileCaption>No new order is waiting.</TileCaption> : v.to_confirm.map((o) => <ConfirmCard key={o.order_id} o={o} p={p} />)}
             </View>
             <View style={{ gap: 8 }} testID={`${id}-to-dispatch`}>

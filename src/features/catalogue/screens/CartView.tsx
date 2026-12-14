@@ -1,6 +1,6 @@
 // The cart review (B7), presentational: each line with its packs and cartons
 // (a stepper each) and Remove; the shop it goes to; how the shop pays (cash or
-// transfer on delivery, or Monvelo trade credit when the shop qualifies, the
+// transfer first (B8d: customers pay Teafair directly), or Monvelo trade credit when the shop qualifies, the
 // panel composed by the route); the total; and Place order. Placing queues
 // the order (and a Monvelo request behind it), so it works with no signal.
 import { memo, useCallback, type ReactElement } from "react";

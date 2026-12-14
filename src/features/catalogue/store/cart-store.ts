@@ -43,7 +43,8 @@ type CartState = {
 const EMPTY = {
   cart: {} as Cart,
   shop: null,
-  settlement: "CASH_ON_DELIVERY" as Settlement,
+  // B8d: customers pay Teafair directly (bank transfer or Monvelo); the catalogue narrows it further
+  settlement: "BANK_TRANSFER" as Settlement,
   units: {} as Record<string, PackUnit>,
   catalogue: null,
   shops: null,
@@ -62,11 +63,11 @@ export const useCartStore = create<CartState>()(
       remove: (sku) => set((s) => ({ cart: removeLine(s.cart, sku) })),
       setUnit: (sku, unit) => set((s) => (s.units[sku] === unit ? s : { units: { ...s.units, [sku]: unit } })),
       // another shop keeps the lines, but a Monvelo choice made for one shop never carries to the next
-      setShop: (shop) => set((s) => ({ shop, settlement: s.shop?.id === shop?.id ? s.settlement : "CASH_ON_DELIVERY" })),
+      setShop: (shop) => set((s) => ({ shop, settlement: s.shop?.id === shop?.id ? s.settlement : "BANK_TRANSFER" })),
       setSettlement: (settlement) => set({ settlement }),
       saveCatalogue: (key, value, at) => set({ catalogue: { key, value, savedAt: at } }),
       saveShops: (key, value, at) => set({ shops: { key, value, savedAt: at } }),
-      clearOrder: () => set({ cart: {}, settlement: "CASH_ON_DELIVERY" }),
+      clearOrder: () => set({ cart: {}, settlement: "BANK_TRANSFER" }),
       markBound: (boundTo) => set({ boundTo }),
     }),
     {

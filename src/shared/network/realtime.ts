@@ -17,7 +17,8 @@ import { registerReset } from "../storage/reset-registry";
 import { log } from "../observability/log";
 import { supabase } from "./supabase";
 
-export const REALTIME_TABLES = ["chat_messages", "chat_channels", "support_tickets", "support_messages", "notifications"] as const;
+// B8d: trade_live_signals, a data-free nudge for the trade desks (Finance, the LM, the STOCKIST)
+export const REALTIME_TABLES = ["chat_messages", "chat_channels", "support_tickets", "support_messages", "notifications", "trade_live_signals"] as const;
 export type RealtimeTable = (typeof REALTIME_TABLES)[number];
 
 /** The columns a table may be filtered on; tenant_id always works. */
@@ -28,6 +29,7 @@ const FILTER_COLUMNS: Record<RealtimeTable, readonly string[]> = {
   support_messages: ["ticket_id", "tenant_id"],
   // B6: filtered on the recipient; the client still drops another tenant's row
   notifications: ["user_id", "tenant_id"],
+  trade_live_signals: ["tenant_id"],
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

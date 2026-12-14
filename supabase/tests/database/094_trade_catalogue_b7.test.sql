@@ -201,8 +201,8 @@ select throws_ok($$ select public.place_trade_order('b7900000-0000-4000-8000-000
                  'TF002', null, 'the same key with another settlement is a mismatch');
 select throws_ok($$ select public.place_trade_order('b7900000-0000-4000-8000-000000000002', pg_temp.shop(2),
             '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":3}]', null, 'TRANSFER_ON_DELIVERY') $$,
-          'P0001', 'no stockist delivers here on delivery terms: the shop pays by bank transfer first, or by Monvelo',
-          'transfer on delivery needs a stockist depot (B8c)');
+          'P0001', 'customers pay Teafair directly: by bank transfer, cleared by Finance, or by Monvelo',
+          'transfer on delivery is refused (B8d: customers pay Teafair directly)');
 select throws_ok($$ select public.place_trade_order(gen_random_uuid(), pg_temp.shop(2),
                       '[{"sku_code":"PURERIGIN-COCONUT-OIL-200ML","qty":3}]', null, 'CREDIT') $$,
                  'P0001', 'choose how the shop pays: cash or transfer on delivery, bank transfer first, or Monvelo', 'an unknown settlement is refused');

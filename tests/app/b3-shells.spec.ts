@@ -23,8 +23,8 @@ const SHELLS = [
   // B4d (2026-12-04): the shop owner opens on Restock; a POS agent with no shop has no Restock tab
   { role: "RETAIL_SHOP_OWNER", kind: "shop", label: "Shop owner", tabs: ["restock", "shops", "pickups", "monvelo"] },
   { role: "POS_AGENT", kind: "pos", label: "POS agent", tabs: ["codes", "lookup"] },
-  { role: "TENANT_ADMIN", kind: "read-only", label: "Brand administrator", tabs: ["summary", "monvelo", "transfers"] },
-  { role: "FINANCE_OFFICER", kind: "finance", label: "Finance officer", tabs: ["transfers", "profile"] },
+  { role: "TENANT_ADMIN", kind: "read-only", label: "Brand administrator", tabs: ["summary", "monvelo", "transfers", "stockists"] },
+  { role: "FINANCE_OFFICER", kind: "finance", label: "Finance officer", tabs: ["transfers", "cob", "profile"] },
 ] as const;
 
 for (const s of SHELLS) {

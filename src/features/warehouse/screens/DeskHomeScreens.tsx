@@ -5,6 +5,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import { useClaims } from "@/features/auth";
 import { useLiveRead } from "@/shared/network/live-read";
+import { useRealtimeNudge } from "@/shared/network/use-realtime";
 import { useTradeEntries, useTradeLanded } from "../hooks/use-trade-landed";
 import type { Desk } from "../services/desk-reply";
 import { readDeskStock, readDeskToday } from "../services/desk-service";
@@ -12,6 +13,9 @@ import { DeskStockView } from "./DeskStockView";
 import { DeskTodayView } from "./DeskTodayView";
 
 function useFocusRefresh(refresh: () => void) {
+  // B8d: a release, a clearance or a stock movement in this tenant reads the desk again
+  const { activeTenantId } = useClaims();
+  useRealtimeNudge({ table: "trade_live_signals", tenantId: activeTenantId ?? null }, refresh);
   useFocusEffect(
     useCallback(() => {
       refresh();

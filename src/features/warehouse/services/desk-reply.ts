@@ -19,7 +19,8 @@ export type Site = z.infer<typeof SiteRow>;
 
 const Line = z.object({ sku_code: z.string(), product_name: z.string().nullable(), size_label: z.string().nullable(), qty: num });
 
-export const TRADE_STAGES = ["AWAITING_FINANCE", "NEW", "CONFIRMED", "IN_TRANSIT", "DELIVERED", "REFUSED"] as const;
+// B8d: AWAITING_RELEASE, a depot order Finance cleared that waits for the logistics release
+export const TRADE_STAGES = ["AWAITING_FINANCE", "AWAITING_RELEASE", "NEW", "CONFIRMED", "IN_TRANSIT", "DELIVERED", "REFUSED"] as const;
 export type TradeStage = (typeof TRADE_STAGES)[number];
 
 export const TRADE_SETTLEMENTS = ["CASH_ON_DELIVERY", "TRANSFER_ON_DELIVERY", "BANK_TRANSFER"] as const;
@@ -49,6 +50,8 @@ const OrderRow = z.object({
   payment_cleared: z.boolean().optional().transform((v) => v ?? false),
   cleared_at: z.string().nullable().optional().transform((v) => v ?? null),
   transfer_reference: z.string().nullable().optional().transform((v) => v ?? null),
+  // B8d, the depot: the two gates
+  stock_released: z.boolean().optional().transform((v) => v ?? false),
 });
 export type TradeOrder = z.infer<typeof OrderRow>;
 
@@ -134,6 +137,8 @@ const Today = z.object({
   refused_today: num.optional(),
   dispatched_today: num.optional(),
   open_monvelo: num.optional(),
+  // B8d: the depot's SLA handling fees earned today
+  fees_today: money.optional(),
   stock: z.object({ products: num, low: num, out: num }),
 });
 export type DeskToday = {
@@ -148,6 +153,7 @@ export type DeskToday = {
   refused_today: number;
   dispatched_today: number;
   open_monvelo: number;
+  fees_today: string | null;
   stock: { products: number; low: number; out: number };
 };
 
@@ -165,6 +171,7 @@ export function parseToday(raw: unknown): DeskToday {
     refused_today: t.refused_today ?? 0,
     dispatched_today: t.dispatched_today ?? 0,
     open_monvelo: t.open_monvelo ?? 0,
+    fees_today: t.fees_today ?? null,
     stock: t.stock,
   };
 }

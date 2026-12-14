@@ -35,6 +35,8 @@ export const TAB_COPY: Record<ShellTab | AgentTab, TabCopy> = {
   stock: { label: "Stock", title: "Stock", layout: "list", coming: "What your depot or warehouse holds, and what is running low." },
   profile: { label: "Account", title: "Account", layout: "list", coming: "Your account, PIN and payout details." },
   transfers: { label: "Transfers", title: "Transfers to clear", layout: "list", coming: "Bank transfers waiting for Finance to clear them." },
+  stockists: { label: "Stockists", title: "Stockist depots", layout: "list", coming: "Each stockist depot's consignment stock and its close of business." },
+  cob: { label: "COB", title: "Close of business", layout: "list", coming: "Each depot's daily stock against cleared credits." },
   summary: { label: "Summary", title: "Summary", layout: "summary", coming: "Your work is in TeafairWeb, on a computer." },
   overview: { label: "Overview", title: "Overview", layout: "dashboard", coming: "Your exposure, pledges and reconciliation at a glance." },
   offers: { label: "Offers", title: "Offers", layout: "list", coming: "Financing offers open to you.", detail: "Select an offer to see its terms." },

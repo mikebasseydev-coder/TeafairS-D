@@ -68,18 +68,25 @@ insert into public.inventory_batches (id, tenant_id, warehouse_id, sku_code, bat
    'PURERIGIN-COCONUT-OIL-200ML', 'B8B-1', 30, now() + interval '200 days'),
   ('b8b60000-0000-4000-8000-000000000002', '7eaf0000-0000-4000-8000-000000000001', 'b8b30000-0000-4000-8000-000000000001',
    'PURERIGIN-COCONUT-OIL-100ML', 'B8B-2', 12, now() + interval '200 days');
--- O1, O3, O5: cash at D1 for shop A; O2: transfer at D1 for shop B; O4: Monvelo at D1
+-- O1, O3, O5: at D1 for shop A; O2: at D1 for shop B; O4: Monvelo at D1. B8d (2026-12-14): customers pay
+-- Teafair directly, so O1, O2, O3 and O5 are bank transfers Finance cleared and the LM released (both gates)
 insert into public.orders (id, tenant_id, channel, retail_shop_id, agent_id, teafair_agent_id, total_amount, status,
                            territory_id, fulfilment_warehouse_id, settlement_method, placed_by, created_at)
 select pg_temp.o(n), '7eaf0000-0000-4000-8000-000000000001', 'FIELD_SALES',
        case when n = 2 then 'b8b50000-0000-4000-8000-000000000002'::uuid else 'b8b50000-0000-4000-8000-000000000001'::uuid end,
        pg_temp.u(2), pg_temp.u(2), 12000, 'PENDING', 'b8b20000-0000-4000-8000-000000000001',
        'b8b30000-0000-4000-8000-000000000001',
-       case n when 2 then 'TRANSFER_ON_DELIVERY' when 4 then 'MONVELO' else 'CASH_ON_DELIVERY' end,
+       case n when 4 then 'MONVELO' else 'BANK_TRANSFER' end,
        case when n = 1 then pg_temp.u(5) else pg_temp.u(2) end, now() - make_interval(mins => 60 - n)
   from generate_series(1, 5) n;
 insert into public.order_items (tenant_id, order_id, sku_code, qty, unit_price)
 select '7eaf0000-0000-4000-8000-000000000001', pg_temp.o(n), 'PURERIGIN-COCONUT-OIL-200ML', 3, 4000 from generate_series(1, 5) n;
+insert into public.trade_payment_clearances (order_id, tenant_id, transfer_reference, amount, cleared_by)
+select pg_temp.o(n), '7eaf0000-0000-4000-8000-000000000001', 'B8B-GTB-' || n, 12000, pg_temp.u(8) from generate_series(1, 5) n where n not in (4, 5);
+insert into public.trade_stock_releases (order_id, tenant_id, warehouse_id, logistics_approved_by)
+select pg_temp.o(n), '7eaf0000-0000-4000-8000-000000000001', 'b8b30000-0000-4000-8000-000000000001', pg_temp.u(7)
+  from generate_series(1, 5) n where n not in (4, 5);
+-- O5 is left waiting for Finance, so the midnight sweep still cancels it
 set local session_replication_role = origin;
 do $$ begin perform vault.create_secret('test-gw-secret', 'gateway_secret'); end $$;
 select public.stock_reserve_order(o, now() + interval '12 hours')
@@ -123,8 +130,8 @@ select throws_ok($$ insert into public.tenant_users (tenant_id, profile_id, role
   '23514', null, 'a STOCKIST needs a territory');
 
 -- ── routing ─────────────────────────────────────────────────────────────
-select is(public.trade_fulfilment_warehouse('7eaf0000-0000-4000-8000-000000000001', 'b8b20000-0000-4000-8000-000000000001', 'CASH_ON_DELIVERY'),
-  null::uuid, 'no trade depot named: cash on delivery has nowhere to go (B8c: the warehouse collects no cash)');
+select is(public.trade_fulfilment_warehouse('7eaf0000-0000-4000-8000-000000000001', 'b8b20000-0000-4000-8000-000000000001', 'BANK_TRANSFER'),
+  'b8b30000-0000-4000-8000-000000000003'::uuid, 'no trade depot named: a bank transfer goes to the REGIONAL warehouse (B8d)');
 select pg_temp.act(pg_temp.u(8), '7eaf0000-0000-4000-8000-000000000001');
 select is(public.set_trade_stockist(pg_temp.k(30), pg_temp.dec(), null, 'b8b10000-0000-4000-8000-000000000001',
                                     'b8b30000-0000-4000-8000-000000000002') ->> 'warehouse_id',
@@ -201,16 +208,18 @@ update public.stock_reservations set expires_at = now() + interval '1 day' where
 select pg_temp.act(pg_temp.u(3), '7eaf0000-0000-4000-8000-000000000001');
 select throws_ok(format('select public.refuse_trade_order(%L, %L, %L)', pg_temp.k(60), pg_temp.o(3), 'no'), 'P0001',
   'give a reason of 5 to 300 characters', 'a refusal needs a reason');
-select is(public.refuse_trade_order(pg_temp.k(61), pg_temp.o(3), '  No   200ml left today ') ->> 'status', 'REFUSED',
-  'the STOCKIST refuses O3');
+-- B8d: every depot order is paid first, and a paid order is never refused at a desk (B8c: Finance refunds it)
+select throws_ok(format('select public.refuse_trade_order(%L, %L, %L)', pg_temp.k(61), pg_temp.o(3), '  No   200ml left today '),
+  'P0001', 'an order paid by bank transfer is not refused at the warehouse; Finance handles its refund',
+  'the STOCKIST cannot refuse the paid O3');
 select pg_temp.reset();
-select is((select status from public.orders where id = pg_temp.o(3)), 'CANCELLED', 'the order is cancelled');
-select is((select array_agg(distinct status) from public.stock_reservations where order_id = pg_temp.o(3)), array['RELEASED'],
-  'its stock is released');
-select is((select refusal_reason from public.trade_fulfilments where order_id = pg_temp.o(3)), 'No 200ml left today',
-  'the reason is kept, tidied');
+select is((select status from public.orders where id = pg_temp.o(3)), 'PENDING', 'the order stays open');
+select is((select array_agg(distinct status) from public.stock_reservations where order_id = pg_temp.o(3)), array['RESERVED'],
+  'its stock stays held');
+select is((select count(*)::int from public.trade_fulfilments where order_id = pg_temp.o(3)), 0,
+  'no fulfilment row is written for the refused attempt');
 select is((select count(*)::int from public.notifications where kind = 'TRADE_ORDER_REFUSED' and user_id = pg_temp.u(2)
-             and payload ->> 'order_id' = pg_temp.o(3)::text), 1, 'the accountable TM is told');
+             and payload ->> 'order_id' = pg_temp.o(3)::text), 0, 'and nobody is told of a refusal');
 select is(public.notification_category('TRADE_ORDER_REFUSED'), 'delivery', 'filed with deliveries in the Action Inbox');
 
 -- ── dispatch ────────────────────────────────────────────────────────────
@@ -284,8 +293,8 @@ select pg_temp.act(pg_temp.u(3), '7eaf0000-0000-4000-8000-000000000001');
 insert into got values ('orders', public.get_stockist_orders()), ('today', public.get_stockist_today()),
                        ('stock', public.get_stockist_stock());
 select is((select jsonb_array_length(v -> 'to_dispatch') from got where k = 'orders'), 1, 'O2 waits for dispatch');
-select is((select jsonb_array_length(v -> 'to_confirm') from got where k = 'orders'), 0, 'nothing waits for confirmation');
-select is((select jsonb_array_length(v -> 'closed_today') from got where k = 'orders'), 2, 'O1 delivered and O3 refused today');
+select is((select jsonb_array_length(v -> 'to_confirm') from got where k = 'orders'), 1, 'the paid, released O3 waits for confirmation');
+select is((select jsonb_array_length(v -> 'closed_today') from got where k = 'orders'), 1, 'O1 delivered today');
 select is((select v -> 'to_dispatch' -> 0 ->> 'owner_email_on_file' from got where k = 'orders'), 'false',
   'O2 says its owner has no verified email');
 select is((select (v ->> 'delivered_today')::int from got where k = 'today'), 1, 'today: one delivered');
@@ -295,8 +304,8 @@ select is((select e ->> 'state' from got, jsonb_array_elements(v -> 'items') e
             where k = 'stock' and e ->> 'sku_code' = 'PURERIGIN-COCONUT-OIL-100ML'), 'low',
   'the 100ml (12 of a 24 carton) is low');
 select is((select (e ->> 'available')::numeric from got, jsonb_array_elements(v -> 'items') e
-            where k = 'stock' and e ->> 'sku_code' = 'PURERIGIN-COCONUT-OIL-200ML'), 21::numeric,
-  'the 200ml: 27 on hand, 3 held for O2 and 3 for the Monvelo O4');
+            where k = 'stock' and e ->> 'sku_code' = 'PURERIGIN-COCONUT-OIL-200ML'), 18::numeric,
+  'the 200ml: 27 on hand, 3 held each for O2, O3 (paid, not refused: B8d) and the Monvelo O4');
 select pg_temp.act(pg_temp.u(4), '7eaf0000-0000-4000-8000-000000000001');
 select is((select jsonb_array_length(public.get_stockist_orders() -> 'to_dispatch')), 0, 'another depot''s STOCKIST sees none of it');
 select pg_temp.act(pg_temp.u(2), '7eaf0000-0000-4000-8000-000000000001');

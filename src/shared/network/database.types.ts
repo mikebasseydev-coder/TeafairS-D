@@ -478,6 +478,82 @@ isOneToOne: false
       referencedColumns: ["tenant_id","id"]
     }
                   ]
+                },"daily_stock_reconciliation_lines": {
+                  Row: {
+                    "closing_units": number,"delivered_units": number,"dispatched_units": number,"in_transit_units": number,"inbound_units": number,"net_outbound_units": number,"opening_units": number,"reconciliation_id": string,"reserved_units": number,"shrinkage_units": number,"sku_code": string,"tenant_id": string,"transfers_out_units": number,"unapproved_units": number,"unit_value": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "closing_units": number,"delivered_units": number,"dispatched_units": number,"in_transit_units": number,"inbound_units": number,"net_outbound_units": number,"opening_units": number,"reconciliation_id": string,"reserved_units": number,"shrinkage_units": number,"sku_code": string,"tenant_id": string,"transfers_out_units": number,"unapproved_units": number,"unit_value": number
+                  }
+                  Update: {
+                    "closing_units"?: number,"delivered_units"?: number,"dispatched_units"?: number,"in_transit_units"?: number,"inbound_units"?: number,"net_outbound_units"?: number,"opening_units"?: number,"reconciliation_id"?: string,"reserved_units"?: number,"shrinkage_units"?: number,"sku_code"?: string,"tenant_id"?: string,"transfers_out_units"?: number,"unapproved_units"?: number,"unit_value"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "daily_stock_reconciliation_lin_tenant_id_reconciliation_id_fkey"
+      columns: ["tenant_id","reconciliation_id"]
+isOneToOne: false
+      referencedRelation: "daily_stock_reconciliations"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "daily_stock_reconciliation_lines_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "daily_stock_reconciliation_lines_tenant_id_sku_code_fkey"
+      columns: ["tenant_id","sku_code"]
+isOneToOne: false
+      referencedRelation: "central_products"
+      referencedColumns: ["tenant_id","sku_code"]
+    }
+                  ]
+                },"daily_stock_reconciliations": {
+                  Row: {
+                    "awaiting_dispatch_value": number,"business_date": string,"cleared_credit": number,"cleared_credits_today": number,"closing_units": number,"computed_at": string,"computed_by": string | null,"created_at": string,"credit_variance": number,"delivered_units": number,"dispatched_units": number,"dispatched_value": number,"handling_fees": number,"id": string,"in_transit_units": number,"inbound_units": number,"net_outbound_units": number,"opening_units": number,"provisional": boolean,"released_units": number,"reserved_units": number,"shrinkage_tolerance_units": number,"shrinkage_units": number,"shrinkage_value": number,"sign_off_note": string | null,"signed_off_at": string | null,"signed_off_by": string | null,"sla_id": string | null,"status": string,"tenant_id": string,"transfers_out_units": number,"unapproved_units": number,"updated_at": string,"variances": (string)[],"warehouse_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "awaiting_dispatch_value": number,"business_date": string,"cleared_credit": number,"cleared_credits_today": number,"closing_units": number,"computed_at"?: string,"computed_by"?: string | null,"created_at"?: string,"credit_variance": number,"delivered_units": number,"dispatched_units": number,"dispatched_value": number,"handling_fees": number,"id"?: string,"in_transit_units": number,"inbound_units": number,"net_outbound_units": number,"opening_units": number,"provisional": boolean,"released_units": number,"reserved_units": number,"shrinkage_tolerance_units": number,"shrinkage_units": number,"shrinkage_value": number,"sign_off_note"?: string | null,"signed_off_at"?: string | null,"signed_off_by"?: string | null,"sla_id"?: string | null,"status": string,"tenant_id": string,"transfers_out_units": number,"unapproved_units": number,"updated_at"?: string,"variances"?: (string)[],"warehouse_id": string
+                  }
+                  Update: {
+                    "awaiting_dispatch_value"?: number,"business_date"?: string,"cleared_credit"?: number,"cleared_credits_today"?: number,"closing_units"?: number,"computed_at"?: string,"computed_by"?: string | null,"created_at"?: string,"credit_variance"?: number,"delivered_units"?: number,"dispatched_units"?: number,"dispatched_value"?: number,"handling_fees"?: number,"id"?: string,"in_transit_units"?: number,"inbound_units"?: number,"net_outbound_units"?: number,"opening_units"?: number,"provisional"?: boolean,"released_units"?: number,"reserved_units"?: number,"shrinkage_tolerance_units"?: number,"shrinkage_units"?: number,"shrinkage_value"?: number,"sign_off_note"?: string | null,"signed_off_at"?: string | null,"signed_off_by"?: string | null,"sla_id"?: string | null,"status"?: string,"tenant_id"?: string,"transfers_out_units"?: number,"unapproved_units"?: number,"updated_at"?: string,"variances"?: (string)[],"warehouse_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "daily_stock_reconciliations_computed_by_fkey"
+      columns: ["computed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "daily_stock_reconciliations_signed_off_by_fkey"
+      columns: ["signed_off_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "daily_stock_reconciliations_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "daily_stock_reconciliations_tenant_id_sla_id_fkey"
+      columns: ["tenant_id","sla_id"]
+isOneToOne: false
+      referencedRelation: "stockist_slas"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "daily_stock_reconciliations_tenant_id_warehouse_id_fkey"
+      columns: ["tenant_id","warehouse_id"]
+isOneToOne: false
+      referencedRelation: "warehouses"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
                 },"devices": {
                   Row: {
                     "created_at": string,"device_model": string | null,"hardware_id": string,"id": string,"last_seen_at": string,"push_token": string | null,"user_id": string
@@ -2218,9 +2294,9 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "agent_id": string | null,"attributed_agent_id": string | null,"attributed_venue_id": string | null,"channel": Database["public"]['Enums']["order_channel_enum"],"created_at": string,"delivery_lga_id": string | null,"discount_amount": number,"fulfilment_warehouse_id": string | null,"id": string,"payment_route": string | null,"placed_by": string | null,"policy_accepted_at": string | null,"policy_version_tag": string | null,"public_reference": string | null,"referral_code_id": string | null,"retail_shop_id": string | null,"settlement_method": string | null,"status": string,"teafair_agent_id": string,"tenant_id": string,"territory_id": string | null,"total_amount": number,"tracking_reference": string | null,"transport_fare": number,"updated_at": string,"utm_campaign": string | null,"utm_medium": string | null,"utm_source": string | null,"trade_owner_code_email": string | null
+                    "agent_id": string | null,"attributed_agent_id": string | null,"attributed_venue_id": string | null,"channel": Database["public"]['Enums']["order_channel_enum"],"created_at": string,"delivery_lga_id": string | null,"discount_amount": number,"fulfilment_warehouse_id": string | null,"id": string,"payment_route": string | null,"placed_by": string | null,"policy_accepted_at": string | null,"policy_version_tag": string | null,"public_reference": string | null,"referral_code_id": string | null,"retail_shop_id": string | null,"settlement_method": string | null,"status": string,"teafair_agent_id": string,"tenant_id": string,"territory_id": string | null,"total_amount": number,"tracking_reference": string | null,"transport_fare": number,"updated_at": string,"utm_campaign": string | null,"utm_medium": string | null,"utm_source": string | null,"trade_depot_stage": string | null,"trade_owner_code_email": string | null
                   }
-                  ComputedFields: "trade_owner_code_email"
+                  ComputedFields: "trade_depot_stage" | "trade_owner_code_email"
                   Insert: {
                     "agent_id"?: string | null,"attributed_agent_id"?: string | null,"attributed_venue_id"?: string | null,"channel": Database["public"]['Enums']["order_channel_enum"],"created_at"?: string,"delivery_lga_id"?: string | null,"discount_amount"?: number,"fulfilment_warehouse_id"?: string | null,"id"?: string,"payment_route"?: string | null,"placed_by"?: string | null,"policy_accepted_at"?: string | null,"policy_version_tag"?: string | null,"public_reference"?: string | null,"referral_code_id"?: string | null,"retail_shop_id"?: string | null,"settlement_method"?: string | null,"status"?: string,"teafair_agent_id": string,"tenant_id": string,"territory_id"?: string | null,"total_amount": number,"tracking_reference"?: string | null,"transport_fare"?: number,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null
                   }
@@ -2766,6 +2842,100 @@ isOneToOne: false
       referencedColumns: ["tenant_id","sku_code"]
     },{
       foreignKeyName: "stock_reservations_tenant_id_warehouse_id_fkey"
+      columns: ["tenant_id","warehouse_id"]
+isOneToOne: false
+      referencedRelation: "warehouses"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"stockist_handling_fees": {
+                  Row: {
+                    "created_at": string,"earned_at": string,"fee_amount": number,"goods_value": number,"order_id": string,"sla_id": string,"status": string,"stockist_id": string,"tenant_id": string,"units": number,"warehouse_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"earned_at"?: string,"fee_amount": number,"goods_value": number,"order_id": string,"sla_id": string,"status"?: string,"stockist_id": string,"tenant_id": string,"units": number,"warehouse_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"earned_at"?: string,"fee_amount"?: number,"goods_value"?: number,"order_id"?: string,"sla_id"?: string,"status"?: string,"stockist_id"?: string,"tenant_id"?: string,"units"?: number,"warehouse_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "stockist_handling_fees_stockist_id_fkey"
+      columns: ["stockist_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "stockist_handling_fees_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "stockist_handling_fees_tenant_id_order_id_fkey"
+      columns: ["tenant_id","order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "stockist_handling_fees_tenant_id_sla_id_fkey"
+      columns: ["tenant_id","sla_id"]
+isOneToOne: false
+      referencedRelation: "stockist_slas"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "stockist_handling_fees_tenant_id_warehouse_id_fkey"
+      columns: ["tenant_id","warehouse_id"]
+isOneToOne: false
+      referencedRelation: "warehouses"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"stockist_slas": {
+                  Row: {
+                    "created_at": string,"custody_terms": string,"decision_id": string,"ended_at": string | null,"ended_by": string | null,"handling_fee_bps": number | null,"handling_fee_kind": string,"handling_fee_per_unit": number | null,"id": string,"recorded_by": string,"shrinkage_tolerance_bps": number,"starts_on": string,"status": string,"stockist_id": string,"tenant_id": string,"updated_at": string,"warehouse_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"custody_terms": string,"decision_id": string,"ended_at"?: string | null,"ended_by"?: string | null,"handling_fee_bps"?: number | null,"handling_fee_kind": string,"handling_fee_per_unit"?: number | null,"id"?: string,"recorded_by": string,"shrinkage_tolerance_bps": number,"starts_on": string,"status"?: string,"stockist_id": string,"tenant_id": string,"updated_at"?: string,"warehouse_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"custody_terms"?: string,"decision_id"?: string,"ended_at"?: string | null,"ended_by"?: string | null,"handling_fee_bps"?: number | null,"handling_fee_kind"?: string,"handling_fee_per_unit"?: number | null,"id"?: string,"recorded_by"?: string,"shrinkage_tolerance_bps"?: number,"starts_on"?: string,"status"?: string,"stockist_id"?: string,"tenant_id"?: string,"updated_at"?: string,"warehouse_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "stockist_slas_ended_by_fkey"
+      columns: ["ended_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "stockist_slas_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "stockist_slas_stockist_id_fkey"
+      columns: ["stockist_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "stockist_slas_tenant_id_decision_id_fkey"
+      columns: ["tenant_id","decision_id"]
+isOneToOne: false
+      referencedRelation: "contact_report_decisions"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "stockist_slas_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "stockist_slas_tenant_id_warehouse_id_fkey"
       columns: ["tenant_id","warehouse_id"]
 isOneToOne: false
       referencedRelation: "warehouses"
@@ -3398,6 +3568,26 @@ isOneToOne: false
       referencedColumns: ["tenant_id","id"]
     }
                   ]
+                },"trade_live_signals": {
+                  Row: {
+                    "created_at": string,"id": string,"source": string,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"source": string,"tenant_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"source"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "trade_live_signals_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"trade_payment_clearances": {
                   Row: {
                     "amount": number,"cleared_at": string,"cleared_by": string,"created_at": string,"order_id": string,"tenant_id": string,"transfer_reference": string
@@ -3427,6 +3617,44 @@ isOneToOne: false
       columns: ["tenant_id","order_id"]
 isOneToOne: false
       referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"trade_stock_releases": {
+                  Row: {
+                    "created_at": string,"logistics_approved_at": string,"logistics_approved_by": string,"order_id": string,"tenant_id": string,"warehouse_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"logistics_approved_at"?: string,"logistics_approved_by": string,"order_id": string,"tenant_id": string,"warehouse_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"logistics_approved_at"?: string,"logistics_approved_by"?: string,"order_id"?: string,"tenant_id"?: string,"warehouse_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "trade_stock_releases_logistics_approved_by_fkey"
+      columns: ["logistics_approved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "trade_stock_releases_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "trade_stock_releases_tenant_id_order_id_fkey"
+      columns: ["tenant_id","order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "trade_stock_releases_tenant_id_warehouse_id_fkey"
+      columns: ["tenant_id","warehouse_id"]
+isOneToOne: false
+      referencedRelation: "warehouses"
       referencedColumns: ["tenant_id","id"]
     }
                   ]
@@ -3790,6 +4018,9 @@ isOneToOne: false
 "approve_trade_order_payment":
 { Args: { "p_idempotency_key": string,"p_order_id": string,"p_reference": string }; Returns: Json
                            },
+"approve_trade_stock_release":
+{ Args: { "p_idempotency_key": string,"p_order_id": string }; Returns: Json
+                           },
 "assert_authenticated":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -4042,6 +4273,9 @@ isOneToOne: false
 "decline_tenant_invitation":
 { Args: { "p_idempotency_key": string,"p_tenant_user_id": string }; Returns: Json
                            },
+"depot_release_row":
+{ Args: { "p_me": Omit<Database["public"]['Tables']["tenant_users"]['Row'], Database["public"]['Tables']["tenant_users"]['ComputedFields']>,"p_order": Omit<Database["public"]['Tables']["orders"]['Row'], Database["public"]['Tables']["orders"]['ComputedFields']> }; Returns: Json
+                           },
 "dispatch_monvelo_financing":
 { Args: { "p_financing_id": string,"p_idempotency_key": string,"p_tracking_reference": string }; Returns: Json
                            },
@@ -4203,6 +4437,12 @@ isOneToOne: false
                            },
 "get_order_dispute_evidence":
 { Args: { "p_order_id": string }; Returns: Json
+                           },
+"get_stockist_cob":
+{ Args: { "p_business_date"?: string }; Returns: Json
+                           },
+"get_stockist_inventory":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_stockist_orders":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -4792,6 +5032,9 @@ isOneToOne: false
 "my_chat_channel_ids":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
+"my_cob_tenant_ids":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
 "my_contact_report_hard_copy_paths":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
@@ -4865,6 +5108,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
 "my_tm_territory_ids":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"my_trade_desk_tenant_ids":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
 "my_zsm_monvelo_nomination_ids":
@@ -4941,6 +5187,9 @@ isOneToOne: false
                            },
 "provision_tenant":
 { Args: { "p_idempotency_key": string,"p_name": string,"p_preferred_code"?: string }; Returns: Json
+                           },
+"prune_trade_live_signals":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "purge_email_outbox":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -5068,6 +5317,9 @@ isOneToOne: false
 "review_monvelo_shop_policy":
 { Args: { "p_idempotency_key": string,"p_note": string,"p_policy_id": string,"p_verify": boolean }; Returns: Json
                            },
+"run_daily_stockist_cob_reconciliation":
+{ Args: { "p_business_date": string,"p_idempotency_key": string }; Returns: Json
+                           },
 "sees_shared_network":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -5094,6 +5346,9 @@ isOneToOne: false
                            },
 "set_state_operational":
 { Args: { "p_app_enabled": boolean,"p_idempotency_key": string,"p_reason": string,"p_state_code": string,"p_web_enabled": boolean }; Returns: Json
+                           },
+"set_stockist_sla":
+{ Args: { "p_custody_terms": string,"p_decision_id": string,"p_fee_kind": string,"p_fee_value": number,"p_idempotency_key": string,"p_shrinkage_tolerance_bps": number,"p_warehouse_id": string }; Returns: Json
                            },
 "set_tenant_operational_state":
 { Args: { "p_app_enabled": boolean,"p_decision_id": string,"p_idempotency_key": string,"p_state_code": string,"p_web_enabled": boolean }; Returns: Json
@@ -5134,6 +5389,9 @@ isOneToOne: false
 "settle_paystack_payment":
 { Args: { "p_amount_minor": number,"p_currency": string,"p_event": string,"p_reference": string,"p_split_share_minor": number,"p_split_subaccount": string,"p_status": string,"p_transaction_id": string,"p_verified": Json }; Returns: Json
                            },
+"sign_off_stockist_cob":
+{ Args: { "p_idempotency_key": string,"p_note": string,"p_reconciliation_id": string }; Returns: Json
+                           },
 "start_monvelo_consent":
 { Args: { "p_area_id": string,"p_gateway_proof": string,"p_idempotency_key": string,"p_shop_id": string }; Returns: Json
                            },
@@ -5170,6 +5428,9 @@ isOneToOne: false
 "stock_insufficient":
 { Args: { "p_available": number,"p_requested": number,"p_sku": string }; Returns: undefined
                            },
+"stock_movement_effect":
+{ Args: { "p_m": Omit<Database["public"]['Tables']["stock_movements"]['Row'], Database["public"]['Tables']["stock_movements"]['ComputedFields']>,"p_warehouse": string }; Returns: number
+                           },
 "stock_release_order":
 { Args: { "p_order_id": string,"p_reason": string,"p_tenant_id": string }; Returns: number
                            },
@@ -5178,6 +5439,38 @@ isOneToOne: false
                            },
 "stock_reserve_order":
 { Args: { "p_expires_at": string,"p_order": Omit<Database["public"]['Tables']["orders"]['Row'], Database["public"]['Tables']["orders"]['ComputedFields']> }; Returns: number
+                           },
+"stockist_active_sla":
+{ Args: { "p_tenant": string,"p_warehouse": string }; Returns: {
+              "created_at": string,
+"custody_terms": string,
+"decision_id": string,
+"ended_at": string | null,
+"ended_by": string | null,
+"handling_fee_bps": number | null,
+"handling_fee_kind": string,
+"handling_fee_per_unit": number | null,
+"id": string,
+"recorded_by": string,
+"shrinkage_tolerance_bps": number,
+"starts_on": string,
+"status": string,
+"stockist_id": string,
+"tenant_id": string,
+"updated_at": string,
+"warehouse_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "stockist_slas"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"stockist_cob_compute":
+{ Args: { "p_actor": string,"p_date": string,"p_tenant": string,"p_warehouse": string }; Returns: string
+                           },
+"stockist_cob_sweep":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "stockist_depot_ids":
 { Args: { "p_me": Omit<Database["public"]['Tables']["tenant_users"]['Row'], Database["public"]['Tables']["tenant_users"]['ComputedFields']> }; Returns: string[]
@@ -5324,6 +5617,12 @@ isOneToOne: false
 "trade_contact_role":
 { Args: { "p_me": Omit<Database["public"]['Tables']["tenant_users"]['Row'], Database["public"]['Tables']["tenant_users"]['ComputedFields']>,"p_order": Omit<Database["public"]['Tables']["orders"]['Row'], Database["public"]['Tables']["orders"]['ComputedFields']> }; Returns: string
                            },
+"trade_depot_for_territory":
+{ Args: { "p_tenant": string,"p_territory": string }; Returns: string
+                           },
+"trade_depot_stage":
+{ Args: { "p_order": Omit<Database["public"]['Tables']["orders"]['Row'], Database["public"]['Tables']["orders"]['ComputedFields']> }; Returns: string
+                           },
 "trade_depot_stockist":
 { Args: { "p_tenant": string,"p_warehouse": string }; Returns: string
                            },
@@ -5340,6 +5639,9 @@ isOneToOne: false
 { Args: { "p_order": Omit<Database["public"]['Tables']["orders"]['Row'], Database["public"]['Tables']["orders"]['ComputedFields']> }; Returns: string
                            },
 "trade_payment_cleared":
+{ Args: { "p_order": string,"p_tenant": string }; Returns: boolean
+                           },
+"trade_stock_released":
 { Args: { "p_order": string,"p_tenant": string }; Returns: boolean
                            },
 "unpair_monvelo_shop_agent":

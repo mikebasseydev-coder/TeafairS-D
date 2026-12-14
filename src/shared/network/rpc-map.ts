@@ -113,6 +113,12 @@ export const APP_RPCS = [
   "get_warehouse_stock",
   "get_trade_payments_to_clear",
   "approve_trade_order_payment",
+  // B8d: the stockist depots as consignment centres: the LM's live depot stock and release, the daily close of business
+  "get_stockist_inventory",
+  "approve_trade_stock_release",
+  "get_stockist_cob",
+  "run_daily_stockist_cob_reconciliation",
+  "sign_off_stockist_cob",
 ] as const;
 
 export type AppRpcName = (typeof APP_RPCS)[number];

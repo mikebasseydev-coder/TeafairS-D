@@ -1,6 +1,7 @@
 // Slice B8b (user 2026-12-12) against the local stack, at 360 dp (Redmi 14C).
 // A STOCKIST signs in with a password and lands on the four-tab workspace;
-// confirms a cash trade order and dispatches it through the queue; the shop
+// confirms a trade order (B8d: paid by bank transfer, cleared by Finance and
+// released by the logistics manager) and dispatches it through the queue; the shop
 // owner's six-digit code arrives by email; a wrong code shows the gateway's
 // words and the next try is a new request; the right code delivers it.
 // "Call shop" (Addition 1) reads the number only when tapped, and its audit
@@ -32,7 +33,7 @@ async function signInStockist(page: Page, email: string) {
   await expect(page.getByTestId("shell-stockist")).toBeVisible({ timeout: 20_000 });
 }
 
-test("a STOCKIST confirms, dispatches and delivers a cash trade order with the owner's emailed code, at 360 dp", async ({ page }) => {
+test("a STOCKIST confirms, dispatches and delivers a paid, released trade order with the owner's emailed code, at 360 dp", async ({ page }) => {
   await ensureGatewaySecret();
   const d = await stockistDepot("b8b");
   const confirms = recordGateway(page, "trade-delivery-confirm");

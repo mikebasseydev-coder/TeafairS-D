@@ -42,7 +42,7 @@ export type Product = z.infer<typeof product>;
 export const SETTLEMENTS = ["CASH_ON_DELIVERY", "TRANSFER_ON_DELIVERY", "BANK_TRANSFER", "MONVELO"] as const;
 export type Settlement = (typeof SETTLEMENTS)[number];
 
-/** Who ships the order (B8c): a stockist depot (pay on delivery) or a Central/Regional warehouse (pay first). */
+/** Who ships the order: a stockist depot or a Central/Regional warehouse. Either way the shop pays first (B8d). */
 export type Fulfilment = "DEPOT" | "WAREHOUSE" | null;
 
 export type Catalogue = {

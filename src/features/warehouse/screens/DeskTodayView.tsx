@@ -65,7 +65,7 @@ export function DeskTodayView(p: DeskTodayViewProps) {
               unavailable={unavailable}
               testID="stockist-stat-delivered"
             />
-            <StatCell label="Refused today" value={fig(v.refused_today)} unavailable={unavailable} testID="stockist-stat-refused" />
+            <StatCell label="Awaiting approval" value={fig(v.awaiting_finance)} note={v.fees_today ? `${naira(v.fees_today)} fees today` : undefined} unavailable={unavailable} testID="stockist-stat-awaiting" />
             <StatCell label="Low or out" value={fig(v.stock.low + v.stock.out)} note={`of ${count(v.stock.products)} products`} unavailable={unavailable} testID="stockist-stat-stock" />
           </StatStrip>
         </>
