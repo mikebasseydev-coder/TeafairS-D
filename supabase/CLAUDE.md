@@ -1002,9 +1002,10 @@ verified; `SHOP_PICKUP` is paid first by `BANK_TRANSFER` cleared by Finance
   `trade-pickup-ready` and redeploy `trade-order-dispatch` and
   `trade-delivery-code` (the pickup wording).
 
-**Governed commission rates (user rulings 2026-12-15).** Migration
-`20261219120000_premise_commission_governance`, pgTAP 102 (001 and 101
-updated), local only.
+**Governed commission rates (user rulings 2026-12-15).** Migrations
+`20261219120000_premise_commission_governance` and
+`20261219120100_commission_rate_change_citation`, pgTAP 102 (001, 049 and
+101 updated), local only.
 
 - Rates: `PREMISE_RETAILER` 500 bps (5.0%), DSA 150 (1.5%), DSM 50 (0.5%),
   for every tenant and as the column defaults.
@@ -1015,13 +1016,18 @@ updated), local only.
   `commission_rate_changes` is append-only (a trigger refuses UPDATE,
   DELETE and TRUNCATE for every role); TENANT_ADMIN, CSM, FINANCE_OFFICER
   and ZSM read it.
-- `apply_governed_commission_rate_change(key, retailer_bps, dsa_bps,
-  dsm_bps, meeting_reference, decision_summary, csm_name,
+- `apply_governed_commission_rate_change(key, decision_id, retailer_bps,
+  dsa_bps, dsm_bps, meeting_reference, decision_summary, csm_name,
   tenant_contact_name, zsm_approval_ref, written_instruction_ref)`: **the
-  tenant's CLIENT_SERVICE_MANAGER only** (the TENANT_ADMIN is a read-only
-  login, A6 §16, and the ruling says the Admin never changes a rate); each
-  reference at least 10 characters (the summary up to 2000, the rest 200);
-  0..10000 bps; no-op refused; audited. No screen edits a rate.
+  tenant's CLIENT_SERVICE_MANAGER only** (confirmed by the user's second
+  ruling, 2026-12-15: the TENANT_ADMIN stays read-only, A6 §16); **cites a
+  FEES contact-report decision** (`assert_citable_decision`: ZSM-approved,
+  signed hard copy uploaded, not superseded; the same standard as every
+  other tenant agreement) stored as `commission_rate_changes.decision_id`;
+  each reference at least 10 characters (the summary up to 2000, the rest
+  200); 0..10000 bps; no-op refused; audited. No screen edits a rate.
+- 049 guards `commission_rate_changes` with the subject FEES, and no API
+  role (the service role included) writes it.
 - **The snapshot.** `premise_sales_attributions` gains
   `retailer_commission_bps`, `dsa_commission_bps`, `dsm_commission_bps`.
   The trigger `premise_sales_attributions_snapshot` writes the rates in force
@@ -1032,11 +1038,7 @@ updated), local only.
 - Not in it: Monvelo on DSA-booked premise sales (the ruling's point 1). It
   needs the premise as a Monvelo borrower; the draft is
   `docs/superpowers/specs/2026-12-15-addendum-a6-premise-monvelo-borrower-design.md`.
-- **Open (deviation to confirm):** A6 §16 "every tenant agreement cites a
-  decision" would also cite a `FEES` contact-report decision; the ruling's
-  six references stand in for it, so 049's scan does not cover
-  `tenant_settings`.
-- **Deploy:** push the migration after B9's.
+- **Deploy:** push both migrations after B9's.
 
 ### Onboarding: invitations and the membership PIN (2026-11-25)
 

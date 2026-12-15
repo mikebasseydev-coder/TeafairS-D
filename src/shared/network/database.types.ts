@@ -300,14 +300,14 @@ isOneToOne: false
                   ]
                 },"commission_rate_changes": {
                   Row: {
-                    "applied_by": string,"applied_by_role": Database["public"]['Enums']["tenant_role_enum"],"applied_txid": number,"created_at": string,"csm_name": string,"decision_summary": string,"dsa_bps": number,"dsm_bps": number,"id": string,"meeting_reference": string,"premise_retailer_bps": number,"previous_dsa_bps": number,"previous_dsm_bps": number,"previous_premise_retailer_bps": number,"tenant_contact_name": string,"tenant_id": string,"written_instruction_ref": string,"zsm_approval_ref": string
+                    "applied_by": string,"applied_by_role": Database["public"]['Enums']["tenant_role_enum"],"applied_txid": number,"created_at": string,"csm_name": string,"decision_id": string,"decision_summary": string,"dsa_bps": number,"dsm_bps": number,"id": string,"meeting_reference": string,"premise_retailer_bps": number,"previous_dsa_bps": number,"previous_dsm_bps": number,"previous_premise_retailer_bps": number,"tenant_contact_name": string,"tenant_id": string,"written_instruction_ref": string,"zsm_approval_ref": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "applied_by": string,"applied_by_role": Database["public"]['Enums']["tenant_role_enum"],"applied_txid"?: number,"created_at"?: string,"csm_name": string,"decision_summary": string,"dsa_bps": number,"dsm_bps": number,"id"?: string,"meeting_reference": string,"premise_retailer_bps": number,"previous_dsa_bps": number,"previous_dsm_bps": number,"previous_premise_retailer_bps": number,"tenant_contact_name": string,"tenant_id": string,"written_instruction_ref": string,"zsm_approval_ref": string
+                    "applied_by": string,"applied_by_role": Database["public"]['Enums']["tenant_role_enum"],"applied_txid"?: number,"created_at"?: string,"csm_name": string,"decision_id": string,"decision_summary": string,"dsa_bps": number,"dsm_bps": number,"id"?: string,"meeting_reference": string,"premise_retailer_bps": number,"previous_dsa_bps": number,"previous_dsm_bps": number,"previous_premise_retailer_bps": number,"tenant_contact_name": string,"tenant_id": string,"written_instruction_ref": string,"zsm_approval_ref": string
                   }
                   Update: {
-                    "applied_by"?: string,"applied_by_role"?: Database["public"]['Enums']["tenant_role_enum"],"applied_txid"?: number,"created_at"?: string,"csm_name"?: string,"decision_summary"?: string,"dsa_bps"?: number,"dsm_bps"?: number,"id"?: string,"meeting_reference"?: string,"premise_retailer_bps"?: number,"previous_dsa_bps"?: number,"previous_dsm_bps"?: number,"previous_premise_retailer_bps"?: number,"tenant_contact_name"?: string,"tenant_id"?: string,"written_instruction_ref"?: string,"zsm_approval_ref"?: string
+                    "applied_by"?: string,"applied_by_role"?: Database["public"]['Enums']["tenant_role_enum"],"applied_txid"?: number,"created_at"?: string,"csm_name"?: string,"decision_id"?: string,"decision_summary"?: string,"dsa_bps"?: number,"dsm_bps"?: number,"id"?: string,"meeting_reference"?: string,"premise_retailer_bps"?: number,"previous_dsa_bps"?: number,"previous_dsm_bps"?: number,"previous_premise_retailer_bps"?: number,"tenant_contact_name"?: string,"tenant_id"?: string,"written_instruction_ref"?: string,"zsm_approval_ref"?: string
                   }
                   Relationships: [
                     {
@@ -316,6 +316,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "commission_rate_changes_decision_fk"
+      columns: ["tenant_id","decision_id"]
+isOneToOne: false
+      referencedRelation: "contact_report_decisions"
+      referencedColumns: ["tenant_id","id"]
     },{
       foreignKeyName: "commission_rate_changes_tenant_id_fkey"
       columns: ["tenant_id"]
@@ -4221,7 +4227,7 @@ isOneToOne: false
 { Args: { "p_attachment_ids"?: (string)[],"p_idempotency_key": string,"p_message": string,"p_public_reference": string,"p_secret": string }; Returns: Json
                            },
 "apply_governed_commission_rate_change":
-{ Args: { "p_csm_name": string,"p_decision_summary": string,"p_dsa_bps": number,"p_dsm_bps": number,"p_idempotency_key": string,"p_meeting_reference": string,"p_premise_retailer_bps": number,"p_tenant_contact_name": string,"p_written_instruction_ref": string,"p_zsm_approval_ref": string }; Returns: Json
+{ Args: { "p_csm_name": string,"p_decision_id": string,"p_decision_summary": string,"p_dsa_bps": number,"p_dsm_bps": number,"p_idempotency_key": string,"p_meeting_reference": string,"p_premise_retailer_bps": number,"p_tenant_contact_name": string,"p_written_instruction_ref": string,"p_zsm_approval_ref": string }; Returns: Json
                            },
 "apply_monvelo_insurer_event":
 { Args: { "p_event": Json,"p_event_id": string,"p_insurer_code": string,"p_type": string }; Returns: Json

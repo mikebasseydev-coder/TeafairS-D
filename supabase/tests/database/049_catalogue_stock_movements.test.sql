@@ -311,7 +311,7 @@ create function pg_temp.norm(s text) returns text language sql immutable as $$
 -- every guarded table a body writes (any schema prefix or none)
 create function pg_temp.writes(s text) returns setof text language sql immutable as $$
   select distinct m[1] from regexp_matches(pg_temp.norm(s),
-    '(?:insert into|update(?: only)?|delete from|merge into|truncate(?: table)?(?: only)?) (?:\w+\.)?(monvelo_brand_terms|monvelo_tenant_settings|monvelo_tenant_fee_terms|central_products|inventory_batches|stock_movements|operational_states|operational_state_events|tenant_operational_states|tenant_operational_state_events|stock_reservations)\M',
+    '(?:insert into|update(?: only)?|delete from|merge into|truncate(?: table)?(?: only)?) (?:\w+\.)?(monvelo_brand_terms|monvelo_tenant_settings|monvelo_tenant_fee_terms|central_products|inventory_batches|stock_movements|operational_states|operational_state_events|tenant_operational_states|tenant_operational_state_events|stock_reservations|commission_rate_changes)\M',
     'g') as m $$;
 -- dynamic SQL or COPY as a statement
 create function pg_temp.dynamic(s text) returns boolean language sql immutable as $$
@@ -359,7 +359,9 @@ insert into subjects values
   -- the platform switch cites no decision: its only writer is allowlisted below
   ('operational_states', 'PLATFORM_SWITCH'), ('operational_state_events', 'PLATFORM_SWITCH'),
   -- reservations cite no decision: the order is their evidence (operational writers below)
-  ('stock_reservations', 'ORDER');
+  ('stock_reservations', 'ORDER'),
+  -- 2026-12-15 (second ruling): a premise commission rate change cites a FEES decision
+  ('commission_rate_changes', 'FEES');
 
 -- Named allowlist, each with its reason (A6 §16.4). No other function may write
 -- these tables without citing the right decision. Order-driven stock writers are
@@ -404,7 +406,7 @@ insert into order_callers values
 create function pg_temp.op_violations(s text) returns setof text language sql immutable as $$
   select m[1] || ' ' || m[2]
     from regexp_matches(pg_temp.norm(s),
-      '(insert into|update(?: only)?|delete from|merge into|truncate(?: table)?(?: only)?) (?:\w+\.)?(monvelo_brand_terms|monvelo_tenant_settings|monvelo_tenant_fee_terms|central_products|inventory_batches|stock_movements|operational_states|operational_state_events|tenant_operational_states|tenant_operational_state_events|stock_reservations)\M([^;]*)',
+      '(insert into|update(?: only)?|delete from|merge into|truncate(?: table)?(?: only)?) (?:\w+\.)?(monvelo_brand_terms|monvelo_tenant_settings|monvelo_tenant_fee_terms|central_products|inventory_batches|stock_movements|operational_states|operational_state_events|tenant_operational_states|tenant_operational_state_events|stock_reservations|commission_rate_changes)\M([^;]*)',
       'g') as m
    where not (
          (m[2] = 'inventory_batches' and m[1] in ('update', 'update only')
@@ -529,7 +531,8 @@ select is((select string_agg(grantee || ' ' || table_name || ' ' || privilege_ty
               and table_name in ('monvelo_brand_terms', 'monvelo_tenant_settings', 'monvelo_tenant_fee_terms',
                                  'central_products', 'inventory_batches', 'stock_movements',
                                  'operational_states', 'operational_state_events',
-                                 'tenant_operational_states', 'tenant_operational_state_events', 'stock_reservations')
+                                 'tenant_operational_states', 'tenant_operational_state_events', 'stock_reservations',
+                                 'commission_rate_changes')
               and privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')),
   null, 'anon and authenticated hold no write privilege on a guarded table');
 select is((select count(*)::int from information_schema.role_table_grants
@@ -544,7 +547,8 @@ select is((select string_agg(distinct table_name, ', ' order by table_name)
               and table_name in ('monvelo_brand_terms', 'monvelo_tenant_settings', 'monvelo_tenant_fee_terms',
                                  'central_products', 'inventory_batches', 'stock_movements',
                                  'operational_states', 'operational_state_events',
-                                 'tenant_operational_states', 'tenant_operational_state_events', 'stock_reservations')
+                                 'tenant_operational_states', 'tenant_operational_state_events', 'stock_reservations',
+                                 'commission_rate_changes')
               and privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')),
   'central_products, inventory_batches, monvelo_brand_terms, monvelo_tenant_fee_terms, monvelo_tenant_settings',
   'service_role write grants on guarded tables are exactly the known five (integration fixtures)');
