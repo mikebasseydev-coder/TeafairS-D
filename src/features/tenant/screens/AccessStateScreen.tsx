@@ -6,7 +6,8 @@ import { Button, EmptyState, Screen } from "@/shared/ui";
 const COPY = {
   "no-access": {
     title: "No access yet",
-    message: "You are signed in, but no team has given you access. Ask your manager to invite this email.",
+    message:
+      "You are signed in, but no team has added you yet. Your Zone Sales Manager adds field and depot staff; your Client Service Manager adds logistics, finance and brand administrators; your Direct Sales Agent registers premise retailers. Brand administrators can read but not invite. Ask the right person to add this email, then sign in again.",
   },
   "use-web": {
     title: "Use TeafairWeb",

@@ -1,3 +1,6 @@
+> **Archived 2026-12-15 (user): not being built.** Premise retailers stay
+> bank-transfer-first; Monvelo remains shop-centric. Kept for the record only.
+
 # Addendum to A6: Monvelo for DSA-booked premise sales (DRAFT)
 
 **Status:** DRAFT for the user's review (2026-12-15). Nothing here is

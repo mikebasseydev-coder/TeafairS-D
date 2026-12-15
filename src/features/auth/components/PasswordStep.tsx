@@ -22,6 +22,9 @@ export function PasswordStep(p: PasswordStepProps) {
     <View style={{ gap: 16 }} testID="sign-in-password">
       <Text variant="title">Enter your password</Text>
       <Text color="muted">Signing in as {p.email}.</Text>
+      <Text color="muted" testID="sign-in-first-password-hint">
+        No password yet (a new invitation), or forgotten it? Tap “Set or reset password” and we email you a six-digit code.
+      </Text>
       {p.notice ? <Banner tone="info" title={p.notice} testID="sign-in-notice" /> : null}
       <Field
         label="Password"

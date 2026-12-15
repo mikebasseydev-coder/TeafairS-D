@@ -1035,9 +1035,10 @@ verified; `SHOP_PICKUP` is paid first by `BANK_TRANSFER` cleared by Finance
   `premise_sales_attributions_frozen` refuses any later change of rates,
   amounts, value or units (only the status moves). Orders booked before the
   migration keep 0 bps.
-- Not in it: Monvelo on DSA-booked premise sales (the ruling's point 1). It
-  needs the premise as a Monvelo borrower; the draft is
-  `docs/superpowers/specs/2026-12-15-addendum-a6-premise-monvelo-borrower-design.md`.
+- Not in it: Monvelo on DSA-booked premise sales. The draft (the premise as
+  a Monvelo borrower) was dropped by the user on 2026-12-15 and archived at
+  `docs/superpowers/archive/2026-12-15-addendum-a6-premise-monvelo-borrower-design.md`;
+  premise orders stay bank transfer first.
 - **Deploy:** push both migrations after B9's.
 
 ### Onboarding: invitations and the membership PIN (2026-11-25)

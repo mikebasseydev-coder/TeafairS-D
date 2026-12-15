@@ -123,6 +123,14 @@ export const SEED = {
      * Password, PIN 2580.
      */
     reseller: { email: "reseller@rtm.local", phone: "2348000000923", name: "Amaka Obi" },
+    /**
+     * 2026-12-15: a first-time invitee for the B2 device check. An INVITED DSA
+     * under the DSM in Ojodu-Berger, with a confirmed email and NO password, so
+     * the first sign-in goes email -> "Set or reset password" -> the emailed
+     * code -> a new password -> Your invitations -> Accept -> the PIN. A
+     * re-seed puts it back to INVITED with no password and no PIN.
+     */
+    invitee: { email: "invitee@rtm.local", phone: "2348000000924", name: "Chinedu Okoro" },
   },
   /** The Ojodu area the ASA works (A6 §3: zone - territory - area). */
   ojoduAreaId: sid("area:ojodu-central"),
@@ -344,6 +352,7 @@ async function main() {
       omoleOwner: await ensureUser(supabase.auth.admin, SEED.users.omoleOwner),
       tenantAdmin: await ensureUser(supabase.auth.admin, SEED.users.tenantAdmin),
       reseller: await ensureUser(supabase.auth.admin, SEED.users.reseller),
+      invitee: await ensureUser(supabase.auth.admin, SEED.users.invitee),
     };
     for (const [k, u] of Object.entries(SEED.users)) console.log(`user ${k}: ${u.email} (phone ${last4(u.phone)})`);
 
@@ -845,6 +854,16 @@ async function main() {
                    (now() at time zone 'Africa/Lagos')::date - ${back}::int, ${ids.warehouse})`;
       }
 
+      // 2026-12-15: the first-time invitee: an INVITED DSA with no password and no PIN
+      await tx`update auth.users set encrypted_password = '' where id = ${ids.invitee}`;
+      await tx`
+        insert into public.tenant_users (id, tenant_id, profile_id, role, territory_id, reports_to_id, is_primary, status)
+        values (${sid("tu:invitee")}, ${T}, ${ids.invitee}, 'DSA', ${SEED.ojoduTerritoryId}, ${sid("tu:dsm")}, false, 'INVITED')
+        on conflict (tenant_id, profile_id) do update
+          set role = 'DSA', territory_id = excluded.territory_id, zone_id = null, area_id = null,
+              reports_to_id = excluded.reports_to_id, is_primary = false, status = 'INVITED', pin_hash = null,
+              pin_failed_attempts = 0, pin_locked_until = null, pin_pass_at = null`;
+
       // B9 (2026-12-14): the premise retailer under the Ojodu DSA (on the remote the DSA
       // registers them with register_premise_retailer and they accept the invitation)
       const resellerTu = sid("tu:reseller");
@@ -937,6 +956,7 @@ async function main() {
     console.log(`B8b/B8d: stockist@rtm.local (STOCKIST, password, PIN ${SEED.fieldPin}) runs the Ojodu Stockist Depot under an SLA (₦100 a unit, 0.5% shrinkage); four bank transfer orders there: one awaiting Finance, one awaiting the LM's release, two released (one for "${SEED.ownedShopName}", whose owner gets the code by email; one for an outlet with no owner account)`);
     console.log(`B8d: tenant-admin@rtm.local (TENANT_ADMIN, password, PIN ${SEED.fieldPin}) reads Stockists and COB; yesterday's Ojodu COB shows one bottle of shrinkage for warehouse@rtm.local to sign off`);
     console.log(`B9: reseller@rtm.local (PREMISE_RETAILER, password, PIN ${SEED.fieldPin}) under dsa@rtm.local, paired with "${SEED.ownedShopName}": a shop pickup Finance cleared (Funke hands it over on the Pickups tab; the code goes to the reseller's email), a shop pickup and a direct dispatch awaiting Finance`);
+    console.log("first-time invitee invitee@rtm.local: INVITED DSA (Ojodu-Berger, under dsm@rtm.local), no password and no PIN yet: Sign in with password -> Set or reset password -> the emailed code");
     console.log(`shop owner shop-owner@rtm.local: RETAIL_SHOP_OWNER in TEAFAIR (PIN ${SEED.fieldPin}), owns "${SEED.ownedShopName}", lands on Restock`);
     console.log(`shop owner new-shop-owner@rtm.local (PIN ${SEED.fieldPin}): owns "${SEED.newOwnedShopName}" (Ojodu), not in Monvelo: the consent step at checkout, once; a re-seed clears the consent`);
     console.log(`catalogue (B7): asa@rtm.local, zsa@rtm.local and shop-owner@rtm.local order from TEAFAIR (PIN ${SEED.fieldPin}); regional warehouses in Ojodu and Omole; the owner's outlet is Monvelo-ready for Purerigin`);

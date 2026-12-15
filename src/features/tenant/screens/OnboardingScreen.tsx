@@ -10,7 +10,7 @@ export function OnboardingScreen() {
     <Screen testID="onboarding">
       <View style={{ gap: 16, width: "100%", maxWidth: 560, alignSelf: "center" }}>
         <Text variant="title">Your invitations</Text>
-        <Text color="muted">Accept to join the team. You set a PIN for each team you join.</Text>
+        <Text color="muted">Your manager added you to these teams. Accept to join; next you choose a four-digit PIN for each team you join.</Text>
         {inv.failure ? <Banner tone="danger" title={inv.failure} testID="invitation-failure" /> : null}
         {inv.loadError ? <Banner tone="danger" title={inv.loadError} /> : null}
         {inv.loading && inv.items.length === 0 ? <SkeletonList rows={2} /> : null}

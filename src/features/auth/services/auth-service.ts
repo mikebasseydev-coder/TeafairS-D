@@ -31,7 +31,7 @@ export type AuthResult = { ok: true } | { ok: false; failure: AuthFailure };
 
 export const AUTH_COPY: Record<AuthFailureKind, string> = {
   no_access: "This email has no Teafair access.",
-  password_required: "This account signs in with a password.",
+  password_required: "This account signs in with a password. First time here? Tap “Set or reset password” and we email you a six-digit code.",
   invalid_password: "That email and password do not match. Check them, or set or reset your password.",
   weak_password: "Choose a stronger password: at least 12 characters, with letters and digits.",
   same_password: "That is your current password. Sign in with it, or choose another.",
