@@ -3,6 +3,7 @@
   "accept_monvelo_tenant_terms",
   "accept_tenant_invitation",
   "add_monvelo_member",
+  "apply_governed_commission_rate_change",
   "apply_shop_stock_credit",
   "appoint_client_service_manager",
   "appoint_zone_manager",

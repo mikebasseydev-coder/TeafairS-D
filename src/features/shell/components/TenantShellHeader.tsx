@@ -16,12 +16,15 @@ export function TenantShellHeader({
   onOpenQueue,
   onOpenAccount,
   onOpenPayout,
+  onOpenTraining,
 }: {
   onChangePin: () => void;
   onOpenQueue?: () => void;
   onOpenAccount?: () => void;
   /** B8b: the sheet's Payout & verification (ZSA, DSA, DSM). */
   onOpenPayout?: () => void;
+  /** 2026-12-15: Account → Training guide & sandbox, every role. */
+  onOpenTraining?: () => void;
 }) {
   const membership = useActiveMembership();
   const canSwitch = useMemberships().length > 1;
@@ -41,7 +44,7 @@ export function TenantShellHeader({
         onOpenQueue={onOpenQueue}
       />
       <TenantSwitcherSheet visible={open === "switch"} onClose={close} />
-      <AccountSheet visible={open === "account"} onClose={close} onChangePin={onChangePin} onOpenPayout={onOpenPayout} />
+      <AccountSheet visible={open === "account"} onClose={close} onChangePin={onChangePin} onOpenPayout={onOpenPayout} onOpenTraining={onOpenTraining} />
     </>
   );
 }

@@ -99,15 +99,17 @@ select tables_are('public', array[
   -- B8d: consignment SLAs, the logistics release, handling fees, realtime nudges, the daily close of business
   'stockist_slas', 'trade_stock_releases', 'stockist_handling_fees', 'trade_live_signals',
   'daily_stock_reconciliations', 'daily_stock_reconciliation_lines',
-  'dsa_premise_retailers', 'retailer_shop_pairings', 'premise_sales_attributions', 'shop_stock_credits'
-], 'public holds exactly the 118 tables');
+  'dsa_premise_retailers', 'retailer_shop_pairings', 'premise_sales_attributions', 'shop_stock_credits',
+  -- 2026-12-15: governed premise commission rate changes
+  'commission_rate_changes'
+], 'public holds exactly the 119 tables');
 
 -- every table has RLS enabled, even before Phase 2 adds policies:
 -- no table is ever readable by accident between phases
 select is(
   (select count(*)::int from pg_tables
     where schemaname = 'public' and rowsecurity),
-  118, 'RLS is enabled on all 118 tables');
+  119, 'RLS is enabled on all 119 tables');
 
 -- enums (§6.2)
 select enum_has_labels('public', 'platform_role_enum', array['PLATFORM_SUPER_ADMIN','MONVELO_OPERATOR','MONVELO_FINANCE']);

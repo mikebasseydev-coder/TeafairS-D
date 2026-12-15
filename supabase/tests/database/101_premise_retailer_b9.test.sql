@@ -9,7 +9,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(94);
+select plan(96);
 
 create function pg_temp.act(p_uid uuid, p_tenant uuid) returns void language sql as $$
   select set_config('role', 'authenticated', true),
@@ -207,6 +207,12 @@ select is((select row(a.status, a.dsa_id, a.dsm_id, a.units, a.goods_value, a.re
                       a.dsm_commission)::text from public.premise_sales_attributions a where a.order_id = pg_temp.oid('o1')),
   row('PENDING', pg_temp.u(11), pg_temp.u(10), 3.000, 12000.00, 600.00, 240.00, 120.00)::text,
   'attributed to the retailer, the DSA and the DSM at the tenant''s rates, PENDING');
+select is((select array[a.retailer_commission_bps, a.dsa_commission_bps, a.dsm_commission_bps]
+             from public.premise_sales_attributions a where a.order_id = pg_temp.oid('o1')),
+  array[500, 200, 100], 'the rates in force at booking are snapshotted on the order (2026-12-15)');
+select throws_ok($$ update public.premise_sales_attributions set dsa_commission = 1, dsa_commission_bps = 1
+                     where order_id = pg_temp.oid('o1') $$,
+  '42501', 'an order''s commission is fixed when it is booked', 'a booked order''s commission never moves');
 select is((select array[o.fulfilment_warehouse_id::text, (select sum(r.quantity)::text from public.stock_reservations r
                                                           where r.order_id = o.id and r.status = 'RESERVED')]
              from public.orders o where o.id = pg_temp.oid('o2')),

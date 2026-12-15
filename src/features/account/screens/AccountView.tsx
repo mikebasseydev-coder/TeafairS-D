@@ -73,6 +73,7 @@ export type AccountViewProps = {
   onOpenGallery?: () => void;
   /** B8b: Payout & verification. */
   onOpenPayout?: () => void;
+  onOpenTraining?: () => void;
   onRefresh: () => void;
   onBack?: () => void;
   safeTop?: number;
@@ -280,6 +281,9 @@ export function AccountView(p: AccountViewProps) {
           onPress={p.onOpenInbox}
           testID="account-inbox"
         />
+        {p.onOpenTraining ? (
+          <ActionRow icon="check" title="Training guide & sandbox" subtitle="Your chain, your steps, and safe practice" onPress={p.onOpenTraining} testID="account-training" />
+        ) : null}
       </ActionGroup>
 
       <ActionGroup title="This phone" testID="account-device">

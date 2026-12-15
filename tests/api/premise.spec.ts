@@ -127,7 +127,9 @@ test("Finance clears it; the owner puts it on the counter; the credit waits for 
   expect(ready.status()).toBe(200);
   const body = await ready.json();
   expect(body.status).toBe("READY_FOR_PICKUP");
-  expect(JSON.stringify(body)).not.toMatch(/\b\d{6}\b/);
+  // never the code; the order's reference (TR- and six hex characters) may be all digits
+  const { reference: _ref, ...rest } = body as Record<string, unknown>;
+  expect(JSON.stringify(rest)).not.toMatch(/\b\d{6}\b/);
 
   const db = openDb();
   try {

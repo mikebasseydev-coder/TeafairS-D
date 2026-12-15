@@ -973,6 +973,17 @@ export async function premiseState(retailerId: string): Promise<{ orderId: strin
   }
 }
 
+/** B9 (Redmi 1.7): how many orders the retailer has placed. */
+export async function premiseOrderCount(retailerId: string): Promise<number> {
+  const db = sql();
+  try {
+    const [r] = await db<{ n: number }[]>`select count(*)::int as n from public.orders where premise_retailer_id = ${retailerId}`;
+    return r.n;
+  } finally {
+    await db.end();
+  }
+}
+
 /** B9: Finance's clearance of a premise order, as approve_trade_order_payment would (a fixture). */
 export async function clearPremiseOrder(orderId: string, financeId: string): Promise<void> {
   const db = sql();

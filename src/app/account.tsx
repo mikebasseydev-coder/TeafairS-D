@@ -33,6 +33,7 @@ export default function AccountRoute() {
       onSwitch={canSwitch ? () => setSwitching(true) : undefined}
       onOpenGallery={__DEV__ ? () => router.push("/gallery") : undefined}
       onOpenPayout={() => router.push("/payout")}
+      onOpenTraining={() => router.push("/training")}
       />
       <TenantSwitcherSheet visible={switching} onClose={() => setSwitching(false)} />
     </>

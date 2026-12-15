@@ -11,7 +11,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { setPin, signIn } from "./support/flows";
 import { SMALL_PHONE, expectNothingCut } from "./support/layout";
-import { clearPremiseOrder, ensureGatewaySecret, latestCode, premiseDesk, premiseState } from "./support/stack";
+import { clearPremiseOrder, ensureGatewaySecret, latestCode, premiseDesk, premiseOrderCount, premiseState } from "./support/stack";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(240_000);
@@ -118,6 +118,48 @@ test.describe("at 360 dp", () => {
     await expectNothingCut(dsa.getByTestId(`dsa-order-${reference}`));
     await expect(dsa.getByTestId("tab-orders")).not.toContainText(d.phone);
     await dsa.context().close();
+  });
+});
+
+test.describe("at 360 dp, in Airplane Mode (Redmi 1.7, 2026-12-15)", () => {
+  test.use({ viewport: SMALL_PHONE });
+
+  test("a shop pickup booked offline from the saved shelf queues and is placed once on reconnect", async ({ page, context }) => {
+    const d = await premiseDesk("b9off");
+    const sentKeys: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().endsWith("/rest/v1/rpc/place_premise_order") && r.method() === "POST") sentKeys.push((r.postDataJSON() as { p_idempotency_key: string }).p_idempotency_key);
+    });
+    await enter(page, d.retailer.email, "reseller", "password");
+
+    // online once: the shelf is read and saved on the phone
+    await page.getByTestId("tabbar-book").click();
+    await expect(page.getByTestId("book-mode-SHOP_PICKUP")).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId("tabbar-today").click();
+
+    // Airplane Mode: the saved shelf with its time; the order queues on the phone
+    await context.setOffline(true);
+    await page.getByTestId("tabbar-book").click();
+    await expect(page.getByTestId("book-saved")).toContainText("Prices and stock as read at", { timeout: 20_000 });
+    await expect(page.getByTestId("book-offline-empty")).toHaveCount(0);
+    await page.getByTestId("book-mode-SHOP_PICKUP").click();
+    await page.getByTestId(`book-shop-${d.shopId}`).click();
+    await page.getByTestId("premise-step-PURERIGIN-COCONUT-OIL-200ML-plus").click();
+    await expect(page.getByTestId("book-total")).toHaveText("₦12,000");
+    await page.getByTestId("book-place").click();
+    // placing opens Orders; Book keeps the confirmation
+    await page.getByTestId("tabbar-book").click();
+    await expect(page.getByTestId("book-placed")).toContainText("₦12,000");
+    await expect(page.getByTestId("book-queued-offline")).toContainText("Offline — will send when connected");
+    await expectNothingCut(page.getByTestId("book-queued-offline"));
+    expect((await premiseState(d.retailer.id)).orderId).toBeNull();
+
+    // back online: placed once, with the key made at enqueue
+    await context.setOffline(false);
+    await expect.poll(async () => (await premiseState(d.retailer.id)).orderId, { timeout: 40_000 }).not.toBeNull();
+    await expect(page.getByTestId("book-queued-offline")).toHaveCount(0, { timeout: 20_000 });
+    expect(new Set(sentKeys).size).toBe(1);
+    expect(await premiseOrderCount(d.retailer.id)).toBe(1);
   });
 });
 

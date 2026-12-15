@@ -13,6 +13,7 @@ import { runResets } from "@/shared/storage/reset-registry";
 import { forgetOpenStores } from "@/shared/storage/mmkv";
 import { secureAuthStorage } from "@/shared/storage/secure";
 import { log } from "@/shared/observability/log";
+import { decodeClaims, type Claims } from "./claims";
 
 export type AuthFailureKind =
   | "no_access"
@@ -166,6 +167,44 @@ export async function refreshSession(): Promise<Session | null> {
   const { data, error } = await supabase().auth.refreshSession();
   if (error) (staleSession(error) ? log.info : log.warn)("auth.refresh_failed", { status: error.status, code: error.code });
   return data.session;
+}
+
+/** Waits between refreshes after an accepted invitation: about 6 s in all. */
+export const MEMBERSHIP_REFRESH_DELAYS_MS = [0, 400, 800, 1600, 3200] as const;
+
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * After accept_tenant_invitation (B2 flake, 2026-12-15): the Custom Access
+ * Token Hook can be slow under load, so one refresh may come back without
+ * the new tenant (or fail), and the app would show "No access yet" until
+ * the next. Refresh again, with backoff, until the token carries a tenant
+ * it did not carry before; give up after the last wait and return what the
+ * last refresh gave. A refresh token the server no longer knows ends it at
+ * once: the person signs in again.
+ */
+export async function refreshUntilNewMembership(
+  delays: readonly number[] = MEMBERSHIP_REFRESH_DELAYS_MS,
+  wait: (ms: number) => Promise<void> = pause,
+): Promise<{ session: Session | null; claims: Claims; attempts: number; joined: boolean }> {
+  const before = decodeClaims((await supabase().auth.getSession()).data.session?.access_token).tenantIds;
+  let session: Session | null = null;
+  let attempts = 0;
+  for (const ms of delays) {
+    if (ms > 0) await wait(ms);
+    attempts++;
+    const { data, error } = await supabase().auth.refreshSession();
+    if (error) {
+      (staleSession(error) ? log.info : log.warn)("auth.refresh_failed", { status: error.status, code: error.code, attempt: attempts });
+      if (staleSession(error)) break;
+      continue;
+    }
+    session = data.session;
+    const claims = decodeClaims(session?.access_token);
+    if (claims.tenantIds.some((t) => !before.includes(t))) return { session, claims, attempts, joined: true };
+  }
+  log.warn("auth.membership_refresh_exhausted", { attempts });
+  return { session, claims: decodeClaims(session?.access_token), attempts, joined: false };
 }
 
 /**

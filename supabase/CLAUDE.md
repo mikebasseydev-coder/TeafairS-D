@@ -39,6 +39,7 @@ the authority; this file is the working summary.
 | B8c. Central warehouse (LM) workspace, FINANCE_OFFICER and the bank transfer gate | done (local) |
 | B8d. Consignment depots: SLAs, the Finance + logistics release gate, handling fees, live depot stock, daily COB | done (local) |
 | B9. Premise-based retailers, DSA pairing, shop pickups and stock credit | done (local) |
+| B9 follow-up: governed premise commission rates (500/150/50 bps) and the per-order snapshot | done (local) |
 | 4. Client offline queue | Spec B slice B5 built locally (2026-12-04): the queue in `src/shared/network/queue/`, team chat; tenant-scoped chat reads (migration `20261207120000`, pgTAP 091); B5b: Deliveries and funding reads (migration `20261208120000`, pgTAP 092) and tenant-scoped realtime; B6: the manager account and the Action Inbox (migration `20261209120000`, pgTAP 093); B7: the trade catalogue and field checkout (migration `20261210120000`, pgTAP 094); its 2026-12-08 amendment, owner orders and Monvelo on demand (migration `20261211120000`, pgTAP 095) |
 
 Linked to remote project `vwmjyfjdwrohfizljxrq`. Per the 2026-10-15 push
@@ -981,7 +982,8 @@ verified; `SHOP_PICKUP` is paid first by `BANK_TRANSFER` cleared by Finance
   `orders_premise_void` voids a PENDING attribution on cancel or refund.
 - **Settings** (migration only, like the web commission): `tenant_settings.shop_pickup_handling_fee_per_unit`
   (100), `premise_retailer_commission_bps`, `dsa_commission_bps`,
-  `dsm_commission_bps` (0 until the user sets rates).
+  `dsm_commission_bps` (500, 150 and 50 bps since `20261219120000`; see
+  below).
 - **B8 changes.** Finance's clearance is the total less credit applied
   (`get_trade_payments_to_clear` shows `credit_applied` and `to_pay`); the
   stock sweep and the COB use `trade_payment_cleared` (credit counts);
@@ -998,8 +1000,43 @@ verified; `SHOP_PICKUP` is paid first by `BANK_TRANSFER` cleared by Finance
   and a direct dispatch awaiting Finance.
 - **Deploy:** push both migrations (the enum first, alone), then deploy
   `trade-pickup-ready` and redeploy `trade-order-dispatch` and
-  `trade-delivery-code` (the pickup wording). Set the commission rates in a
-  migration once agreed.
+  `trade-delivery-code` (the pickup wording).
+
+**Governed commission rates (user rulings 2026-12-15).** Migration
+`20261219120000_premise_commission_governance`, pgTAP 102 (001 and 101
+updated), local only.
+
+- Rates: `PREMISE_RETAILER` 500 bps (5.0%), DSA 150 (1.5%), DSM 50 (0.5%),
+  for every tenant and as the column defaults.
+- **The lock.** The trigger `tenant_settings_commission_lock` refuses any
+  change of the three rates (42501), the table owner and the service role
+  included, unless the same transaction wrote the matching
+  `commission_rate_changes` row; an insert may take only the defaults.
+  `commission_rate_changes` is append-only (a trigger refuses UPDATE,
+  DELETE and TRUNCATE for every role); TENANT_ADMIN, CSM, FINANCE_OFFICER
+  and ZSM read it.
+- `apply_governed_commission_rate_change(key, retailer_bps, dsa_bps,
+  dsm_bps, meeting_reference, decision_summary, csm_name,
+  tenant_contact_name, zsm_approval_ref, written_instruction_ref)`: **the
+  tenant's CLIENT_SERVICE_MANAGER only** (the TENANT_ADMIN is a read-only
+  login, A6 §16, and the ruling says the Admin never changes a rate); each
+  reference at least 10 characters (the summary up to 2000, the rest 200);
+  0..10000 bps; no-op refused; audited. No screen edits a rate.
+- **The snapshot.** `premise_sales_attributions` gains
+  `retailer_commission_bps`, `dsa_commission_bps`, `dsm_commission_bps`.
+  The trigger `premise_sales_attributions_snapshot` writes the rates in force
+  and the amounts at booking (the DSM's 0 with no DSM), and
+  `premise_sales_attributions_frozen` refuses any later change of rates,
+  amounts, value or units (only the status moves). Orders booked before the
+  migration keep 0 bps.
+- Not in it: Monvelo on DSA-booked premise sales (the ruling's point 1). It
+  needs the premise as a Monvelo borrower; the draft is
+  `docs/superpowers/specs/2026-12-15-addendum-a6-premise-monvelo-borrower-design.md`.
+- **Open (deviation to confirm):** A6 §16 "every tenant agreement cites a
+  decision" would also cite a `FEES` contact-report decision; the ruling's
+  six references stand in for it, so 049's scan does not cover
+  `tenant_settings`.
+- **Deploy:** push the migration after B9's.
 
 ### Onboarding: invitations and the membership PIN (2026-11-25)
 

@@ -2,14 +2,13 @@
 // (a paired shop's shelf, the stockist depot, or a dispatch to the premise),
 // the shop for a pickup, and whole packs at the wholesale price. Every order
 // is a bank transfer cleared by Finance first; it goes through the offline
-// queue. At 360 dp the steps stack; the total and the button stay above the
-// keyboard.
+// queue. With no signal the shelf saved on this phone is shown with its time
+// and the order still queues (Redmi 1.7, 2026-12-15). At 360 dp the steps
+// stack; the total and the button stay above the keyboard.
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
-import { useClaims } from "@/features/auth";
-import { naira } from "@/shared/format";
-import { useLiveRead } from "@/shared/network/live-read";
+import { lagosTime, naira } from "@/shared/format";
 import { Banner, Button, Card, ChoiceButtons, EmptyState, KeyboardAwareScroll, SectionHead, SkeletonList, Stepper, Text, TileCaption } from "@/shared/ui";
 import {
   MODE_WORDS,
@@ -23,7 +22,9 @@ import {
   type FulfilmentMode,
   type PremiseItem,
 } from "../services/reseller-reply";
-import { queuePremiseOrder, readPremiseCatalogue } from "../services/reseller-service";
+import { usePremiseEntries } from "../hooks/use-premise-landed";
+import { usePremiseShelf } from "../hooks/use-premise-shelf";
+import { queuePremiseOrder } from "../services/reseller-service";
 
 function PremiseItemRow({ item, mode, packs, onStep }: { item: PremiseItem; mode: FulfilmentMode; packs: number; onStep: (d: 1 | -1) => void }) {
   const avail = availableFor(item, mode);
@@ -50,9 +51,9 @@ function PremiseItemRow({ item, mode, packs, onStep }: { item: PremiseItem; mode
 }
 
 export function BookOrderScreen({ onPlaced, testID }: { onPlaced: () => void; testID?: string }) {
-  const { activeTenantId } = useClaims();
-  const live = useLiveRead(activeTenantId ? `premise-catalogue:${activeTenantId}` : null, readPremiseCatalogue);
+  const live = usePremiseShelf();
   const refresh = live.refresh;
+  const entries = usePremiseEntries();
   useFocusEffect(
     useCallback(() => {
       refresh();
@@ -61,10 +62,12 @@ export function BookOrderScreen({ onPlaced, testID }: { onPlaced: () => void; te
   const [picked, setPicked] = useState<FulfilmentMode | null>(null);
   const [shopPicked, setShopPicked] = useState<string | null>(null);
   const [cart, setCart] = useState<Cart>({});
-  const [placed, setPlaced] = useState<string | null>(null);
+  const [placed, setPlaced] = useState<{ words: string; id: string } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
-  const c = live.view;
+  const c = live.catalogue;
+  const placedEntry = placed ? entries.find((e) => e.id === placed.id) : undefined;
+  const placedWaiting = placedEntry?.status === "PENDING" || placedEntry?.status === "IN_FLIGHT";
   const modes = useMemo(() => (c ? availableModes(c) : []), [c]);
   const mode = picked && modes.includes(picked) ? picked : (modes[0] ?? null);
   const shopId = mode === "SHOP_PICKUP" ? (shopPicked ?? (c?.shops.length === 1 ? c.shops[0].shop_id : null)) : null;
@@ -80,10 +83,10 @@ export function BookOrderScreen({ onPlaced, testID }: { onPlaced: () => void; te
   const onPlace = () => {
     if (!c || !mode || why) return;
     try {
-      queuePremiseOrder({ lines: cartLines(items, cart), mode, shopId, totalWords: naira(total) });
+      const id = queuePremiseOrder({ lines: cartLines(items, cart), mode, shopId, totalWords: naira(total) });
       setCart({});
       setFailed(null);
-      setPlaced(`${naira(total)} · ${MODE_WORDS[mode].label}`);
+      setPlaced({ words: `${naira(total)} · ${MODE_WORDS[mode].label}`, id });
       onPlaced();
     } catch (e) {
       setFailed(e instanceof Error ? e.message : "The order could not be queued.");
@@ -97,12 +100,23 @@ export function BookOrderScreen({ onPlaced, testID }: { onPlaced: () => void; te
           <Text variant="title">Book an order</Text>
           <TileCaption>You pay Teafair by bank transfer first. The goods move once Finance confirms it.</TileCaption>
         </View>
-        {placed ? <Banner tone="success" title="Order queued" message={`${placed}. It is placed as soon as this phone is online.`} testID="book-placed" /> : null}
+        {placed ? <Banner tone="success" title="Order queued" message={`${placed.words}. It is placed as soon as this phone is online.`} testID="book-placed" /> : null}
+        {placed && live.offline && placedWaiting ? (
+          <Banner tone="warning" title="Offline — will send when connected" message="The order waits on this phone, once only, and sends by itself." testID="book-queued-offline" />
+        ) : null}
         {failed ? <Banner tone="danger" title={failed} testID="book-failed" /> : null}
         {live.error && !live.offline ? (
           <Banner tone="danger" title={resellerRefusal(live.error)} action={{ label: "Try again", onPress: refresh }} testID="book-error" />
         ) : null}
-        {live.offline && !c ? <Banner tone="warning" title="Offline" message="The shelf appears when this phone is back online." /> : null}
+        {live.offline && !c ? <Banner tone="warning" title="Offline" message="The shelf appears when this phone is back online." testID="book-offline-empty" /> : null}
+        {live.source === "saved" && live.savedAt ? (
+          <Banner
+            tone="warning"
+            title={`${live.offline ? "Offline · " : ""}Prices and stock as read at ${lagosTime(new Date(live.savedAt).toISOString())}`}
+            message="You can still place the order. Teafair checks prices and stock when it sends."
+            testID="book-saved"
+          />
+        ) : null}
         {live.loading && !c ? <SkeletonList rows={4} /> : null}
         {c && modes.length === 0 ? (
           <EmptyState title="Nothing to book yet" message="Ask your direct sales agent to pair a nearby shop with your premise." testID="book-no-modes" />

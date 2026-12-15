@@ -27,6 +27,8 @@ export type AccountScreenProps = {
   onOpenGallery?: () => void;
   /** B8b: Payout & verification. */
   onOpenPayout?: () => void;
+  /** 2026-12-15: Training guide & sandbox. */
+  onOpenTraining?: () => void;
 };
 
 const CLOSED: NameEdit = { editing: false, draft: "", saving: false, note: null };
@@ -90,6 +92,7 @@ export function AccountScreen(props: AccountScreenProps) {
         signingOut={out.busy}
         onOpenGallery={props.onOpenGallery}
         onOpenPayout={props.onOpenPayout}
+        onOpenTraining={props.onOpenTraining}
         onRefresh={refresh}
         onBack={props.onBack}
         safeTop={insets.top}

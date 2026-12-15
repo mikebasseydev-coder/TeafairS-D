@@ -41,6 +41,8 @@ export default function ShellLayout() {
         onOpenAccount={hasAccountScreen(role) ? () => router.push("/account") : undefined}
         // B8b: the sheet's way to Payout & verification for the ZSA, DSA and DSM (the STOCKIST has its Account tab)
         onOpenPayout={hasPayout(role) && !hasAccountScreen(role) && role !== "STOCKIST" ? () => router.push("/payout") : undefined}
+        // 2026-12-15: every role's Training guide & sandbox
+        onOpenTraining={() => router.push("/training")}
       />
       <Tabs key={shell.kind} style={{ flex: 1 }}>
         <TabSlot />
