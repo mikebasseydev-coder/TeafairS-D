@@ -1,21 +1,16 @@
 # TeafairWeb + Vercel: Phase 1 plan
 
-**Date:** 2026-12-15 · **Status:** plan, awaiting the repository and Vercel access (step 0)
+**Date:** 2026-12-15 · **Status:** steps 1–3 done 2026-12-16 (inspection only); the gap register (§4) awaits the user's review. No fix applied, nothing deployed.
 **Order (user, 2026-12-15):** Phase 1 TeafairWeb + Vercel → Phase 2 Infobip WhatsApp → Phase 3 Slice B10 Paystack.
 **Scope of Phase 1:** inspect, then list the gaps. **No fixes are made until the gap list is reviewed.**
 
-## 0. Blocker: the TeafairWeb repository is not reachable from this workspace
+## 0. Access (resolved 2026-12-16)
 
-- TeafairWeb is "its own repository" (Spec B §2). It is not on this machine:
-  `C:\Users\Master\dev` holds only `TeafairS-D`, and
-  `C:\Users\Master\Desktop\Program Files\Teafair` is an older copy of this repository (no web app, no `vercel.json`).
-- `github.com/mikebasseydev-coder/Teafairweb` and `.../TeafairWeb` answer "not found" to an unauthenticated
-  `git ls-remote`, so the repository is private, under another name, or under another owner. `gh` is not installed.
-- **Needed from the user:**
-  1. the repository URL (or a local path), cloned beside this one, e.g. `C:\Users\Master\dev\TeafairWeb`;
-  2. Vercel access: either `vercel login` on this machine (then `vercel link` and `vercel env ls`, which show names, not values),
-     or screenshots of the project's Settings → General (framework, build, output, Node version), Git (production branch),
-     Domains, and Environment Variables (names and their environments only; **never paste values**).
+- Repository `github.com/mikebasseydev-coder/teafairweb`, cloned at `C:\Users\Master\dev\teafairweb`.
+- Vercel project `teafairweb` under the `Teafair` team, linked (`.vercel/`). The CLI runs as `npx vercel@69.2.0`
+  (not installed globally). No variable value was printed: values were pulled to a scratch file, tested against
+  patterns, and the file deleted. Supabase URL secrets were checked by comparing their SHA-256 digests.
+- There is no PDF of this plan; this file is the plan.
 
 ## 1. What TeafairWeb must match (the backend contract, from this repository)
 
@@ -149,13 +144,54 @@ the real client IP in the header `client-ip.ts` trusts.
 - [ ] Port `secret-scoping` (Ruling 46 rule 3) to the TeafairWeb repository and CI.
 - [ ] CSP allowing only the Supabase project, Turnstile and Paystack origins.
 
-## 4. Step 3: the gap register (filled after steps 1–2)
+## 4. Step 3: the gap register (2026-12-16)
 
-| # | Severity | Area | Finding | Evidence (file:line / Vercel setting) | Proposed fix |
+### 4.1 What the inspection found
+
+| Item | Finding |
+|---|---|
+| TeafairWeb code | **None.** GitHub has no commit (`git ls-remote` lists no ref). The clone holds only `.gitignore` (`.vercel`, `.env*`), `.env.local` (Vercel's `VERCEL_OIDC_TOKEN` only, ignored) and `.vercel/`. §2's build checks and §3.3–§3.9's code checks have nothing to inspect, so they become build requirements (4.3). |
+| Vercel project | Vite preset; `pnpm install`, `pnpm build`, output `dist`; root `.`; Node 26.x (local 26.13.1); Git `mikebasseydev-coder/teafairweb`, production branch `main`. **No deployment.** |
+| Vercel env | Production only: `VITE_SUPABASE_URL` (the production project, ok), `VITE_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_`, ok), `VITE_SUPPORT_EMAIL` (`support@teafairweb.com`, ok), `VITE_APP_URL` (**`www.teafairweb.com`, no scheme**). No value holds `sb_secret_` or `service_role`. Preview and Development: none. |
+| Domain | `teafairweb.com` is on **Vercel nameservers** (Namecheap is the registrar only); the apex → `www` 308 is a Vercel domain redirect. Both hosts answer 404 `DEPLOYMENT_NOT_FOUND`; Vercel sends HSTS `max-age=63072000`. DNS: ALIAS (apex, `*`) and CAA only: **no MX, SPF, DKIM or DMARC.** |
+| Supabase remote | `vwmjyfjdwrohfizljxrq`, `eu-west-1`. **129 of 157 migrations applied** (through `20261125130000`, the onboarding PIN); **28 pending** (`20261127120000` admin provisioning … `20261220120000` G1). **36 of 43 functions deployed**; not deployed: `dashboard-read`, `restock-read`, `trade-order-dispatch`, `trade-delivery-code`, `trade-delivery-confirm`, `trade-pickup-ready`, `account-invite`. CLAUDE.md's "29 migrations, six functions" is stale. |
+| Function secrets | `WEB_ALLOWED_ORIGINS` = `https://teafairweb.com,https://www.teafairweb.com` (ok). `WEB_CHECKOUT_CALLBACK_URL` = `https://teafairweb.com/checkout/complete` (apex). `AUTH_SITE_URL` matches neither origin. **Absent:** `WEB_SUPPORT_TICKET_URL`, `AUTH_EMAIL_FROM`, `SUPPORT_EMAIL_FROM`, `AUTH_EMAIL_REDIRECT_URLS`, `SENTRY_DSN`, `SEND_SMS_HOOK_SECRET` (parked), `WHATSAPP_ACCESS_TOKEN` (Phase 2). |
+
+### 4.2 Gaps
+
+| # | Sev | Area | Finding | Evidence | Proposed fix |
 |---|---|---|---|---|---|
-| G1 | High | backend | Account creation for first-time invitees (3.7) | `resolve_verified_account`; `enable_signup = false` | ruling + `account-invite` gateway |
-| G2 | High | deploy | Remote at A1/A2 vs branch at B9 (3.1) | CLAUDE.md remote state | per-environment target decision |
-| … | | | | | |
+| G1 | High | backend | No account for a first-time invitee | `resolve_verified_account`; sign-up off | **Done** in `2646336`: `account-invite` (local, not deployed) |
+| G2 | High | deploy | The remote lacks the 28 migrations the admin portal needs: `provision_tenant`, `upsert_tenant_skus`, `post_opening_stock` (`20261127120000`), B8a password sign-in, B8b–B9, G1. A portal built on this branch fails on the remote. | `supabase migration list` | Push the 28 in order with each section's deploy notes (`supabase/CLAUDE.md`), deploy the 7 functions, redeploy `auth-verify-claims` and `send-auth-email` (B8a). A separate, approved step. |
+| G3 | High | repo | No TeafairWeb code, and with the Git link **the first push to `main` is a production deploy** | empty remote; production branch `main` | Build on a feature branch behind Preview protection; merge to `main` only once 4.3 holds |
+| G4 | High | email | `support@teafairweb.com` cannot receive (no MX); Resend cannot send as `teafairweb.com` (no SPF/DKIM); `AUTH_EMAIL_FROM` and `SUPPORT_EMAIL_FROM` are absent, so codes go from Resend's sandbox sender, which delivers only to the Resend account's own address: **real invitees get no sign-in or reset code** | `vercel dns ls`; secrets list | MX for the mailbox provider, Resend's SPF and DKIM, and DMARC, in **Vercel DNS**; verify the domain in Resend; set `AUTH_EMAIL_FROM` and `SUPPORT_EMAIL_FROM` |
+| G5 | High | auth | `AUTH_SITE_URL` is neither teafairweb origin: recovery links and the redirect allow-list will not land on `https://www.teafairweb.com/reset-password` | digest check | `AUTH_SITE_URL=https://www.teafairweb.com`; the Auth dashboard's Site URL and exact redirect URLs (`/`, `/reset-password`), no wildcards (not readable by the CLI: check by hand) |
+| G6 | High | storefront | No Turnstile site key on Vercel; checkout, phone verification and ticket open all require Turnstile | `vercel env ls` | `VITE_TURNSTILE_SITE_KEY` (public), the pair of `TURNSTILE_SECRET_KEY` |
+| G7 | Medium | Vercel env | `VITE_APP_URL` has no scheme: an absolute URL built from it (`redirectTo`, canonical, OG) becomes relative | pattern check | `https://www.teafairweb.com` |
+| G8 | Medium | Vercel env | No Preview or Development variables: previews build with no backend, and Preview URLs are not allowed origins | `vercel env ls` | Preview → a staging Supabase project with its own exact origins, or Preview off; **never** the production project for Preview |
+| G9 | Medium | email | `WEB_SUPPORT_TICKET_URL` absent: A7's buyer ticket emails (deployed) defer every 5 minutes, for ever | secrets list | `https://www.teafairweb.com/support/ticket` once the route exists |
+| G10 | Medium | payments | The Paystack callback is on the apex: an extra 308 hop and a host other than the app's | digest check | `https://www.teafairweb.com/checkout/complete` |
+| G11 | Medium | legal | The operator identity for every public page ("Operated by Teafair Ventures", CAC address, `+234` phone, `support@teafairweb.com`) exists nowhere; the Privacy Policy (NDPA 2023: controller; processors Supabase and Upstash in eu-west-1, Resend, Paystack, Sentry when on) and the A5 refund text need counsel | no repo | The user supplies the CAC address and phone; counsel's texts; the refund text ships as a new policy version (R20) |
+| G12 | Medium | headers | No `vercel.json`: no CSP or security headers; SPA routes 404 on reload | no repo | SPA rewrite to `/index.html`; CSP `default-src 'self'`, `connect-src` the project origin, Turnstile and Paystack only; `frame-ancestors 'none'`; `Referrer-Policy`, `Permissions-Policy`, `X-Content-Type-Options` |
+| G13 | Medium | storage | The app bundles product images (`image_key` → `assets/products/*.webp`); the web has none, and every bucket is private | B7 notes | Ruling: copy the images into the web build, or one public `catalogue-images` bucket. Never cache a signed URL at the CDN; no Vercel image optimisation over private objects |
+| G14 | Low | docs | CLAUDE.md's remote state is stale | 4.1 | Correct it with G2's push |
+| G15 | Low | ops | `SENTRY_DSN` absent: function errors go unreported | secrets list | Set it with `SENTRY_ENVIRONMENT=production` |
+| G16 | Low | region | `iad1` is Vercel's Sandbox region, not a function region; the SPA is served from the edge | `project inspect` | If serverless functions are ever added, pin them to `dub1` (near `eu-west-1`) |
+
+### 4.3 Build requirements for the TeafairWeb code (from §3; nothing to inspect yet)
+
+1. Vite SPA on `pnpm`, with `packageManager` and `engines.node` 26 pinned; `pnpm build` → `dist`.
+2. One browser client on `VITE_SUPABASE_PUBLISHABLE_KEY`; no `sb_secret_` or service role anywhere; `secret-scoping`
+   (R46 rule 3) ported into its CI.
+3. Storefront: the public gateways only, called **directly from the browser** (no proxy, so `client-ip.ts` sees the
+   buyer); A5 consent fields and phone verification; no discounts; `transport_fare` shown; `?ref=TK-XXXXXX` pre-filled.
+4. Admin portal: password sign-in only (B8a) with `/reset-password`; roles from the JWT for display only; TENANT_ADMIN
+   read-only except A7 tickets; invitations through `account-invite`; every write an RPC with a `p_idempotency_key`
+   made once per attempt; no tenant id except the platform-admin RPCs; the §3.5 error map.
+5. Data: types generated **after** G2's push; the new names (`web_pos_*`, `POS_AGENT`, `p_contact`, `create_zone`); no
+   `select('*')` on `payments`, `tenant_users`, `retail_shops`, `otp_challenges`; buyer contacts only through
+   `order_contacts`; nothing personal in URLs, analytics or logs.
+6. Branding: "Teafair Ventures" on every public page; `teafair-rtm` only internally.
 
 Severity: **High** = security, data exposure or a broken money/auth path; **Medium** = broken feature or deploy drift;
 **Low** = hygiene.
