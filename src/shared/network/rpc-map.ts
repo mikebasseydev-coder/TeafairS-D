@@ -126,7 +126,6 @@ export const APP_RPCS = [
   "place_premise_order",
   "cancel_premise_order",
   "get_dsa_workspace",
-  "register_premise_retailer",
   "reassign_premise_retailer",
   "pair_retailer_shop",
   "unpair_retailer_shop",

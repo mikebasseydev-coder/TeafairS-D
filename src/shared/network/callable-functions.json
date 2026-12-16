@@ -19,6 +19,7 @@
   "assign_tenant_ticket",
   "assign_ticket",
   "attach_contact_report_hard_copy",
+  "begin_account_invite",
   "can_upload_monvelo_cover",
   "cancel_monvelo_financing",
   "cancel_premise_order",

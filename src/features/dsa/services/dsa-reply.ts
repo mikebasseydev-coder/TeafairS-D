@@ -101,7 +101,7 @@ export const EMPTY_REGISTER: RegisterDraft = { contact: "", premiseName: "", kin
 /** Why the registration cannot be sent yet, or null. A DSM names the DSA. */
 export function registerRefusal(d: RegisterDraft, role: "DSA" | "DSM"): string | null {
   const contact = d.contact.trim();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact) && !/^\+?\d{10,14}$/.test(contact)) return "Type the retailer's verified email (or phone).";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) return "Type the retailer's email address.";
   if (d.premiseName.trim().length < 2) return "Name the premise.";
   if (!d.kind) return "Choose the kind of premise.";
   if (d.address.trim().length < 5) return "Type the premise's address.";

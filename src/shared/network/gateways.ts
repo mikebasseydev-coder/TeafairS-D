@@ -46,6 +46,17 @@ export const gatewaySchemas = {
   "trade-delivery-confirm": z.object({ idempotency_key: uuid, order_id: uuid, code: code6 }),
   // B9: the shop owner puts a paid shop pickup on the counter
   "trade-pickup-ready": z.object({ idempotency_key: uuid, order_id: uuid }),
+  // G1: a premise registration that creates the retailer's account when there is none (the app's only use)
+  "account-invite": z.object({
+    kind: z.literal("PREMISE_RETAILER"),
+    idempotency_key: uuid,
+    email: z.string().trim().toLowerCase().max(254).regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/),
+    full_name: z.string().trim().min(2).max(80).regex(/^[^\d@]+$/).optional(),
+    premise_name: z.string().trim().min(2).max(120),
+    premise_kind: z.enum(["SHOP", "MALL", "SCHOOL", "OFFICE", "MARKET", "HOSPITAL", "OTHER"]),
+    address: z.string().trim().min(5).max(300),
+    dsa_member_id: uuid.optional(),
+  }),
   "support-staff-attachment": z.object({ idempotency_key: uuid, ticket_id: uuid, ...photo }),
   "monvelo-agent-register": z.discriminatedUnion("action", [
     z.object({

@@ -186,6 +186,14 @@ test.describe("on a tablet", () => {
     await dsa.getByTestId("dsa-register-send").click();
     // the owner is already a member of the brand: the database's own words
     await expect(dsa.getByTestId("dsa-register-note")).toContainText("already a member", { timeout: 20_000 });
+
+    // G1: a first-time retailer with no Teafair account is registered through account-invite
+    await dsa.getByTestId("dsa-register-contact").locator("input").fill(`b9t-new-${Date.now()}@rtm.local`);
+    await dsa.getByTestId("dsa-register-name").locator("input").fill("Brand New Kiosk");
+    await dsa.getByTestId("dsa-register-kind-SHOP").click();
+    await dsa.getByTestId("dsa-register-address").locator("input").fill("9 New Road, Ikeja");
+    await dsa.getByTestId("dsa-register-send").click();
+    await expect(dsa.getByTestId("dsa-register-note")).toContainText("Registered.", { timeout: 20_000 });
     await dsa.context().close();
   });
 });

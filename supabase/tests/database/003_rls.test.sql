@@ -104,6 +104,8 @@ select is(
      -- B8b: the delivery code hashes and the payout profile (BVN, account) have no API reader
      and t.tablename <> 'trade_delivery_codes'
      and t.tablename <> 'agent_payout_profiles'
+     -- G1: the account-invite request log (digests only) has no API reader
+     and t.tablename <> 'account_invite_requests'
      and not exists (select 1 from pg_policies p
                      where p.schemaname = 'public' and p.tablename = t.tablename and p.cmd = 'SELECT')),
   0, 'every public table has a SELECT policy');

@@ -21,6 +21,7 @@ const BY_CODE: Record<string, { http: number; class: ErrorClass }> = {
   "23505": { http: 409, class: "conflict" },
   TF001: { http: 409, class: "conflict" },
   TF002: { http: 409, class: "conflict" },
+  TF003: { http: 429, class: "business" },
   "40001": { http: 503, class: "transient" },
   "55P03": { http: 503, class: "transient" },
 };

@@ -40,6 +40,7 @@ the authority; this file is the working summary.
 | B8d. Consignment depots: SLAs, the Finance + logistics release gate, handling fees, live depot stock, daily COB | done (local) |
 | B9. Premise-based retailers, DSA pairing, shop pickups and stock credit | done (local) |
 | B9 follow-up: governed premise commission rates (500/150/50 bps) and the per-order snapshot | done (local) |
+| G1. Accounts for first-time invitees (`account-invite`) | done (local) |
 | 4. Client offline queue | Spec B slice B5 built locally (2026-12-04): the queue in `src/shared/network/queue/`, team chat; tenant-scoped chat reads (migration `20261207120000`, pgTAP 091); B5b: Deliveries and funding reads (migration `20261208120000`, pgTAP 092) and tenant-scoped realtime; B6: the manager account and the Action Inbox (migration `20261209120000`, pgTAP 093); B7: the trade catalogue and field checkout (migration `20261210120000`, pgTAP 094); its 2026-12-08 amendment, owner orders and Monvelo on demand (migration `20261211120000`, pgTAP 095) |
 
 Linked to remote project `vwmjyfjdwrohfizljxrq`. Per the 2026-10-15 push
@@ -1040,6 +1041,53 @@ verified; `SHOP_PICKUP` is paid first by `BANK_TRANSFER` cleared by Finance
   `docs/superpowers/archive/2026-12-15-addendum-a6-premise-monvelo-borrower-design.md`;
   premise orders stay bank transfer first.
 - **Deploy:** push both migrations after B9's.
+
+### Accounts for first-time invitees (G1, user ruling 2026-12-16)
+
+Migration `20261220120000_account_invite_gateway`, pgTAP 103 (001 and 003
+updated), the function `account-invite`, local only. Before it, every invite
+RPC needed an existing account with a confirmed email
+(`resolve_verified_account`) and self sign-up is off, so a person who never
+had a Teafair account could not be invited or registered.
+
+- **Three steps, two on the inviter's JWT.**
+  1. `begin_account_invite(key, contact, kind, role, territory, area, dsa_member)`
+     (`authenticated`): `kind` is `TENANT_INVITE` (ZSM: TM, ASM, DSM, DSA,
+     ZSA, ASA, POS_AGENT, STOCKIST in their reach; CSM: LOGISTICS_MANAGER,
+     FINANCE_OFFICER) or `PREMISE_RETAILER` (a DSA for itself, a DSM for a DSA
+     of its team; the state must be on for the app). **Never created here:**
+     TENANT_ADMIN, CLIENT_SERVICE_MANAGER, ZSM (42501), and no platform role
+     (not a tenant role at all). It says whether an account is needed (from
+     `auth.users`): an unconfirmed or SSO account is P0001; a phone works only
+     for an existing account. It logs the request in `account_invite_requests`
+     (a SHA-256 digest of the address, never the address; RLS on, no policy,
+     no grant) and replies `{request_id, account_needed, invite_key}`, where
+     `invite_key` is `md5(key || ':account-invite')::uuid`, stable across retries.
+  2. Only if needed, `_shared/auth/accounts.ts` creates the account through the
+     Auth Admin API (secret key): `email_confirm: true`, no password, the
+     optional `full_name` in metadata. GoTrue's "already exists" counts as a
+     retry; any other failure is 503 and invites no one.
+  3. `invite_tenant_user` or `register_premise_retailer`, unchanged, on the
+     inviter's JWT with `invite_key`.
+- **The rate.** New accounts per inviter (profile, every tenant): 10 an hour,
+  30 a day (`account_invite_limits()`, internal; a migration changes it),
+  counted under an advisory lock per inviter. Past it: **TF003**, mapped to
+  429 `RATE_LIMITED` (gateway and app). Invites of existing accounts are not
+  counted.
+- **Ruling 46.** `service-role-guard` now pins that only
+  `_shared/auth/accounts.ts` touches `auth.admin`, that only `account-invite`
+  imports it, through `userGateway`, with no `serviceRpc` and no Storage
+  signing, calling exactly its three RPCs, and `begin_account_invite` before
+  the account.
+- **After it:** the person signs in with the email. Staff, premise retailers
+  and other password people use "Set or reset password" (B8a); shop owners
+  and POS agents get a code. An account whose invite later failed (a rule in
+  step 3) keeps no membership and sees "No access yet"; a retry reuses it.
+- **The app.** The DSA's "Register a retailer" calls `account-invite`
+  (`PREMISE_RETAILER`, an email only); `register_premise_retailer` left
+  `APP_RPCS`. TeafairWeb's invitations should call it too (Spec B §6.1).
+- **Deploy:** push the migration, deploy `account-invite` (`verify_jwt =
+  false`, as every function). No new secret.
 
 ### Onboarding: invitations and the membership PIN (2026-11-25)
 

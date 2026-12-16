@@ -35,7 +35,7 @@ function RegisterForm({ w, offline, onDone }: { w: DsaWorkspace; offline: boolea
     setBusy(false);
     if (r.ok) {
       setD(EMPTY_REGISTER);
-      setNote({ tone: "success", words: "Registered. The retailer accepts the invitation when they sign in, then sets a password and PIN." });
+      setNote({ tone: "success", words: "Registered. The retailer signs in with this email: “Sign in with password”, then “Set or reset password” for the emailed code. Then they accept the invitation and choose a PIN." });
       onDone();
     } else setNote({ tone: "danger", words: dsaRefusal(r.error) });
   };
@@ -45,7 +45,7 @@ function RegisterForm({ w, offline, onDone }: { w: DsaWorkspace; offline: boolea
         <Text variant="heading">Register a retailer</Text>
         <Field
           label="Retailer's email"
-          hint="Their verified sign-in email"
+          hint="They sign in with it. New to Teafair? We create their account; they set a password with the emailed code."
           value={d.contact}
           onChangeText={set("contact")}
           autoCapitalize="none"

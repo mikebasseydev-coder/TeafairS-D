@@ -140,3 +140,36 @@ Deno.test("R46: only _shared/core/keys.ts reads a Supabase API key from the envi
     .map((f) => f.path);
   assertEquals(readers, []);
 });
+
+// G1 (user ruling 2026-12-16): creating an Auth account is the Admin API with
+// the secret key. Only `_shared/auth/accounts.ts` reaches `auth.admin`, and
+// only these functions import it, each running every RPC on the caller's JWT.
+// Adding one here is a security review: name the check.
+const ACCOUNT_ADMIN: Record<string, { check: string; rpcs: string[] }> = {
+  "account-invite": {
+    check: "user: caller JWT; begin_account_invite decides role, scope, blocked roles and the rate before any account",
+    rpcs: ["begin_account_invite", "invite_tenant_user", "register_premise_retailer"],
+  },
+};
+
+Deno.test("R46: only _shared/auth/accounts.ts calls the Auth Admin API", () => {
+  const users = walkTs(root)
+    .filter((f) => !f.path.startsWith("_tests/") && /\bauth\.admin\b/.test(f.text))
+    .map((f) => f.path);
+  assertEquals(users, ["_shared/auth/accounts.ts"]);
+});
+
+Deno.test("R46: account creation is reached only by the reviewed functions, on the caller's JWT", () => {
+  const using = functionDirs().filter((d) => /_shared\/auth\/accounts\.ts/.test(sourceOf(d)));
+  assertEquals(using, Object.keys(ACCOUNT_ADMIN).sort(), "review the caller check, then update ACCOUNT_ADMIN");
+  for (const [d, { rpcs }] of Object.entries(ACCOUNT_ADMIN)) {
+    const src = sourceOf(d);
+    assert(!/\bserviceRpc\b/.test(src), `${d} must run its RPCs on the caller's JWT`);
+    assert(!/\bstorageConfigFromEnv\b/.test(src), `${d} must not sign Storage`);
+    assert(/\buserGateway\(/.test(src), `${d} must authenticate through userGateway`);
+    const calls = [...src.matchAll(/\brpc(?:<[^(]*>)?\(\s*"([a-z_]+)"/g)].map((m) => m[1]);
+    assertEquals([...new Set(calls)].sort(), [...rpcs].sort(), `${d}: review the RPCs, then update ACCOUNT_ADMIN`);
+    // begin_account_invite comes before any account is created
+    assert(src.indexOf('"begin_account_invite"') < src.indexOf("createAccount("), `${d}: begin before the account`);
+  }
+});

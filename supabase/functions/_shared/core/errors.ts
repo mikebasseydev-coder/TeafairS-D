@@ -27,6 +27,8 @@ const CONTRACT: Record<string, { status: number; code: string }> = {
   "23505": { status: 409, code: "CONFLICT" },
   TF001: { status: 409, code: "INSUFFICIENT_STOCK" },
   TF002: { status: 409, code: "IDEMPOTENCY_MISMATCH" },
+  // G1: a per-actor rate the database keeps (account-invite)
+  TF003: { status: 429, code: "RATE_LIMITED" },
   "40001": { status: 503, code: "RETRY" },
   "55P03": { status: 503, code: "RETRY" },
   // PostgREST: the JWT expired between the gateway's check and the RPC

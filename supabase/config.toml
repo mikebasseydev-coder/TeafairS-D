@@ -544,6 +544,9 @@ verify_jwt = false
 [functions.trade-pickup-ready]
 verify_jwt = false
 
+[functions.account-invite]
+verify_jwt = false
+
 [functions.order-delivery-photo]
 verify_jwt = false
 

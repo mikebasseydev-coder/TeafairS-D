@@ -22,7 +22,39 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "agent_payout_profiles": {
+            "account_invite_requests": {
+                  Row: {
+                    "account_needed": boolean,"contact_digest": string,"created_at": string,"id": string,"idempotency_key": string,"inviter_id": string,"inviter_member_id": string,"kind": string,"role": Database["public"]['Enums']["tenant_role_enum"],"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_needed": boolean,"contact_digest": string,"created_at"?: string,"id"?: string,"idempotency_key": string,"inviter_id": string,"inviter_member_id": string,"kind": string,"role": Database["public"]['Enums']["tenant_role_enum"],"tenant_id": string
+                  }
+                  Update: {
+                    "account_needed"?: boolean,"contact_digest"?: string,"created_at"?: string,"id"?: string,"idempotency_key"?: string,"inviter_id"?: string,"inviter_member_id"?: string,"kind"?: string,"role"?: Database["public"]['Enums']["tenant_role_enum"],"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "account_invite_requests_inviter_id_fkey"
+      columns: ["inviter_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "account_invite_requests_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "account_invite_requests_tenant_id_inviter_member_id_fkey"
+      columns: ["tenant_id","inviter_member_id"]
+isOneToOne: false
+      referencedRelation: "tenant_users"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"agent_payout_profiles": {
                   Row: {
                     "account_number": string,"bank_code": string,"bvn": string,"created_at": string,"phone_number": string,"profile_id": string,"updated_at": string
                   }
@@ -4220,6 +4252,9 @@ isOneToOne: false
 "access_token_claims":
 { Args: { "p_methods"?: (string)[],"p_user_id": string }; Returns: Json
                            },
+"account_invite_limits":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "add_monvelo_member":
 { Args: { "p_agent_id": string,"p_contact": string,"p_idempotency_key": string }; Returns: Json
                            },
@@ -4353,6 +4388,9 @@ isOneToOne: false
                            },
 "auth_sms_allowed":
 { Args: { "p_phone": string,"p_user_id": string }; Returns: boolean
+                           },
+"begin_account_invite":
+{ Args: { "p_area_id"?: string,"p_contact": string,"p_dsa_member_id"?: string,"p_idempotency_key": string,"p_kind": string,"p_role"?: Database["public"]['Enums']["tenant_role_enum"],"p_territory_id"?: string }; Returns: Json
                            },
 "buyer_order_ref":
 { Args: { "p_id": string }; Returns: string
