@@ -9,7 +9,7 @@
 // No screen shows a phone. The database's refusals (scope, gating, credit
 // math, roles) are pgTAP 101 and tests/api/premise.spec.ts.
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { setPin, signIn } from "./support/flows";
+import { setFirstPassword, setPin, signIn, signInWithPassword, signOutFromShell, unlock } from "./support/flows";
 import { SMALL_PHONE, expectNothingCut } from "./support/layout";
 import { clearPremiseOrder, ensureGatewaySecret, latestCode, premiseDesk, premiseOrderCount, premiseState } from "./support/stack";
 
@@ -118,6 +118,54 @@ test.describe("at 360 dp", () => {
     await expectNothingCut(dsa.getByTestId(`dsa-order-${reference}`));
     await expect(dsa.getByTestId("tab-orders")).not.toContainText(d.phone);
     await dsa.context().close();
+  });
+});
+
+test.describe("at 360 dp, a first-time retailer (G1, Redmi 14C walkthrough 2026-12-16)", () => {
+  test.use({ viewport: SMALL_PHONE });
+
+  test("the DSA registers a person with no account; they set a password, accept, set a PIN, sign out, then sign in from scratch", async ({ page, browser }) => {
+    const d = await premiseDesk("b9g1");
+    const email = `b9g1-kiosk-${Date.now()}@rtm.local`;
+    const premiseName = `G1 Kiosk ${Date.now() % 100000}`;
+    const password = "Teafair-kiosk-2026";
+
+    // the DSA registers the newcomer at 360 dp: account-invite makes the account
+    const dsa = await another(browser, SMALL_PHONE);
+    await enter(dsa, d.dsa.email, "field-manager", "password");
+    await dsa.getByTestId("tabbar-retailers").click();
+    await expect(dsa.getByTestId("dsa-register")).toBeVisible({ timeout: 20_000 });
+    await dsa.getByTestId("dsa-register-contact").locator("input").fill(email);
+    await dsa.getByTestId("dsa-register-name").locator("input").fill(premiseName);
+    await dsa.getByTestId("dsa-register-kind-SHOP").click();
+    await dsa.getByTestId("dsa-register-address").locator("input").fill("12 First Road, Ikeja");
+    await dsa.getByTestId("dsa-register-send").click();
+    await expect(dsa.getByTestId("dsa-register-note")).toContainText("Registered.", { timeout: 20_000 });
+    await dsa.context().close();
+
+    // first sign-in: no password yet, so the emailed reset code sets one; then the invitation, never "No access yet"
+    await setFirstPassword(page, email, password);
+    await expect(page.getByTestId("onboarding")).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId("invitation-TEAFAIR").getByTestId("invitation-accept").click();
+    const noAccess = page.getByTestId("access-no-access");
+    await expect(noAccess.or(page.getByTestId("pin-set"))).toBeVisible({ timeout: 15_000 });
+    await expect(noAccess).toHaveCount(0);
+    await setPin(page);
+    await expect(page.getByTestId("shell-reseller")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("shell-role")).toHaveText("Premise retailer");
+    await expect(page.getByTestId("reseller-premise")).toContainText(premiseName, { timeout: 20_000 });
+
+    // sign out, then a full sign-in from scratch: Email -> Password -> the 4-digit PIN
+    await signOutFromShell(page);
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await page.getByTestId("sign-in-with-password").click();
+    await expect(page.getByTestId("sign-in-password")).toBeVisible();
+    await signInWithPassword(page, password);
+    await unlock(page);
+    await expect(page.getByTestId("shell-reseller")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("onboarding")).toHaveCount(0);
+    await expect(page.getByTestId("reseller-premise")).toContainText(premiseName, { timeout: 20_000 });
+    await expectNothingCut(page.getByTestId("reseller-earnings"));
   });
 });
 

@@ -1642,6 +1642,103 @@ Deno.test({
   },
 });
 
+// ── G1: account-invite creates the account a first-time invitee lacks ─────
+// The ZSM's tenant invite, the CSM's tenant invite and the DSA's premise
+// registration, each for an email with no account; then a replay, a role the
+// inviter may not create, and a role the gateway never creates.
+Deno.test({
+  name: "account-invite: ZSM, CSM and DSA invite first-time people; a replay creates nothing; scope is the database's",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  fn: async () => {
+    const fresh = (who: string) => `it-${run}-g1-${who}@teafair.test`;
+    // profiles mirror auth.users' confirmed email (handle_new_user); the Admin API gives the rest
+    const profilesFor = async (email: string) =>
+      (await must(admin.from("profiles").select("id").eq("email", email))) as Array<{ id: string }>;
+    const accountOf = async (email: string) => {
+      const [p] = await profilesFor(email);
+      return p ? (await must(admin.auth.admin.getUserById(p.id))).user : null;
+    };
+    const memberOf = async (id: string) =>
+      ((await must(admin.from("tenant_users").select("profile_id, role, status, territory_id, reports_to_id").eq("id", id))) as Array<Record<string, string>>)[0];
+
+    // the ZSM invites a DSA under the territory's DSM
+    const zsm = await asUser(reps.zsm.email);
+    const dsaEmail = fresh("dsa");
+    assertEquals(await accountOf(dsaEmail), null);
+    const zsmKey = crypto.randomUUID();
+    const zsmBody = {
+      kind: "TENANT_INVITE", idempotency_key: zsmKey, email: dsaEmail.toUpperCase(), full_name: "New Field Rep",
+      role: "DSA", territory_id: ids.territory, reports_to_id: ids.dsm,
+    };
+    const invited = await zsm.post("account-invite", zsmBody);
+    const invitedBody = await invited.json();
+    assertEquals(invited.status, 200, JSON.stringify(invitedBody));
+    assertEquals(invitedBody.status, "INVITED");
+    assertEquals(invitedBody.account_created, true);
+    assert(!JSON.stringify(invitedBody).includes(dsaEmail), "the reply never carries the address");
+    const dsaAccount = await accountOf(dsaEmail);
+    assert(dsaAccount, "the account exists");
+    assert(dsaAccount.email_confirmed_at, "with a confirmed email");
+    assertEquals(dsaAccount.user_metadata?.full_name, "New Field Rep");
+    assertEquals(await memberOf(invitedBody.tenant_user_id),
+      { profile_id: dsaAccount.id, role: "DSA", status: "INVITED", territory_id: ids.territory, reports_to_id: ids.dsm });
+
+    // a retry with the same key replays: the same membership, no second account
+    const replay = await zsm.post("account-invite", zsmBody);
+    const replayBody = await replay.json();
+    assertEquals(replay.status, 200, JSON.stringify(replayBody));
+    assertEquals(replayBody.tenant_user_id, invitedBody.tenant_user_id);
+    assertEquals(replayBody.account_created, false);
+    assertEquals((await profilesFor(dsaEmail)).length, 1);
+
+    // the CSM invites a finance officer
+    const csm = await asUser(reps.csm.email);
+    const finEmail = fresh("fin");
+    const fin = await csm.post("account-invite", { kind: "TENANT_INVITE", idempotency_key: crypto.randomUUID(), email: finEmail, role: "FINANCE_OFFICER" });
+    const finBody = await fin.json();
+    assertEquals(fin.status, 200, JSON.stringify(finBody));
+    assertEquals(finBody.account_created, true);
+    const finAccount = await accountOf(finEmail);
+    assert(finAccount?.email_confirmed_at, "the finance officer's account is confirmed");
+    assertEquals((await memberOf(finBody.tenant_user_id)).role, "FINANCE_OFFICER");
+
+    // scope is the database's: the CSM cannot invite a DSA, and no account is made for it
+    const csmDsaEmail = fresh("csm-dsa");
+    const outOfScope = await csm.post("account-invite", {
+      kind: "TENANT_INVITE", idempotency_key: crypto.randomUUID(), email: csmDsaEmail, role: "DSA", territory_id: ids.territory, reports_to_id: ids.dsm,
+    });
+    assertEquals(outOfScope.status, 403, await outOfScope.text());
+    assertEquals(await accountOf(csmDsaEmail), null, "a refused invite creates no account");
+
+    // the gateway never creates a tenant admin, a CSM or a ZSM (the schema refuses it before any RPC)
+    const admin_ = await zsm.post("account-invite", { kind: "TENANT_INVITE", idempotency_key: crypto.randomUUID(), email: fresh("ta"), role: "TENANT_ADMIN" });
+    assertEquals(admin_.status, 400, await admin_.text());
+    assertEquals(await accountOf(fresh("ta")), null);
+
+    // the DSA registers a first-time premise retailer
+    const dsa = await asUser(users.dsa.email);
+    const retailerEmail = fresh("kiosk");
+    const reg = await dsa.post("account-invite", {
+      kind: "PREMISE_RETAILER", idempotency_key: crypto.randomUUID(), email: retailerEmail, full_name: "New Kiosk",
+      premise_name: `IT Kiosk ${run}`, premise_kind: "SHOP", address: "9 New Road, Ikeja",
+    });
+    const regBody = await reg.json();
+    assertEquals(reg.status, 200, JSON.stringify(regBody));
+    assertEquals(regBody.account_created, true);
+    assert(regBody.premise_id, "the premise is registered");
+    const retailerAccount = await accountOf(retailerEmail);
+    assert(retailerAccount?.email_confirmed_at, "the retailer's account is confirmed");
+    assertEquals(await memberOf(regBody.tenant_user_id),
+      { profile_id: retailerAccount.id, role: "PREMISE_RETAILER", status: "INVITED", territory_id: ids.territory, reports_to_id: ids.dsa });
+
+    // no caller, no invite
+    const anon = await fetch(`${FN}/account-invite`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(zsmBody) });
+    assertEquals(anon.status, 401);
+    await anon.body?.cancel();
+  },
+});
+
 Deno.test({
   name: "teardown",
   sanitizeOps: false,

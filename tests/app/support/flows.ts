@@ -82,3 +82,40 @@ export async function unlock(page: Page, pin = PIN) {
   await expect(page.getByTestId("pin-unlock")).toBeVisible();
   await submitPin(page, pin);
 }
+
+/**
+ * A first-time password person (G1: an account made by account-invite, with
+ * no password): Email → "Sign in with password" → "Set or reset password",
+ * the emailed reset code, then the new password twice. Leaves the person
+ * signed in, past the reset step.
+ */
+export async function setFirstPassword(page: Page, email: string, pw: string) {
+  await warmAuthHooks(1);
+  await page.goto("/");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByTestId("sign-in-with-password").click();
+  await expect(page.getByTestId("sign-in-first-password-hint")).toContainText("No password yet");
+  const sentAfter = Date.now() - 1000;
+  await page.getByTestId("sign-in-reset-start").click();
+  // a cold hook worker overruns Auth's 5 s: the app says busy; retry that once only
+  const reset = page.getByTestId("sign-in-reset");
+  const failure = page.getByTestId("sign-in-failure");
+  await expect(reset.or(failure)).toBeVisible({ timeout: 12_000 });
+  if (await failure.isVisible()) {
+    await expect(failure).toHaveText("Sign-in is busy. Try again in a moment.");
+    await page.getByTestId("sign-in-reset-start").click();
+  }
+  await expect(reset).toBeVisible({ timeout: 12_000 });
+  await page.getByLabel("Reset code").fill(await latestCode(email, sentAfter));
+  await page.getByLabel("New password", { exact: true }).fill(pw);
+  await page.getByLabel("Confirm password", { exact: true }).fill(pw);
+  await page.getByTestId("sign-in-reset-submit").click();
+  await expect(reset).toBeHidden({ timeout: 15_000 });
+}
+
+/** Header → Account → Sign out, back to the email step. */
+export async function signOutFromShell(page: Page) {
+  await page.getByTestId("shell-account").click();
+  await page.getByTestId("sign-out").click();
+  await expect(page.getByTestId("sign-in-email")).toBeVisible({ timeout: 20_000 });
+}
