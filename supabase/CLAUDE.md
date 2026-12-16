@@ -43,11 +43,12 @@ the authority; this file is the working summary.
 | G1. Accounts for first-time invitees (`account-invite`) | done (local) |
 | 4. Client offline queue | Spec B slice B5 built locally (2026-12-04): the queue in `src/shared/network/queue/`, team chat; tenant-scoped chat reads (migration `20261207120000`, pgTAP 091); B5b: Deliveries and funding reads (migration `20261208120000`, pgTAP 092) and tenant-scoped realtime; B6: the manager account and the Action Inbox (migration `20261209120000`, pgTAP 093); B7: the trade catalogue and field checkout (migration `20261210120000`, pgTAP 094); its 2026-12-08 amendment, owner orders and Monvelo on demand (migration `20261211120000`, pgTAP 095) |
 
-Linked to remote project `vwmjyfjdwrohfizljxrq`. Per the 2026-10-15 push
-(GitHub `main` at `42dd15b`), the remote has the 29 migrations up to
-`20261015130200` (Spec A plus addenda A1 and A2) and six Edge Functions:
-`auth-verify-claims`, `otp-issue`, `otp-verify`, `process-payment`,
-`storefront-catalogue` and `web-checkout`. Remote secrets must use the names
+Linked to remote project `vwmjyfjdwrohfizljxrq`. **Since G2 (2026-12-16)
+the remote has all 157 migrations and all 43 Edge Functions**, deployed from
+`feat/auth-email-first` at `5c89ef2` (the hooks first, then the new
+functions and the §23 Monvelo gateways, then the rest). The per-section
+deploy notes below are history for that push; keep them for a fresh
+environment. Remote secrets must use the names
 the code reads (see `functions/.env.example`): `otp-issue` needs
 `SMS_PROVIDER` (+ `KUDISMS_TOKEN`, `KUDISMS_SENDER_ID` for `kudisms`) and
 `auth-verify-claims` needs `AUTH_HOOK_SECRET`, or they fail at boot. Never

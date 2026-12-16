@@ -306,9 +306,13 @@ pnpm auth:otp [email]               # newest sign-in code (default redmi-tm@rtm.
   `__DEV__` (absent from release bundles) and renders only for a
   `127.0.0.1`/`localhost`/`10.0.2.2` Supabase URL.
 
-Linked to remote project `vwmjyfjdwrohfizljxrq`. Per the 2026-10-15 push
-(GitHub `main` at `42dd15b`), the **Supabase remote** has the 29 migrations
-through A1 and A2 and six Edge Functions; Spec D1 is not deployed. GitHub is
-separate: `origin/main` matches local `main` (A6–A8 included). See
+Linked to remote project `vwmjyfjdwrohfizljxrq`. **G2 (2026-12-16):** the
+**Supabase remote** has all 157 migrations (through `20261220120000`, G1) and
+all 43 Edge Functions, every one deployed from `feat/auth-email-first` at
+`5c89ef2` (production held 2 tenants and 1 profile, so every pre-push check
+was empty). Still open: the Auth dashboard settings, `AUTH_EMAIL_FROM`,
+`SUPPORT_EMAIL_FROM`, `WEB_SUPPORT_TICKET_URL`, a correct `AUTH_SITE_URL`,
+`SENTRY_DSN` (gap register G4, G5, G9, G15). GitHub is separate:
+`origin/main` matches local `main` (A6–A8 included). See
 `supabase/CLAUDE.md` for the remote secrets and the D1 deploy steps. Nothing
 is deployed to the Supabase remote until explicitly asked.
