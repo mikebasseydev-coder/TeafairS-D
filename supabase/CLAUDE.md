@@ -1234,6 +1234,21 @@ owners sign contracts.
   Seed: `new-shop-owner@rtm.local` (Kemi Lawal, PIN 2580) owns the second
   Ojodu outlet, never enrolled, to test the consent step on a device.
 
+### The ZSM's Monvelo portfolio (B4b amendment, user 2026-12-19)
+
+Migration `20261221120000_monvelo_portfolio_zsm`, pgTAP 104 (088's ZSM
+refusal relabelled), local only. `get_monvelo_portfolio(p_days)` admits the
+ZSM: scope `{kind: 'zone', label: '<zone names>'}`, `read_only: true`, the
+financings and pledges of the territories of the zones **assigned** to them
+(`zsm_zone_ids`: `zones.zsm_id` = the caller) in the active tenant, and the
+per-territory table limited to those zones. **Not the §18.3 reach:**
+`my_zsm_territory_ids()` and `my_zsm_zone_ids()` add every zone no ACTIVE
+ZSM covers (R68), so they are wrong for "my zones" reads. A ZSM assigned no
+zone gets 42501 "you cover no zone". Lenders stay a count and ranked shares.
+`get_monvelo_agent_exposure` still refuses the ZSM (§16.2.2, §20.2 decision
+3). The app's portfolio parser (`src/features/monvelo/common/replies.ts`)
+accepts only `territory` and `tenant`: add `zone` before a ZSM screen calls it.
+
 ### Manager account and Action Inbox (B6, 2026-12-05)
 
 Migration `20261209120000_manager_account_b6`, pgTAP 093, local only.

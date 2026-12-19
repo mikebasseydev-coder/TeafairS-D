@@ -136,7 +136,7 @@ select is((select count(*)::int from pg_temp.r
 
 -- ── refusals ────────────────────────────────────────────────────────────
 select pg_temp.act_as(pg_temp.p(1), pg_temp.t1());
-select throws_ok($$select public.get_monvelo_portfolio(30)$$, '42501', null, 'a ZSM has no portfolio');
+select throws_ok($$select public.get_monvelo_portfolio(30)$$, '42501', null, 'a ZSM covering no zone has no portfolio (B4b amendment: 104)');
 select pg_temp.act_as(pg_temp.p(4), pg_temp.t1());
 select throws_ok($$select public.get_monvelo_portfolio(30)$$, '42501', null, 'an ASA has no portfolio (field dashboard instead)');
 select pg_temp.act_as(pg_temp.p(12), pg_temp.t1());
