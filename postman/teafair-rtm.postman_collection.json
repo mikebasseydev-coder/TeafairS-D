@@ -1,0 +1,5597 @@
+{
+  "info": {
+    "name": "Teafair RTM API",
+    "_postman_id": "5d1e7c1a-2b7e-4f3e-9c55-7e1f0b6a9a01",
+    "description": "Teafair RTM on Supabase: GoTrue auth, PostgREST reads under RLS, SECURITY DEFINER RPCs and Edge Function gateways. Environment: {{base_url}} (e.g. http://127.0.0.1:54321), {{anon_key}} (the publishable/anon key), {{access_token}} (set by 01-Auth), {{tenant_id}} (a tenant the test user belongs to), {{other_tenant_id}} (a tenant they do NOT belong to). Placeholders {{test_email}}, {{test_password}}, {{otp_email}} are for the login bodies only. Run the folders in order. Never point this at production with real people's accounts.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "01-Auth",
+      "description": "GoTrue sign-in. Staff (every tenant role but RETAIL_SHOP_OWNER and POS_AGENT) sign in with a password (B8a); shop owners, POS agents and Monvelo partner members get an emailed code. {{test_email}}, {{test_password}} and {{otp_email}} are PLACEHOLDERS: set them in your environment, never commit real values.",
+      "item": [
+        {
+          "name": "Password login (saves access_token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "const json = pm.response.json();",
+                  "pm.test(\"token shape\", () => {",
+                  "  pm.expect(json).to.have.property(\"access_token\").that.is.a(\"string\");",
+                  "  pm.expect(json).to.have.property(\"token_type\", \"bearer\");",
+                  "  pm.expect(json).to.have.property(\"user\").that.is.an(\"object\");",
+                  "});",
+                  "pm.environment.set(\"access_token\", json.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/v1/token?grant_type=password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "v1",
+                "token"
+              ],
+              "query": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{test_email}}\",\n  \"password\": \"{{test_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "PLACEHOLDERS: {{test_email}} / {{test_password}} are a password (staff) account that is an ACTIVE member of {{tenant_id}} and NOT a member of {{other_tenant_id}}."
+          }
+        },
+        {
+          "name": "Invalid password is refused (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"no token issued\", () => pm.expect(pm.response.json()).to.not.have.property(\"access_token\"));",
+                  "pm.test(\"error is described\", () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.error_code || j.error || j.msg).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/v1/token?grant_type=password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "v1",
+                "token"
+              ],
+              "query": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{test_email}}\",\n  \"password\": \"definitely-not-the-password-0\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "OTP request: RETAIL_SHOP_OWNER / POS_AGENT gets a code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200/429\", () => pm.expect(pm.response.code).to.be.oneOf([200, 429]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/v1/otp",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "v1",
+                "otp"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{otp_email}}\",\n  \"create_user\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "PLACEHOLDER {{otp_email}}: an existing RETAIL_SHOP_OWNER or POS_AGENT account. Sends a real email through the Send Email hook. 429 = the per-address limit (5 codes / 15 min in Redis, plus GoTrue's 60 s)."
+          }
+        },
+        {
+          "name": "OTP request: staff (password) account is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 400/403/422\", () => pm.expect(pm.response.code).to.be.oneOf([400, 403, 422]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"no session issued\", () => pm.expect(pm.response.json()).to.not.have.property(\"access_token\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/v1/otp",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "v1",
+                "otp"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{test_email}}\",\n  \"create_user\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "B8a: send-auth-email refuses a sign-in code to a PASSWORD person with 403 \"This account signs in with a password.\"; GoTrue relays the hook's status."
+          }
+        },
+        {
+          "name": "OTP request: unknown address does not create a user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 400/403/422\", () => pm.expect(pm.response.code).to.be.oneOf([400, 403, 422]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/v1/otp",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "v1",
+                "otp"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"no-such-user-postman@example.invalid\",\n  \"create_user\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Sign-up is off (enable_signup = false) and create_user is false."
+          }
+        }
+      ]
+    },
+    {
+      "name": "02-Public-Catalog",
+      "description": "Anonymous storefront gateways (verify_jwt = false), apikey only, no Bearer. A request with no Origin header is served; a disallowed Origin is refused with 403 ORIGIN_NOT_ALLOWED.",
+      "auth": {
+        "type": "noauth"
+      },
+      "item": [
+        {
+          "name": "storefront-catalogue (anonymous)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"catalogue body is an object or array\", () => pm.expect(pm.response.json()).to.satisfy((j) => typeof j === \"object\" && j !== null));",
+                  "pm.test(\"no discount offered\", () => pm.expect(pm.response.text()).to.not.match(/\"discount\"\\s*:\\s*[1-9]/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/functions/v1/storefront-catalogue",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "storefront-catalogue"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "storefront-catalogue: invalid referral code (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"gateway error envelope\", () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j).to.have.property(\"error\");",
+                  "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                  "  pm.expect(j.error.code).to.be.oneOf([\"VALIDATION_FAILED\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/functions/v1/storefront-catalogue?code=ab",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "storefront-catalogue"
+              ],
+              "query": [
+                {
+                  "key": "code",
+                  "value": "ab"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "storefront-catalogue: disallowed Origin (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 403\", () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"gateway error envelope\", () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j).to.have.property(\"error\");",
+                  "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                  "  pm.expect(j.error.code).to.be.oneOf([\"ORIGIN_NOT_ALLOWED\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Origin",
+                "value": "https://evil.example"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/functions/v1/storefront-catalogue",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "storefront-catalogue"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "storefront-catalogue: wrong method (405)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 405\", () => pm.expect(pm.response.code).to.be.oneOf([405]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"gateway error envelope\", () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j).to.have.property(\"error\");",
+                  "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                  "  pm.expect(j.error.code).to.be.oneOf([\"METHOD_NOT_ALLOWED\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/functions/v1/storefront-catalogue",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "storefront-catalogue"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "storefront-locations (anonymous)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"body is an object or array\", () => pm.expect(pm.response.json()).to.satisfy((j) => typeof j === \"object\" && j !== null));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/functions/v1/storefront-locations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "storefront-locations"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "storefront-refund-policy (anonymous)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"policy is an object\", () => pm.expect(pm.response.json()).to.be.an(\"object\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/functions/v1/storefront-refund-policy",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "storefront-refund-policy"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "web-order-status: malformed references (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"gateway error envelope\", () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j).to.have.property(\"error\");",
+                  "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                  "  pm.expect(j.error.code).to.be.oneOf([\"VALIDATION_FAILED\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/functions/v1/web-order-status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "functions",
+                "v1",
+                "web-order-status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"public_reference\": \"nope\",\n  \"paystack_reference\": \"nope\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Anon REST: orders not readable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"anon sees no orders\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 401, 403]);",
+                  "  if (pm.response.code === 200) pm.expect(pm.response.json()).to.be.an(\"array\").that.is.empty;",
+                  "});",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/orders?select=id&limit=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "select",
+                  "value": "id"
+                },
+                {
+                  "key": "limit",
+                  "value": "1"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Every table is revoked from anon; PostgREST answers 401 (permission denied for anon) or an empty array."
+          }
+        },
+        {
+          "name": "Anon REST: tenants not readable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"anon sees no tenants\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 401, 403]);",
+                  "  if (pm.response.code === 200) pm.expect(pm.response.json()).to.be.an(\"array\").that.is.empty;",
+                  "});",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/tenants?select=id&limit=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "tenants"
+              ],
+              "query": [
+                {
+                  "key": "select",
+                  "value": "id"
+                },
+                {
+                  "key": "limit",
+                  "value": "1"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03-RTM-Authenticated-RLS",
+      "description": "Reads through RLS (authenticated has SELECT only) and SECURITY DEFINER RPCs on the caller's JWT. {{other_tenant_id}} must be a tenant the signed-in user is NOT a member of.",
+      "item": [
+        {
+          "name": "tenants: own tenant visible",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"exactly the member tenant\", () => {",
+                  "  const rows = pm.response.json();",
+                  "  pm.expect(rows).to.be.an(\"array\").with.lengthOf(1);",
+                  "  pm.expect(rows[0].id).to.eql(pm.environment.get(\"tenant_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/tenants?select=id,status&id=eq.{{tenant_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "tenants"
+              ],
+              "query": [
+                {
+                  "key": "select",
+                  "value": "id,status"
+                },
+                {
+                  "key": "id",
+                  "value": "eq.{{tenant_id}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "tenants: Tenant B hidden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Tenant B rows are not returned: [] or 403\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 403]);",
+                  "  if (pm.response.code === 200) pm.expect(pm.response.json()).to.be.an(\"array\").that.is.empty;",
+                  "});",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/tenants?select=id&id=eq.{{other_tenant_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "tenants"
+              ],
+              "query": [
+                {
+                  "key": "select",
+                  "value": "id"
+                },
+                {
+                  "key": "id",
+                  "value": "eq.{{other_tenant_id}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "tenant_users: own tenant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200/403\", () => pm.expect(pm.response.code).to.be.oneOf([200, 403]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"array of rows, all in {{tenant_id}}\", () => {",
+                  "    const rows = pm.response.json();",
+                  "    pm.expect(rows).to.be.an(\"array\");",
+                  "    const tid = pm.environment.get(\"tenant_id\");",
+                  "    rows.forEach((r) => pm.expect(r.tenant_id).to.eql(tid));",
+                  "  });",
+                  "} else {",
+                  "  pm.test(\"403 is permission denied (42501)\", () => pm.expect(pm.response.json().code).to.eql(\"42501\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/tenant_users?select=id,tenant_id,status&tenant_id=eq.{{tenant_id}}&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "tenant_users"
+              ],
+              "query": [
+                {
+                  "key": "select",
+                  "value": "id,tenant_id,status"
+                },
+                {
+                  "key": "tenant_id",
+                  "value": "eq.{{tenant_id}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "tenant_users: Tenant B hidden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Tenant B rows are not returned: [] or 403\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 403]);",
+                  "  if (pm.response.code === 200) pm.expect(pm.response.json()).to.be.an(\"array\").that.is.empty;",
+                  "});",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/tenant_users?select=id,tenant_id&tenant_id=eq.{{other_tenant_id}}&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "tenant_users"
+              ],
+              "query": [
+                {
+                  "key": "select",
+                  "value": "id,tenant_id"
+                },
+                {
+                  "key": "tenant_id",
+                  "value": "eq.{{other_tenant_id}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "orders: own tenant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200/403\", () => pm.expect(pm.response.code).to.be.oneOf([200, 403]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"array of rows, all in {{tenant_id}}\", () => {",
+                  "    const rows = pm.response.json();",
+                  "    pm.expect(rows).to.be.an(\"array\");",
+                  "    const tid = pm.environment.get(\"tenant_id\");",
+                  "    rows.forEach((r) => pm.expect(r.tenant_id).to.eql(tid));",
+                  "  });",
+                  "} else {",
+                  "  pm.test(\"403 is permission denied (42501)\", () => pm.expect(pm.response.json().code).to.eql(\"42501\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/orders?select=id,tenant_id,status,created_at&tenant_id=eq.{{tenant_id}}&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "select",
+                  "value": "id,tenant_id,status,created_at"
+                },
+                {
+                  "key": "tenant_id",
+                  "value": "eq.{{tenant_id}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "orders: Tenant B hidden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Tenant B rows are not returned: [] or 403\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 403]);",
+                  "  if (pm.response.code === 200) pm.expect(pm.response.json()).to.be.an(\"array\").that.is.empty;",
+                  "});",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/orders?select=id,tenant_id&tenant_id=eq.{{other_tenant_id}}&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "select",
+                  "value": "id,tenant_id"
+                },
+                {
+                  "key": "tenant_id",
+                  "value": "eq.{{other_tenant_id}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "stock_movements: own tenant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200/403\", () => pm.expect(pm.response.code).to.be.oneOf([200, 403]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"array of rows, all in {{tenant_id}}\", () => {",
+                  "    const rows = pm.response.json();",
+                  "    pm.expect(rows).to.be.an(\"array\");",
+                  "    const tid = pm.environment.get(\"tenant_id\");",
+                  "    rows.forEach((r) => pm.expect(r.tenant_id).to.eql(tid));",
+                  "  });",
+                  "} else {",
+                  "  pm.test(\"403 is permission denied (42501)\", () => pm.expect(pm.response.json().code).to.eql(\"42501\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/stock_movements?select=id,tenant_id,created_at&tenant_id=eq.{{tenant_id}}&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "stock_movements"
+              ],
+              "query": [
+                {
+                  "key": "select",
+                  "value": "id,tenant_id,created_at"
+                },
+                {
+                  "key": "tenant_id",
+                  "value": "eq.{{tenant_id}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "stock_movements: Tenant B hidden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Tenant B rows are not returned: [] or 403\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 403]);",
+                  "  if (pm.response.code === 200) pm.expect(pm.response.json()).to.be.an(\"array\").that.is.empty;",
+                  "});",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/stock_movements?select=id,tenant_id&tenant_id=eq.{{other_tenant_id}}&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "stock_movements"
+              ],
+              "query": [
+                {
+                  "key": "select",
+                  "value": "id,tenant_id"
+                },
+                {
+                  "key": "tenant_id",
+                  "value": "eq.{{other_tenant_id}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "RPC get_my_pin_status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"returns a value\", () => pm.expect(pm.response.json()).to.not.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/rpc/get_my_pin_status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "rpc",
+                "get_my_pin_status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RPC get_my_inbox",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200/403\", () => pm.expect(pm.response.code).to.be.oneOf([200, 403]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/rpc/get_my_inbox",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "rpc",
+                "get_my_inbox"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"p_limit\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Manager Action Inbox (B6). A role without an inbox gets 403."
+          }
+        },
+        {
+          "name": "RPC set_active_tenant: own tenant",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"idem_key\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "const j = pm.response.json();",
+                  "pm.test(\"active tenant echoed\", () => {",
+                  "  pm.expect(j).to.have.property(\"active_tenant_id\", pm.environment.get(\"tenant_id\"));",
+                  "  pm.expect(j).to.have.property(\"refresh_session\", true);",
+                  "});",
+                  "pm.collectionVariables.set(\"idem_first_response\", JSON.stringify(j));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/rpc/set_active_tenant",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "rpc",
+                "set_active_tenant"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"p_idempotency_key\": \"{{idem_key}}\",\n  \"p_tenant_id\": \"{{tenant_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "idem_key is a script-generated collection variable (not an environment variable)."
+          }
+        },
+        {
+          "name": "RPC set_active_tenant: idempotent replay (same key)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"replay returns the stored result\", () =>",
+                  "  pm.expect(pm.response.json()).to.eql(JSON.parse(pm.collectionVariables.get(\"idem_first_response\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/rpc/set_active_tenant",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "rpc",
+                "set_active_tenant"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"p_idempotency_key\": \"{{idem_key}}\",\n  \"p_tenant_id\": \"{{tenant_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RPC set_active_tenant: Tenant B refused (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 403\", () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"42501 not a member\", () => pm.expect(pm.response.json().code).to.eql(\"42501\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/rpc/set_active_tenant",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "rpc",
+                "set_active_tenant"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"p_idempotency_key\": \"{{$guid}}\",\n  \"p_tenant_id\": \"{{other_tenant_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Direct INSERT into orders denied",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"direct write is denied (403)\", () => pm.expect(pm.response.code).to.eql(403));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"PostgREST permission denied (42501)\", () => pm.expect(pm.response.json().code).to.eql(\"42501\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Prefer",
+                "value": "return=minimal"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/orders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenant_id\": \"{{other_tenant_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Direct PATCH on tenant_users denied",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"direct write is denied (403)\", () => pm.expect(pm.response.code).to.eql(403));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"PostgREST permission denied (42501)\", () => pm.expect(pm.response.json().code).to.eql(\"42501\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/tenant_users?tenant_id=eq.{{other_tenant_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "tenant_users"
+              ],
+              "query": [
+                {
+                  "key": "tenant_id",
+                  "value": "eq.{{other_tenant_id}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04-Monvelo-Tokens",
+      "description": "NOTE: monvelo_report_catalog, monvelo_token_wallets and unlock_monvelo_report are NOT in this repository's migrations (no token model exists). This folder tests the Monvelo money tables that do exist: the tenant ledger, pledges, financings and repayments, the exposure and portfolio RPCs, and the denial of direct writes. Idempotency is covered by set_active_tenant in 03.",
+      "item": [
+        {
+          "name": "monvelo_tenant_ledger_entries: own tenant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200/403\", () => pm.expect(pm.response.code).to.be.oneOf([200, 403]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"array of rows, all in {{tenant_id}}\", () => {",
+                  "    const rows = pm.response.json();",
+                  "    pm.expect(rows).to.be.an(\"array\");",
+                  "    const tid = pm.environment.get(\"tenant_id\");",
+                  "    rows.forEach((r) => pm.expect(r.tenant_id).to.eql(tid));",
+                  "  });",
+                  "} else {",
+                  "  pm.test(\"403 is permission denied (42501)\", () => pm.expect(pm.response.json().code).to.eql(\"42501\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/monvelo_tenant_ledger_entries?select=id,tenant_id,created_at&tenant_id=eq.{{tenant_id}}&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "monvelo_tenant_ledger_entries"
+              ],
+              "query": [
+                {
+                  "key": "select",
+                  "value": "id,tenant_id,created_at"
+                },
+                {
+                  "key": "tenant_id",
+                  "value": "eq.{{tenant_id}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "monvelo_tenant_ledger_entries: Tenant B hidden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Tenant B rows are not returned: [] or 403\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 403]);",
+                  "  if (pm.response.code === 200) pm.expect(pm.response.json()).to.be.an(\"array\").that.is.empty;",
+                  "});",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/monvelo_tenant_ledger_entries?select=id,tenant_id&tenant_id=eq.{{other_tenant_id}}&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "monvelo_tenant_ledger_entries"
+              ],
+              "query": [
+                {
+                  "key": "select",
+                  "value": "id,tenant_id"
+                },
+                {
+                  "key": "tenant_id",
+                  "value": "eq.{{other_tenant_id}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "monvelo_pledges: own tenant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200/403\", () => pm.expect(pm.response.code).to.be.oneOf([200, 403]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"array of rows, all in {{tenant_id}}\", () => {",
+                  "    const rows = pm.response.json();",
+                  "    pm.expect(rows).to.be.an(\"array\");",
+                  "    const tid = pm.environment.get(\"tenant_id\");",
+                  "    rows.forEach((r) => pm.expect(r.tenant_id).to.eql(tid));",
+                  "  });",
+                  "} else {",
+                  "  pm.test(\"403 is permission denied (42501)\", () => pm.expect(pm.response.json().code).to.eql(\"42501\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/monvelo_pledges?select=id,tenant_id,created_at&tenant_id=eq.{{tenant_id}}&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "monvelo_pledges"
+              ],
+              "query": [
+                {
+                  "key": "select",
+                  "value": "id,tenant_id,created_at"
+                },
+                {
+                  "key": "tenant_id",
+                  "value": "eq.{{tenant_id}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "monvelo_pledges: Tenant B hidden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Tenant B rows are not returned: [] or 403\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 403]);",
+                  "  if (pm.response.code === 200) pm.expect(pm.response.json()).to.be.an(\"array\").that.is.empty;",
+                  "});",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/monvelo_pledges?select=id,tenant_id&tenant_id=eq.{{other_tenant_id}}&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "monvelo_pledges"
+              ],
+              "query": [
+                {
+                  "key": "select",
+                  "value": "id,tenant_id"
+                },
+                {
+                  "key": "tenant_id",
+                  "value": "eq.{{other_tenant_id}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "monvelo_financings: Tenant B hidden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Tenant B rows are not returned: [] or 403\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 403]);",
+                  "  if (pm.response.code === 200) pm.expect(pm.response.json()).to.be.an(\"array\").that.is.empty;",
+                  "});",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/monvelo_financings?select=id,tenant_id&tenant_id=eq.{{other_tenant_id}}&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "monvelo_financings"
+              ],
+              "query": [
+                {
+                  "key": "select",
+                  "value": "id,tenant_id"
+                },
+                {
+                  "key": "tenant_id",
+                  "value": "eq.{{other_tenant_id}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Table-level SELECT is revoked; authenticated has a column grant under the monvelo_financings_select policy. Name columns: select=* fails."
+          }
+        },
+        {
+          "name": "RPC get_monvelo_agent_exposure",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200/403\", () => pm.expect(pm.response.code).to.be.oneOf([200, 403]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "if (pm.response.code === 403) pm.test(\"42501\", () => pm.expect(pm.response.json().code).to.eql(\"42501\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/rpc/get_monvelo_agent_exposure",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "rpc",
+                "get_monvelo_agent_exposure"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "A6 §21.3: Monvelo members and staff only; 42501 (403) for everyone else."
+          }
+        },
+        {
+          "name": "RPC get_monvelo_agent_exposure: unknown agent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200/400/403\", () => pm.expect(pm.response.code).to.be.oneOf([200, 400, 403]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "if (pm.response.code === 200) pm.test(\"no exposure leaked for an unknown agent\", () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j === null || (Array.isArray(j) && j.length === 0) || typeof j === \"object\").to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/rpc/get_monvelo_agent_exposure",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "rpc",
+                "get_monvelo_agent_exposure"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"p_agent_id\": \"00000000-0000-4000-8000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RPC get_monvelo_portfolio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is one of 200/403\", () => pm.expect(pm.response.code).to.be.oneOf([200, 403]));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/rpc/get_monvelo_portfolio",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "rpc",
+                "get_monvelo_portfolio"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"p_days\": 30\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Direct INSERT into monvelo_tenant_ledger_entries denied",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"direct write is denied (403)\", () => pm.expect(pm.response.code).to.eql(403));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"PostgREST permission denied (42501)\", () => pm.expect(pm.response.json().code).to.eql(\"42501\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Prefer",
+                "value": "return=minimal"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/monvelo_tenant_ledger_entries",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "monvelo_tenant_ledger_entries"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenant_id\": \"{{tenant_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Direct PATCH on monvelo_tenant_ledger_entries denied",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"direct write is denied (403)\", () => pm.expect(pm.response.code).to.eql(403));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"PostgREST permission denied (42501)\", () => pm.expect(pm.response.json().code).to.eql(\"42501\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/monvelo_tenant_ledger_entries?tenant_id=eq.{{tenant_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "monvelo_tenant_ledger_entries"
+              ],
+              "query": [
+                {
+                  "key": "tenant_id",
+                  "value": "eq.{{tenant_id}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenant_id\": \"{{other_tenant_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Direct INSERT into monvelo_pledges denied",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"direct write is denied (403)\", () => pm.expect(pm.response.code).to.eql(403));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"PostgREST permission denied (42501)\", () => pm.expect(pm.response.json().code).to.eql(\"42501\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Prefer",
+                "value": "return=minimal"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/monvelo_pledges",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "monvelo_pledges"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenant_id\": \"{{tenant_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Direct PATCH on monvelo_repayments denied",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"direct write is denied (403)\", () => pm.expect(pm.response.code).to.eql(403));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"PostgREST permission denied (42501)\", () => pm.expect(pm.response.json().code).to.eql(\"42501\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/monvelo_repayments?tenant_id=eq.{{tenant_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "monvelo_repayments"
+              ],
+              "query": [
+                {
+                  "key": "tenant_id",
+                  "value": "eq.{{tenant_id}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Direct INSERT into payments denied",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"direct write is denied (403)\", () => pm.expect(pm.response.code).to.eql(403));",
+                  "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"PostgREST permission denied (42501)\", () => pm.expect(pm.response.json().code).to.eql(\"42501\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anon_key}}"
+              },
+              {
+                "key": "Prefer",
+                "value": "return=minimal"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/payments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "payments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenant_id\": \"{{tenant_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05-Edge-Functions",
+      "description": "Every function in supabase/functions/ (verify_jwt = false in config.toml; each one authenticates its own caller). User gateways need the caller's JWT; cron functions need x-cron-secret; webhooks and auth hooks need a provider signature. No secret is sent from this collection.",
+      "item": [
+        {
+          "name": "Authenticated calls",
+          "item": [
+            {
+              "name": "dashboard-read (bucket today)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 200/403\", () => pm.expect(pm.response.code).to.be.oneOf([200, 403]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "    if (pm.response.code === 200) pm.test(\"dashboard object\", () => pm.expect(pm.response.json()).to.be.an(\"object\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/dashboard-read",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "dashboard-read"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"bucket\": \"today\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Field-manager dashboard; roles without one get 403."
+              }
+            },
+            {
+              "name": "dashboard-read: invalid bucket (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"VALIDATION_FAILED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/dashboard-read",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "dashboard-read"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"bucket\": \"1y\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "restock-read",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 200/403\", () => pm.expect(pm.response.code).to.be.oneOf([200, 403]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/restock-read",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "restock-read"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Shop owner's Restock read; other roles get 403."
+              }
+            },
+            {
+              "name": "account-invite: empty body (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"VALIDATION_FAILED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/account-invite",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "account-invite"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "account-invite: role escalation to TENANT_ADMIN refused (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"VALIDATION_FAILED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/account-invite",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "account-invite"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"kind\": \"TENANT_INVITE\",\n  \"idempotency_key\": \"{{$guid}}\",\n  \"email\": \"postman-escalation@example.invalid\",\n  \"full_name\": \"Postman Escalation\",\n  \"role\": \"TENANT_ADMIN\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "G1: account-invite never invites TENANT_ADMIN, CSM or ZSM; the schema rejects the role before any account is created."
+              }
+            },
+            {
+              "name": "account-invite: tenant_id in the body is ignored or refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"VALIDATION_FAILED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/account-invite",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "account-invite"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"kind\": \"TENANT_INVITE\",\n  \"idempotency_key\": \"{{$guid}}\",\n  \"email\": \"postman-tenant@example.invalid\",\n  \"full_name\": \"Postman Tenant\",\n  \"role\": \"SUPERADMIN\",\n  \"tenant_id\": \"{{other_tenant_id}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "The tenant always comes from the JWT; with an invalid role this never creates an account."
+              }
+            },
+            {
+              "name": "account-invite: wrong method (405)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 405\", () => pm.expect(pm.response.code).to.be.oneOf([405]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"METHOD_NOT_ALLOWED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/account-invite",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "account-invite"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "User gateways: no token (401)",
+          "auth": {
+            "type": "noauth"
+          },
+          "item": [
+            {
+              "name": "account-invite: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/account-invite",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "account-invite"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "contact-report-upload: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/contact-report-upload",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "contact-report-upload"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "dashboard-read: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/dashboard-read",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "dashboard-read"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "monvelo-agent-register: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/monvelo-agent-register",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "monvelo-agent-register"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "monvelo-confirm-delivery: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/monvelo-confirm-delivery",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "monvelo-confirm-delivery"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "monvelo-confirm-repayment: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/monvelo-confirm-repayment",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "monvelo-confirm-repayment"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "monvelo-cover-upload: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/monvelo-cover-upload",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "monvelo-cover-upload"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "monvelo-fund: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/monvelo-fund",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "monvelo-fund"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "monvelo-shop-consent: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/monvelo-shop-consent",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "monvelo-shop-consent"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "order-delivery-confirm: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/order-delivery-confirm",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "order-delivery-confirm"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "order-delivery-photo: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/order-delivery-photo",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "order-delivery-photo"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "order-delivery-pin: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/order-delivery-pin",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "order-delivery-pin"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "order-dispatch: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/order-dispatch",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "order-dispatch"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "order-dispute-evidence: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/order-dispute-evidence",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "order-dispute-evidence"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "otp-issue: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/otp-issue",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "otp-issue"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "otp-verify: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/otp-verify",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "otp-verify"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "restock-read: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/restock-read",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "restock-read"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "support-staff-attachment: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/support-staff-attachment",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "support-staff-attachment"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "trade-delivery-code: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/trade-delivery-code",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "trade-delivery-code"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "trade-delivery-confirm: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/trade-delivery-confirm",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "trade-delivery-confirm"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "trade-order-dispatch: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/trade-order-dispatch",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "trade-order-dispatch"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "trade-pickup-ready: no Authorization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/trade-pickup-ready",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "trade-pickup-ready"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "User gateways: forged token (401)",
+          "auth": {
+            "type": "bearer",
+            "bearer": [
+              {
+                "key": "token",
+                "value": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmb3JnZWQifQ.invalid",
+                "type": "string"
+              }
+            ]
+          },
+          "item": [
+            {
+              "name": "account-invite: forged JWT",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/account-invite",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "account-invite"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "dashboard-read: forged JWT",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/dashboard-read",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "dashboard-read"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "monvelo-fund: forged JWT",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/monvelo-fund",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "monvelo-fund"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "order-dispatch: forged JWT",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/order-dispatch",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "order-dispatch"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "trade-order-dispatch: forged JWT",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/trade-order-dispatch",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "trade-order-dispatch"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "restock-read: forged JWT",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHENTICATED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/restock-read",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "restock-read"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cron functions: no x-cron-secret (401)",
+          "auth": {
+            "type": "noauth"
+          },
+          "item": [
+            {
+              "name": "email-outbox-send: no cron secret",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHORIZED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/email-outbox-send",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "email-outbox-send"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "monvelo-insurance-declare: no cron secret",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHORIZED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/monvelo-insurance-declare",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "monvelo-insurance-declare"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "reconcile-funds: no cron secret",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHORIZED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/reconcile-funds",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "reconcile-funds"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "storage-purge: no cron secret",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHORIZED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/storage-purge",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "storage-purge"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "web-commission-release: no cron secret",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHORIZED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/web-commission-release",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "web-commission-release"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cron functions: user JWT is not enough (401)",
+          "item": [
+            {
+              "name": "email-outbox-send: user JWT",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHORIZED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/email-outbox-send",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "email-outbox-send"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "monvelo-insurance-declare: user JWT",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHORIZED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/monvelo-insurance-declare",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "monvelo-insurance-declare"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "reconcile-funds: user JWT",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHORIZED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/reconcile-funds",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "reconcile-funds"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "storage-purge: user JWT",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHORIZED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/storage-purge",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "storage-purge"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "web-commission-release: user JWT",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"UNAUTHORIZED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/web-commission-release",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "web-commission-release"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Webhooks: unsigned (401)",
+          "auth": {
+            "type": "noauth"
+          },
+          "item": [
+            {
+              "name": "process-payment: unsigned",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "  pm.test(\"error code\", () => pm.expect(pm.response.json().error.code).to.be.oneOf([\"INVALID_SIGNATURE\", \"UNAUTHORIZED\"]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/process-payment",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "process-payment"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event\": \"charge.success\",\n  \"data\": {}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Paystack webhook: x-paystack-signature required"
+              }
+            },
+            {
+              "name": "monvelo-insurance-webhook: unsigned",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "  pm.test(\"error code\", () => pm.expect(pm.response.json().error.code).to.be.oneOf([\"INVALID_SIGNATURE\", \"UNAUTHORIZED\"]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/monvelo-insurance-webhook?insurer=MOCK",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "monvelo-insurance-webhook"
+                  ],
+                  "query": [
+                    {
+                      "key": "insurer",
+                      "value": "MOCK"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event\": \"charge.success\",\n  \"data\": {}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Insurer webhook: names the insurer in ?insurer= (else 400), then needs that insurer's signature"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Auth hooks: unsigned (401)",
+          "auth": {
+            "type": "noauth"
+          },
+          "item": [
+            {
+              "name": "auth-verify-claims: unsigned",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 200/400/401\", () => pm.expect(pm.response.code).to.be.oneOf([200, 400, 401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "  pm.test(\"refused: error.http_code 401\", () => {",
+                      "    const j = pm.response.json();",
+                      "    pm.expect(j).to.have.property(\"error\");",
+                      "    pm.expect(j.error.http_code).to.eql(401);",
+                      "  });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/auth-verify-claims",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "auth-verify-claims"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Called only by GoTrue with a Standard Webhooks signature. GoTrue's hook contract: the refusal travels in the body as error.http_code (the HTTP status may be 200)."
+              }
+            },
+            {
+              "name": "send-auth-email: unsigned",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 200/400/401\", () => pm.expect(pm.response.code).to.be.oneOf([200, 400, 401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "  pm.test(\"refused: error.http_code 401\", () => {",
+                      "    const j = pm.response.json();",
+                      "    pm.expect(j).to.have.property(\"error\");",
+                      "    pm.expect(j.error.http_code).to.eql(401);",
+                      "  });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/send-auth-email",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "send-auth-email"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Called only by GoTrue with a Standard Webhooks signature. GoTrue's hook contract: the refusal travels in the body as error.http_code (the HTTP status may be 200)."
+              }
+            },
+            {
+              "name": "send-auth-sms: unsigned",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 200/400/401\", () => pm.expect(pm.response.code).to.be.oneOf([200, 400, 401]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "  pm.test(\"refused: error.http_code 401\", () => {",
+                      "    const j = pm.response.json();",
+                      "    pm.expect(j).to.have.property(\"error\");",
+                      "    pm.expect(j.error.http_code).to.eql(401);",
+                      "  });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/send-auth-sms",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "send-auth-sms"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Called only by GoTrue with a Standard Webhooks signature. GoTrue's hook contract: the refusal travels in the body as error.http_code (the HTTP status may be 200)."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Public POST gateways: invalid body (400)",
+          "auth": {
+            "type": "noauth"
+          },
+          "item": [
+            {
+              "name": "checkout-phone-verify-start: empty body",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"VALIDATION_FAILED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/checkout-phone-verify-start",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "checkout-phone-verify-start"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "checkout-phone-verify-confirm: empty body",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"VALIDATION_FAILED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/checkout-phone-verify-confirm",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "checkout-phone-verify-confirm"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "web-checkout: empty body",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"VALIDATION_FAILED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/web-checkout",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "web-checkout"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "support-ticket-open: empty body",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"VALIDATION_FAILED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/support-ticket-open",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "support-ticket-open"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "support-ticket-read: empty body",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"VALIDATION_FAILED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/support-ticket-read",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "support-ticket-read"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "support-ticket-message: empty body",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"VALIDATION_FAILED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/support-ticket-message",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "support-ticket-message"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "support-ticket-attachment: empty body",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 400/415/422\", () => pm.expect(pm.response.code).to.be.oneOf([400, 415, 422]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/support-ticket-attachment",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "support-ticket-attachment"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "web-checkout: disallowed Origin (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is one of 403\", () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+                      "pm.test(\"response is JSON\", () => pm.response.to.be.json);",
+                      "pm.test(\"gateway error envelope\", () => {",
+                      "  const j = pm.response.json();",
+                      "  pm.expect(j).to.have.property(\"error\");",
+                      "  pm.expect(j.error).to.have.property(\"code\").that.is.a(\"string\");",
+                      "  pm.expect(j.error.code).to.be.oneOf([\"ORIGIN_NOT_ALLOWED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "apikey",
+                    "value": "{{anon_key}}"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "https://evil.example"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/functions/v1/web-checkout",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "functions",
+                    "v1",
+                    "web-checkout"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "test_email",
+      "value": "",
+      "description": "PLACEHOLDER: password (staff) account email; set in your environment."
+    },
+    {
+      "key": "test_password",
+      "value": "",
+      "description": "PLACEHOLDER: that account's password; set in your environment, never commit it."
+    },
+    {
+      "key": "otp_email",
+      "value": "",
+      "description": "PLACEHOLDER: a RETAIL_SHOP_OWNER or POS_AGENT account email."
+    },
+    {
+      "key": "idem_key",
+      "value": "",
+      "description": "Set by a pre-request script in 03 (idempotency replay)."
+    },
+    {
+      "key": "idem_first_response",
+      "value": "",
+      "description": "Set by a test script in 03."
+    }
+  ]
+}

@@ -29,7 +29,8 @@
     "functions:serve:api": "node scripts/api-test-env.mjs && supabase functions serve --env-file supabase/functions/.env.api.local",
     "functions:serve:app": "node scripts/api-test-env.mjs --app && supabase functions serve --env-file supabase/functions/.env.app.local",
     "test:api": "playwright test",
-    "test:backend": "pnpm db:fresh && pnpm test:api"
+    "test:backend": "pnpm db:fresh && pnpm test:api",
+    "postman:gen": "node scripts/gen-postman.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "58.0.17",
