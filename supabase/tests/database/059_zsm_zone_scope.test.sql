@@ -214,6 +214,7 @@ create function pg_temp.act_as(p_user integer) returns void language sql as $$
   select set_config('role', 'authenticated', true),
          set_config('request.jwt.claims', json_build_object(
            'sub', ('20000000-0000-0000-0000-0000000000' || lpad(p_user::text, 2, '0'))::uuid, 'role', 'authenticated',
+           'aal', 'aal2',  -- 105: platform RPCs need two-factor sign-in
            'app_metadata', json_build_object('active_tenant_id', '10000000-0000-0000-0000-000000000001'))::text, true);
 $$;
 -- A6 Task 6b: dispatch consumes the stock reserved at placement. These paid

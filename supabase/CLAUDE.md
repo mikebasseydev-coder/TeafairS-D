@@ -1249,6 +1249,38 @@ zone gets 42501 "you cover no zone". Lenders stay a count and ranked shares.
 3). The app's portfolio parser (`src/features/monvelo/common/replies.ts`)
 accepts only `territory` and `tenant`: add `zone` before a ZSM screen calls it.
 
+### Platform super admin: two-factor sign-in and request audit (plan v3 Phase A, 2026-12-24)
+
+Migration `20261224120000_platform_admin_aal2`, pgTAP 105 (001, 003, 046,
+057, 059, 060, 082, 084 and 096 updated), local only. The plan (admin site at
+`admin.teafairweb.com`, a server-side Next.js BFF) was approved by the user
+for Phase A only; **Phase D is not approved**.
+
+- `assert_platform_role` refuses a `PLATFORM_SUPER_ADMIN` unless
+  `(select auth.jwt()->>'aal') = 'aal2'` (42501 "two-factor sign-in
+  required"). `MONVELO_OPERATOR`, `MONVELO_FINANCE` and tenant roles are
+  unchanged. Tests acting as the super admin put `'aal', 'aal2'` in their
+  claims. `pnpm check:aal` (`scripts/check-aal.mjs`) fails on any misspelling
+  of the claim in the repository.
+- `audit_logs.actor_aal`: stamped by a BEFORE INSERT trigger when the row's
+  actor is the caller (null for cron, webhook and system rows).
+- `audit_log_requests`: for audit rows written by platform staff, the
+  reported `x-tfa-client-ip`, `x-tfa-user-agent` (else `user-agent`) and
+  `x-forwarded-for`, as reported, not proof. Separate from `audit_logs`
+  because ZSMs and TMs read that tenant-wide. RLS on, no policy, SELECT for
+  `service_role` only, append-only, written only by an AFTER INSERT trigger.
+  No foreign key onto `audit_logs`, so 002's TRUNCATE invariant still gets
+  P0001.
+- Local `config.toml` turns TOTP enrol and verify on (restart the stack for
+  GoTrue to pick it up). The seed adds `platform-admin@rtm.local`
+  (`PLATFORM_SUPER_ADMIN`, no membership; acts only after enrolling TOTP).
+- Recovery: `docs/runbooks/platform-admin-mfa.md`; the tested emergency revert
+  is `docs/runbooks/platform-admin-aal2-revert.sql` (not a migration).
+- **Deploy order (each step needs its own approval):** TOTP on in the
+  dashboard, the admin site live, the production super admin enrols two
+  factors and proves an `aal2` session, a manual `db dump`, and only then push
+  this migration. Pushed first, it locks out the only production super admin.
+
 ### Manager account and Action Inbox (B6, 2026-12-05)
 
 Migration `20261209120000_manager_account_b6`, pgTAP 093, local only.

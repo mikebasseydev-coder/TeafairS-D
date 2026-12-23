@@ -72,6 +72,8 @@ export const SEED = {
     asa: { email: "asa@rtm.local", phone: "2348000000904", name: "Bola Adebayo" },
     /** Monvelo platform staff (profiles.platform_role MONVELO_OPERATOR), no tenant membership. */
     monveloOps: { email: "monvelo-ops@rtm.local", phone: "2348000000905", name: "Chidi Obi" },
+    /** Platform super admin (profiles.platform_role PLATFORM_SUPER_ADMIN), no tenant membership; acts only after two-factor sign-in (aal2). Local only. */
+    platformAdmin: { email: "platform-admin@rtm.local", phone: "2348000000925", name: "Tolu Bankole" },
     /** Monvelo street agent (A6 §3): ZSA of the zone, reports to the ZSM. */
     zsa: { email: "zsa@rtm.local", phone: "2348000000906", name: "Emeka Nnadi" },
     /** The owner of the first Ojodu outlet (retail_shops.owner_id); RETAIL_SHOP_OWNER in TEAFAIR (PIN 2580). */
@@ -337,6 +339,7 @@ async function main() {
       rep2: await ensureUser(supabase.auth.admin, SEED.users.rep2),
       asa: await ensureUser(supabase.auth.admin, SEED.users.asa),
       monveloOps: await ensureUser(supabase.auth.admin, SEED.users.monveloOps),
+      platformAdmin: await ensureUser(supabase.auth.admin, SEED.users.platformAdmin),
       zsa: await ensureUser(supabase.auth.admin, SEED.users.zsa),
       shopOwner: await ensureUser(supabase.auth.admin, SEED.users.shopOwner),
       newShopOwner: await ensureUser(supabase.auth.admin, SEED.users.newShopOwner),
@@ -520,6 +523,7 @@ async function main() {
       }
 
       await tx`update public.profiles set platform_role = 'MONVELO_OPERATOR' where id = ${ids.monveloOps}`;
+      await tx`update public.profiles set platform_role = 'PLATFORM_SUPER_ADMIN' where id = ${ids.platformAdmin}`;
 
       // the ZSA works the zone and reports to its ZSM (tenant_users_zsa_anchor)
       await tx`
@@ -957,6 +961,7 @@ async function main() {
     console.log(`B8d: tenant-admin@rtm.local (TENANT_ADMIN, password, PIN ${SEED.fieldPin}) reads Stockists and COB; yesterday's Ojodu COB shows one bottle of shrinkage for warehouse@rtm.local to sign off`);
     console.log(`B9: reseller@rtm.local (PREMISE_RETAILER, password, PIN ${SEED.fieldPin}) under dsa@rtm.local, paired with "${SEED.ownedShopName}": a shop pickup Finance cleared (Funke hands it over on the Pickups tab; the code goes to the reseller's email), a shop pickup and a direct dispatch awaiting Finance`);
     console.log("first-time invitee invitee@rtm.local: INVITED DSA (Ojodu-Berger, under dsm@rtm.local), no password and no PIN yet: Sign in with password -> Set or reset password -> the emailed code");
+    console.log("platform admin platform-admin@rtm.local: PLATFORM_SUPER_ADMIN, no tenant; the platform RPCs need two-factor sign-in (aal2), so enrol an authenticator first");
     console.log(`shop owner shop-owner@rtm.local: RETAIL_SHOP_OWNER in TEAFAIR (PIN ${SEED.fieldPin}), owns "${SEED.ownedShopName}", lands on Restock`);
     console.log(`shop owner new-shop-owner@rtm.local (PIN ${SEED.fieldPin}): owns "${SEED.newOwnedShopName}" (Ojodu), not in Monvelo: the consent step at checkout, once; a re-seed clears the consent`);
     console.log(`catalogue (B7): asa@rtm.local, zsa@rtm.local and shop-owner@rtm.local order from TEAFAIR (PIN ${SEED.fieldPin}); regional warehouses in Ojodu and Omole; the owner's outlet is Monvelo-ready for Purerigin`);

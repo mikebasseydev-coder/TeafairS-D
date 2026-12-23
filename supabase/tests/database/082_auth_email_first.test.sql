@@ -110,7 +110,8 @@ select ok(not has_function_privilege('authenticated', 'public.resolve_verified_a
 -- ── appointing by email ─────────────────────────────────────────────────
 select set_config('role', 'authenticated', true),
        set_config('request.jwt.claims', json_build_object(
-         'sub', '20000000-0000-0000-0000-000000000002', 'role', 'authenticated')::text, true);
+         'sub', '20000000-0000-0000-0000-000000000002', 'role', 'authenticated',
+         'aal', 'aal2')::text, true);  -- 105: the super admin acts after two-factor sign-in
 select throws_ok(
   $$select public.appoint_zone_manager('aaaaaaaa-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001',
       'pending@example.com')$$,

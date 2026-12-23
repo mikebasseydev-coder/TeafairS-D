@@ -99,7 +99,7 @@ do $$ begin perform vault.create_secret('test-gw-secret', 'gateway_secret'); end
 create function pg_temp.act_as(p_user uuid, p_tenant uuid) returns void language sql as $$
   select set_config('role', 'authenticated', true),
          set_config('request.jwt.claims', json_build_object(
-           'sub', p_user, 'role', 'authenticated',
+           'sub', p_user, 'role', 'authenticated', 'aal', 'aal2',  -- 105: platform RPCs need two-factor sign-in
            'app_metadata', json_build_object('active_tenant_id', p_tenant))::text, true);
 $$;
 grant execute on function pg_temp.act_as(uuid, uuid) to authenticated;

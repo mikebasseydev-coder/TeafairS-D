@@ -140,7 +140,8 @@ select lives_ok($$select public.accept_tenant_invitation('aaaaaaaa-0000-0000-000
                     '50000000-0000-0000-0000-000000000008')$$,
   'with a password session the DSA accepts the invitation');
 select set_config('request.jwt.claims', json_build_object(
-         'sub', '20000000-0000-0000-0000-000000000007', 'role', 'authenticated')::text, true);
+         'sub', '20000000-0000-0000-0000-000000000007', 'role', 'authenticated',
+         'aal', 'aal2')::text, true);  -- 105: and after two-factor sign-in
 select lives_ok($$select public.provision_tenant('aaaaaaaa-0000-0000-0000-000000000964', 'Password Co')$$,
   'with a password session the platform role is accepted');
 
