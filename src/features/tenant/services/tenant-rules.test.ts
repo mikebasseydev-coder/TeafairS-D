@@ -27,3 +27,35 @@ describe("decideAccess (Spec B §9.3)", () => {
     expect(decideAccess({ ...base, claims: { ...none, platformRole: "MONVELO_OPERATOR" } })).toBe("use-web"));
   it("nothing → no access yet", () => expect(decideAccess(base)).toBe("no-access"));
 });
+
+// Plan v3 B1: the platform super admin works only in TeafairWeb's admin site.
+// From the real token shape: a platform role with no tenant membership never
+// reaches an app shell (no PIN, no tabs), whatever its assurance level.
+describe("decideAccess for the platform super admin (plan v3 B1)", () => {
+  const enc = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const token = (meta: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+    `${enc({ alg: "HS256" })}.${enc({ sub: "u-admin", exp: 4102444800, app_metadata: meta, ...extra })}.sig`;
+  const facts = (accessToken: string) => ({
+    signedIn: true,
+    claims: decodeClaims(accessToken),
+    invitationCount: 0,
+    hasAgentMembership: false,
+  });
+  const adminMeta = { platform_role: "PLATFORM_SUPER_ADMIN", tenant_ids: [], active_tenant_id: null, tenant_role: null };
+
+  it("a PLATFORM_SUPER_ADMIN with no tenant → TeafairWeb, not an app shell", () =>
+    expect(decideAccess(facts(token(adminMeta, { aal: "aal2" })))).toBe("use-web"));
+  it("the same at aal1: the app never offers an admin path", () =>
+    expect(decideAccess(facts(token(adminMeta, { aal: "aal1" })))).toBe("use-web"));
+  it("each platform role with no tenant → TeafairWeb", () => {
+    for (const platform_role of ["PLATFORM_SUPER_ADMIN", "MONVELO_OPERATOR", "MONVELO_FINANCE"]) {
+      expect(decideAccess(facts(token({ ...adminMeta, platform_role })))).toBe("use-web");
+    }
+  });
+  it("an unknown platform role in the token → No access yet", () =>
+    expect(decideAccess(facts(token({ ...adminMeta, platform_role: "SUPERADMIN" })))).toBe("no-access"));
+  it("a token with no platform role and no tenant → No access yet", () =>
+    expect(decideAccess(facts(token({ tenant_ids: [] })))).toBe("no-access"));
+  it("a malformed token → No access yet, never TeafairWeb or a shell", () =>
+    expect(decideAccess(facts("not-a-jwt"))).toBe("no-access"));
+});
