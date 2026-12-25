@@ -24,7 +24,7 @@ import { hookError, type HookVerifier } from "../_shared/auth/hook.ts";
 import { z } from "../_shared/core/deps.ts";
 import { GatewayError } from "../_shared/core/errors.ts";
 import { json } from "../_shared/core/http.ts";
-import { reportError, tagRequest, tagUserId } from "../_shared/core/observability.ts";
+import { reportError, tagRequest, tagUserId } from "../_shared/core/telemetry.ts";
 import type { EmailSender } from "../_shared/messaging/resend.ts";
 import type { RateLimitResult } from "../_shared/cache/redis.ts";
 export { parseRateLimit as parseLimit } from "../_shared/cache/redis.ts";

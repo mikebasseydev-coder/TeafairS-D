@@ -1,6 +1,8 @@
 import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
 import { rpcFrom } from "./db.ts";
-import { type SupabaseClient, Sentry, z } from "./deps.ts";
+import { z } from "./deps.ts";
+import type { SupabaseClient } from "./deps-supabase.ts";
+import { Sentry } from "./deps-sentry.ts";
 import { userGateway } from "./gateway.ts";
 import { initObservability, observe, resetObservabilityForTests } from "./observability.ts";
 

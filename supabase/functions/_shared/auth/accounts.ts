@@ -7,7 +7,7 @@
 // membership: the invite RPC that follows, again on the inviter's JWT, adds
 // the INVITED membership; the person then sets a password with the emailed
 // reset code (B8a) or signs in with a code (shop owners, POS agents).
-import { createClient } from "../core/deps.ts";
+import { createClient } from "../core/deps-supabase.ts";
 import { requireEnv } from "../core/env.ts";
 import { GatewayError } from "../core/errors.ts";
 import { secretKey } from "../core/keys.ts";

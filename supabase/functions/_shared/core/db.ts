@@ -1,11 +1,11 @@
 // Spec A §3.1 step 6 / §3.2. A user RPC runs with the caller's own JWT, so
 // the database derives actor and tenant itself; the service-role client exists
 // only for system-flavoured functions (§3.4).
-import { createClient, type SupabaseClient } from "./deps.ts";
+import { createClient, type SupabaseClient } from "./deps-supabase.ts";
 import { requireEnv } from "./env.ts";
 import { mapPostgresError } from "./errors.ts";
 import { publishableKey, secretKey } from "./keys.ts";
-import { annotateSpan, traced } from "./observability.ts";
+import { annotateSpan, traced } from "./telemetry.ts";
 
 export type Rpc = <T = unknown>(fn: string, args: Record<string, unknown>) => Promise<T>;
 

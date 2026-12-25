@@ -22,7 +22,7 @@
 //     result for a duplicate (409) or a limit (429); on a Redis error or
 //     timeout they report `degraded` and let the request through, because the
 //     database's unique constraints and the provider's own limits still hold.
-import { Redis } from "../core/deps.ts";
+import { Redis } from "../core/deps-redis.ts";
 
 // ── adapter: the few Redis operations this module needs ─────────────────────
 export interface RedisAdapter {

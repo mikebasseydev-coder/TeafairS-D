@@ -1,6 +1,6 @@
 // Spec A §3.1 steps 1–2: verify the JWT, reject anonymous callers, read the
 // claims. The claims only PROPOSE a tenant; the RPC re-checks it live (§4.4).
-import { createClient } from "./deps.ts";
+import { createClient } from "./deps-supabase.ts";
 import { requireEnv } from "./env.ts";
 import { GatewayError } from "./errors.ts";
 import { publishableKey } from "./keys.ts";

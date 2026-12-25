@@ -455,11 +455,28 @@ decisions 2026-10-24: the web is for consumers, at full retail price.
 
 ### Sentry observability
 
-`@sentry/deno@10.76.2` (pinned in `_shared/core/deps.ts`), local only. **Off
-unless `SENTRY_DSN` is set**, so tests and plain local runs send nothing.
+`@sentry/deno@10.76.2` (pinned in `_shared/core/deps-sentry.ts`), local only.
+**Off unless `SENTRY_DSN` is set**, so tests and plain local runs send nothing.
 
-- **`observe(name, handler)`** (`_shared/core/observability.ts`) wraps every
-  function's `Deno.serve` handler. It continues the caller's trace from the
+- **Where the SDK lives (2026-12-25).** `_shared/core/telemetry.ts` holds
+  `observe`, the spans, the tags and the capture policy with no SDK import;
+  `_shared/core/observability.ts` imports the SDK and installs it. A
+  function's `index.ts` imports `observe` from `observability.ts`; everything
+  in `_shared` imports `telemetry.ts`. **`auth-verify-claims` is the one
+  exception**: it imports `telemetry.ts`, so it has no Sentry. Supabase Auth
+  waits 5 s for this hook, and that time includes building a new worker.
+  Locally, building a worker whose graph held the SDK, Upstash Redis and
+  supabase-js took 4–8 s, so a cold worker failed sign-in, MFA verify and
+  refresh with `hook_timeout` ("Failed to reach hook within maximum time of
+  5 s"). The hook also reads its claims through `serviceRestRpc()`
+  (`_shared/core/rest-rpc.ts`, plain fetch, the same contract as
+  `serviceRpc()`). Its graph is now zod, standardwebhooks and local files: a
+  new worker builds in about 1 s, against 0.5 s for a hello-world function.
+  `auth-verify-claims/module-graph.test.ts` fails if the SDK, Redis or
+  supabase-js comes back. The hook's failures still reach the function log
+  and the Auth log.
+- **`observe(name, handler)`** (`_shared/core/telemetry.ts`, re-exported by
+  `observability.ts`) wraps every function's `Deno.serve` handler. It continues the caller's trace from the
   `sentry-trace` and `baggage` headers, opens one `http.server` transaction
   per request (`POST /<function>`), tags `function`, `region` and
   `execution_id`, and flushes after the response through
@@ -2350,8 +2367,12 @@ grant execute on function public.<op>(...) to authenticated;
 Each function is a self-contained directory. `index.ts` only wires live
 dependencies, `handler.ts` exports `create…Handler(deps)`, and tests sit
 beside it. Code used by two or more functions goes in `_shared/<domain>/`,
-one responsibility per file. Third-party versions appear only in
-`_shared/core/deps.ts`.
+one responsibility per file. Third-party versions appear only in the
+`_shared/core/deps*.ts` files: `deps.ts` (zod, standardwebhooks),
+`deps-supabase.ts`, `deps-sentry.ts` and `deps-redis.ts`. Each heavy package
+has its own file, so a function's module graph holds only the packages it
+imports (each one adds build time to every new worker; see "Sentry
+observability").
 
 - **User gateways** use `userGateway(schema, handle, liveUserGatewayDeps())`.
   The pipeline: POST only → JWT (`auth.getClaims`) → tenant keys stripped →

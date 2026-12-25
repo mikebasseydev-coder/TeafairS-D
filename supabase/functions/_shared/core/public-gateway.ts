@@ -7,7 +7,7 @@ import type { Rpc } from "./db.ts";
 import type { z } from "./deps.ts";
 import { errorResponse, GatewayError } from "./errors.ts";
 import { json } from "./http.ts";
-import { tagRequest } from "./observability.ts";
+import { tagRequest } from "./telemetry.ts";
 import { parseJsonBody, stripTenantKeys } from "./validate.ts";
 
 export type PublicGatewayDeps = { rpc: Rpc; allowedOrigins: string[] };

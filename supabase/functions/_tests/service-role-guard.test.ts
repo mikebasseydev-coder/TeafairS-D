@@ -10,7 +10,8 @@ import { assert, assertEquals } from "jsr:@std/assert@1";
 const root = new URL("../", import.meta.url); // supabase/functions/
 const read = (path: string) => Deno.readTextFileSync(new URL(path, root));
 
-// How each function authenticates the caller before calling serviceRpc().
+// How each function authenticates the caller before calling serviceRpc() or
+// serviceRestRpc() (the same secret-key RPC over fetch, _shared/core/rest-rpc.ts).
 // Adding a function here is a security review: name the check.
 const SERVICE_RPC: Record<string, string> = {
   "auth-verify-claims": "system: Standard Webhooks signature (AUTH_HOOK_SECRET)",
@@ -88,7 +89,7 @@ function walkTs(dir: URL, out: { path: string; text: string }[] = [], rel = ""):
 }
 
 Deno.test("R46: every serviceRpc() caller is a reviewed system or public function", () => {
-  const using = functionDirs().filter((d) => /\bserviceRpc\(\)/.test(sourceOf(d)));
+  const using = functionDirs().filter((d) => /\bservice(Rest)?Rpc\(\)/.test(sourceOf(d)));
   assertEquals(using, Object.keys(SERVICE_RPC).sort(), "review the caller check, then update SERVICE_RPC");
 });
 
@@ -100,7 +101,7 @@ Deno.test("R46: Storage signing with the secret key is limited to the reviewed f
 Deno.test("R46: no Monvelo gateway calls serviceRpc() or signs Storage with the secret key", () => {
   for (const d of functionDirs().filter((d) => d.startsWith("monvelo-") && !(d in MONVELO_SYSTEM))) {
     const src = sourceOf(d);
-    assert(!/\bserviceRpc\b/.test(src), `${d} must run its RPCs on the caller's JWT`);
+    assert(!/\bservice(Rest)?Rpc\b/.test(src), `${d} must run its RPCs on the caller's JWT`);
     // A8 §6.3: monvelo-cover-upload signs an upload URL only (A5 R22, as
     // contact-report-upload); its one RPC runs on the caller's JWT
     if (d === "monvelo-cover-upload") continue;
@@ -164,7 +165,7 @@ Deno.test("R46: account creation is reached only by the reviewed functions, on t
   assertEquals(using, Object.keys(ACCOUNT_ADMIN).sort(), "review the caller check, then update ACCOUNT_ADMIN");
   for (const [d, { rpcs }] of Object.entries(ACCOUNT_ADMIN)) {
     const src = sourceOf(d);
-    assert(!/\bserviceRpc\b/.test(src), `${d} must run its RPCs on the caller's JWT`);
+    assert(!/\bservice(Rest)?Rpc\b/.test(src), `${d} must run its RPCs on the caller's JWT`);
     assert(!/\bstorageConfigFromEnv\b/.test(src), `${d} must not sign Storage`);
     assert(/\buserGateway\(/.test(src), `${d} must authenticate through userGateway`);
     const calls = [...src.matchAll(/\brpc(?:<[^(]*>)?\(\s*"([a-z_]+)"/g)].map((m) => m[1]);

@@ -5,7 +5,7 @@ import { authenticate, type Caller, supabaseTokenVerifier, type TokenVerifier } 
 import { type Rpc, userRpc } from "./db.ts";
 import { errorResponse, GatewayError } from "./errors.ts";
 import { json } from "./http.ts";
-import { tagCaller, tagRequest } from "./observability.ts";
+import { tagCaller, tagRequest } from "./telemetry.ts";
 import { parseJsonBody } from "./validate.ts";
 
 export type UserGatewayDeps = {

@@ -2,7 +2,7 @@
 // API under a timeout, falls back to SMS, and logs every attempt that ends a
 // send. A log entry never holds the message, the code, the full phone number
 // or any secret.
-import { traced } from "../core/observability.ts";
+import { traced } from "../core/telemetry.ts";
 import type { Rpc } from "../core/db.ts";
 import { serviceRpc } from "../core/db.ts";
 import type { SmsSender } from "../core/sms.ts";

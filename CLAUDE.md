@@ -107,7 +107,7 @@ Android only at launch; the Windows HQ client is deferred.
 
 Redis is a disposable sidecar to PostgreSQL, never a second store. The code is
 `supabase/functions/_shared/cache/redis.ts` (the only module that imports
-`@upstash/redis`, pinned in `_shared/core/deps.ts`); unit tests beside it run
+`@upstash/redis`, pinned in `_shared/core/deps-redis.ts`); unit tests beside it run
 in memory (`createMemoryRedisAdapter`), with no network and no Docker.
 
 - **Transport.** Edge Functions only, over HTTPS with `@upstash/redis`

@@ -9,7 +9,7 @@
 // DB_URL (also from `supabase status -o env`): the money and offer sweeps, and the
 // Monvelo tables, are granted to no service_role.
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { createClient } from "../_shared/core/deps.ts";
+import { createClient } from "../_shared/core/deps-supabase.ts";
 import postgres from "npm:postgres@3.4.5";
 
 const API = Deno.env.get("API_URL")!;

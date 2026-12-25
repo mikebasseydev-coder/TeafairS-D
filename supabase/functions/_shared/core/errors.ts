@@ -1,7 +1,7 @@
 // Spec A §3.5 — the error contract. The offline queue decides retry vs stop
 // from the status alone, so this table is the contract, not a convenience.
 import { json } from "./http.ts";
-import { reportError } from "./observability.ts";
+import { reportError } from "./telemetry.ts";
 
 export class GatewayError extends Error {
   /** Set when the error came from a database RPC (for observability only). */
