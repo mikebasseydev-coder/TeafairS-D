@@ -457,6 +457,10 @@ decisions 2026-10-24: the web is for consumers, at full retail price.
 
 `@sentry/deno@10.76.2` (pinned in `_shared/core/deps-sentry.ts`), local only.
 **Off unless `SENTRY_DSN` is set**, so tests and plain local runs send nothing.
+`supabase start` loads `supabase/functions/.env` into the local edge runtime,
+so that file keeps `SENTRY_DSN=` blank (or the fake ingest below), and a real
+DSN never goes in it. Production's DSN is a remote function secret only
+(set 2026-12-25, G15). No Sentry org, project or DSN is named in the repo.
 
 - **Where the SDK lives (2026-12-25).** `_shared/core/telemetry.ts` holds
   `observe`, the spans, the tags and the capture policy with no SDK import;
@@ -520,8 +524,12 @@ decisions 2026-10-24: the web is for consumers, at full retail price.
 
 1. In Sentry, create a project for the backend (platform Deno) and copy its
    DSN. Choose the data region (EU or US) deliberately: events leave Nigeria.
-2. In `supabase/functions/.env`, set `SENTRY_DSN=<that DSN>` and
-   `SENTRY_ENVIRONMENT=local`; then `supabase functions serve --env-file supabase/functions/.env`.
+2. Copy `supabase/functions/.env` to `supabase/functions/.env.sentry.local`
+   (gitignored by `.env.*.local`), set `SENTRY_DSN=<that DSN>` and
+   `SENTRY_ENVIRONMENT=local` there only, then
+   `supabase functions serve --env-file supabase/functions/.env.sentry.local`.
+   Never put a real DSN in `supabase/functions/.env`: `supabase start` loads
+   it, so every local request would reach Sentry.
 3. Sign in as a staff user and send a request the database refuses, with a
    trace of your own:
    `curl -X POST http://127.0.0.1:54321/functions/v1/order-dispatch -H "Authorization: Bearer <jwt>" -H "content-type: application/json" -H "sentry-trace: 4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-1" -d '{"idempotency_key":"<uuid>","order_id":"<random uuid>"}'`
@@ -530,11 +538,12 @@ decisions 2026-10-24: the web is for consumers, at full retail price.
    view for `4bf92f3577b34da6a3ce929d0e0e4736`) shows `POST /order-dispatch`
    with its `rpc mark_order_dispatched` span. Check the event JSON holds no
    phone, token or PIN.
-5. Put `SENTRY_DSN` back to the fake (or empty) before running the
-   integration tests.
+5. Stop that `functions serve` and delete `.env.sentry.local`; the stack's
+   own runtime goes back to `supabase/functions/.env`, which has no DSN.
 
-**Deploy:** set `SENTRY_DSN`, `SENTRY_ENVIRONMENT` and `SENTRY_RELEASE` as
-remote function secrets; nothing else changes.
+**Deploy:** `SENTRY_DSN` is a remote function secret (set by the owner
+2026-12-25); also set `SENTRY_ENVIRONMENT=production` and `SENTRY_RELEASE`
+there. Nothing else changes, and none of the values goes into Git.
 
 ### Auth hardening and the Supabase Auth hooks
 

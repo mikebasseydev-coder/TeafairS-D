@@ -178,11 +178,13 @@ in memory (`createMemoryRedisAdapter`), with no network and no Docker.
   `MessageRateLimitedError` (a `MessageDeliveryError`, so delivery codes
   stay "not sent"); `otp-issue` answers 429 `SMS_RATE_LIMITED`, the parked
   `send-auth-sms` the hook's 429.
-- **Remote (2026-12-02):** `UPSTASH_REDIS_REST_URL` and
-  `UPSTASH_REDIS_REST_TOKEN` are set as function secrets on the production
-  project (Upstash database `teafair-rtm`, `eu-west-1`: keys hold tenant and user
-  ids and hashed identifiers, never a raw email, phone or code; a hashed
-  address may still count as pseudonymous personal data under the NDPA). The
+- **Remote (set 2026-12-02, rotated 2026-12-25):** `UPSTASH_REDIS_REST_URL`
+  and `UPSTASH_REDIS_REST_TOKEN` are function secrets on the production
+  project, for an Upstash database in the owner's own account. Its name and
+  region are in the Upstash console, never in the repo. Keys hold tenant and
+  user ids and hashed identifiers, never a raw email, phone or code; a hashed
+  address may still count as pseudonymous personal data under the NDPA. No
+  local file or script holds these values: local runs use the sidecar only. The
   deployed functions predate this layer: Redis is used only once
   `send-auth-email`, `process-payment` and the router's callers
   (`otp-issue`, `order-dispatch`, `order-delivery-pin`,
@@ -311,8 +313,10 @@ Linked to remote project `vwmjyfjdwrohfizljxrq`. **G2 (2026-12-16):** the
 all 43 Edge Functions, every one deployed from `feat/auth-email-first` at
 `5c89ef2` (production held 2 tenants and 1 profile, so every pre-push check
 was empty). Still open: the Auth dashboard settings, `AUTH_EMAIL_FROM`,
-`SUPPORT_EMAIL_FROM`, `WEB_SUPPORT_TICKET_URL`, a correct `AUTH_SITE_URL`,
-`SENTRY_DSN` (gap register G4, G5, G9, G15). GitHub is separate:
+`SUPPORT_EMAIL_FROM`, `WEB_SUPPORT_TICKET_URL`, a correct `AUTH_SITE_URL`
+(gap register G4, G5, G9). G15 closed 2026-12-25: the owner set `SENTRY_DSN`
+as a remote function secret, for a Sentry project in their own account (the
+DSN lives only there). The hook fix `a17a77d` is not deployed. GitHub is separate:
 `origin/main` matches local `main` (A6–A8 included). See
 `supabase/CLAUDE.md` for the remote secrets and the D1 deploy steps. Nothing
 is deployed to the Supabase remote until explicitly asked.

@@ -175,7 +175,7 @@ the real client IP in the header `client-ip.ts` trusts.
 | G12 | Medium | headers | No `vercel.json`: no CSP or security headers; SPA routes 404 on reload | no repo | SPA rewrite to `/index.html`; CSP `default-src 'self'`, `connect-src` the project origin, Turnstile and Paystack only; `frame-ancestors 'none'`; `Referrer-Policy`, `Permissions-Policy`, `X-Content-Type-Options` |
 | G13 | Medium | storage | The app bundles product images (`image_key` → `assets/products/*.webp`); the web has none, and every bucket is private | B7 notes | Ruling: copy the images into the web build, or one public `catalogue-images` bucket. Never cache a signed URL at the CDN; no Vercel image optimisation over private objects |
 | G14 | Low | docs | **Done 2026-12-16** with G2. CLAUDE.md's remote state was stale | 4.1 | Corrected with G2's push |
-| G15 | Low | ops | `SENTRY_DSN` absent: function errors go unreported | secrets list | Set it with `SENTRY_ENVIRONMENT=production` |
+| G15 | Low | ops | `SENTRY_DSN` absent: function errors go unreported | secrets list | Set it with `SENTRY_ENVIRONMENT=production`. **Closed 2026-12-25:** the owner set `SENTRY_DSN` (their own Sentry account) |
 | G16 | Low | region | `iad1` is Vercel's Sandbox region, not a function region; the SPA is served from the edge | `project inspect` | If serverless functions are ever added, pin them to `dub1` (near `eu-west-1`) |
 
 ### 4.3 Build requirements for the TeafairWeb code (from §3; nothing to inspect yet)
